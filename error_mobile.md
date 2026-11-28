@@ -193,10 +193,14 @@
 ---
 
 ### 🟠 [ERR-013] APPLE APP STORE CONNECT TỪ CHỐI UPLOAD IPA DO CHƯA KÝ THỎA THUẬN MỚI (`403`)
-- **Hiện tượng**: Job `Build & Deploy iOS (TestFlight)` (Run `46031286085`) biên dịch `.ipa` thành công nhưng bước `Execute Fastlane iOS TestFlight Pipeline` (`xcrun altool`) thất bại với lỗi HTTP `403`:
+- **Hiện tượng**: Job `Build & Deploy iOS (TestFlight)` (Run `46170358386`, `46031286085`) biên dịch `.ipa` thành công (`flutter build ipa --release`) và tạo artifact `vcloud-ios-ipa`, nhưng bước `Execute Fastlane iOS TestFlight Pipeline` (`xcrun altool`) thất bại với lỗi HTTP `403`:
   `[altool] iris-code: FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED` — `"A required agreement is missing or has expired. (see: /business)"`.
-- **Nguyên nhân gốc rễ**: Tài khoản Apple Developer / App Store Connect (`Account Holder`) có thỏa thuận pháp lý/thuế mới trên mục **Business** (`https://appstoreconnect.apple.com/business`) chưa được ký chấp thuận hoặc đã hết hạn.
-- **Giải pháp phòng tránh / khắc phục**: Chủ sở hữu tài khoản Apple đăng nhập `https://appstoreconnect.apple.com/business`, bấm **View and Agree to Terms** ký các thỏa thuận đang chờ, sau đó bấm **Re-run failed jobs** trên GitHub Actions (hoặc đẩy release mới nếu cần tăng build).
+  `detail: You do not have required contracts to perform an operation., code=FORBIDDEN_ERROR.CONTRACT_NOT_VALID (ID: FH2V6NBVHYVZMY4GKSHL35GUK4)`
+- **Nguyên nhân gốc rễ**: Tài khoản Apple Developer / App Store Connect (`Account Holder` - Team `ZC3H8887XS` W360S JOINT STOCK COMPANY) có thỏa thuận pháp lý/thuế/chính sách mới trên mục **Business** (`https://appstoreconnect.apple.com/business`) chưa được ký chấp thuận hoặc đã hết hạn. Apple Iris API chặn toàn bộ thao tác nộp build mới cho tới khi Account Holder chấp thuận thỏa thuận.
+- **Giải pháp phòng tránh / khắc phục**:
+  1. Chủ sở hữu tài khoản Apple (`Account Holder`) đăng nhập vào `https://appstoreconnect.apple.com/business` hoặc `https://developer.apple.com/account`.
+  2. Bấm vào banner cảnh báo đỏ/vàng **"View and Agree to Terms"** / **"Sign Agreement"** để ký các thỏa thuận còn thiếu (Paid Applications Agreement / Developer Program License Agreement).
+  3. Sau khi ký xong, bấm **Re-run failed jobs** trên GitHub Actions Run `46170358386` (hoặc chạy lại workflow release) để Fastlane tự động tải `vcloud-release.ipa` lên TestFlight mà không cần sửa code.
 
 ================================================================================
 🛠️ IV. QUY TRÌNH GHI NHẬN LỖI MỚI KHI GITHUB ACTIONS BỊ FAIL (SELF-HEALING)
