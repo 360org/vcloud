@@ -507,31 +507,34 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                           // Thứ tự hiển thị danh mục chuẩn kế thừa từ Discuss Web vuahethong.net
                           final orderedCategories = <String>[];
                           const standardOrder = ['chat', 'channel', 'zalo', 'zalo_oa', 'livechat'];
-                          for (final cat in standardOrder) {
-                            if (useDynamicAvailable) {
-                              if (availableCats.contains(cat) || countForCategory(cat) > 0) {
-                                orderedCategories.add(cat);
-                              }
-                            } else if (cat == 'chat' || cat == 'channel') {
-                              if (countForCategory(cat) > 0 || !isPortal) {
-                                orderedCategories.add(cat);
-                              }
-                            } else {
-                              if (countForCategory(cat) > 0) {
+                          if (useDynamicAvailable) {
+                            for (final cat in standardOrder) {
+                              if (availableCats.contains(cat)) {
                                 orderedCategories.add(cat);
                               }
                             }
-                          }
-
-                          // Bất kỳ category động nào khác từ server (VD: telegram, tiktok, custom...)
-                          final dynamicCandidates = <String>{
-                            ...categoryCounts.keys,
-                            if (useDynamicAvailable) ...availableCats,
-                          };
-                          for (final cat in dynamicCandidates) {
-                            if (cat == 'ai_chat' || orderedCategories.contains(cat)) continue;
-                            if (useDynamicAvailable || countForCategory(cat) > 0) {
-                              orderedCategories.add(cat);
+                            for (final cat in availableCats) {
+                              if (!orderedCategories.contains(cat)) {
+                                orderedCategories.add(cat);
+                              }
+                            }
+                          } else {
+                            for (final cat in standardOrder) {
+                              if (cat == 'chat' || cat == 'channel') {
+                                if (countForCategory(cat) > 0 || !isPortal) {
+                                  orderedCategories.add(cat);
+                                }
+                              } else {
+                                if (countForCategory(cat) > 0) {
+                                  orderedCategories.add(cat);
+                                }
+                              }
+                            }
+                            for (final cat in categoryCounts.keys) {
+                              if (cat == 'ai_chat' || orderedCategories.contains(cat)) continue;
+                              if (countForCategory(cat) > 0) {
+                                orderedCategories.add(cat);
+                              }
                             }
                           }
 

@@ -2,6 +2,13 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
+## [v2.9.41+207] — 2026-11-28 (Chuẩn Hóa Dynamic Filter Chips 100% & Tách Biệt Zalo OA vs Zalo Cá Nhân)
+
+- [FIX/UI] Dynamic Filter Chips (`lib/features/chat_v2/presentation/screens/chat_v2_list_screen.dart`): Chuyển đổi bộ lọc chips thành 100% server-driven dynamic dựa trên `availableCategories` trả về từ Odoo Discuss channels meta. Loại bỏ hoàn toàn việc ép hiển thị chip Zalo cá nhân khi count = 0 và không có module tương ứng.
+- [FIX/CHAT] Phân định Zalo OA vs Zalo cá nhân: Đồng bộ chuẩn hóa phân loại danh mục kênh giữa client Flutter và Odoo Backend (`v_mobile_17` & `v_mobile_19`), hiển thị chính xác số đếm kênh Zalo OA (1.187 kênh) và kênh nội bộ (49 kênh).
+
+---
+
 ## [v2.9.41+206] — 2026-11-27 (Chuẩn Hóa Apple App Store Compliance — Privacy Manifest & iOS Background Modes)
 
 - Bổ sung Apple Privacy Manifest (ios/Runner/PrivacyInfo.xcprivacy) khai báo Required Reason APIs và NSPrivacyCollectedDataTypes, đăng ký vào Xcode project.
