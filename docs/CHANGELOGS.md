@@ -2,6 +2,14 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
+## [v2.9.41+208] — 2026-11-29 (Tối Ưu Hoá SSO WebView, Khắc Phục Mất Phiên & Tinh Chỉnh Giao Diện Theo Chuẩn Unslop & Codex Review)
+
+- **[FIX/SSO] Odoo Web Session Bridge (`lib/features/menu/presentation/odoo_webview_screen.dart`, backend `controllers/auth.py`)**: Loại bỏ ô nhiễm cookie cũ khi gọi endpoint SSO trao đổi JWT sang session cookie (`includeCookie: false`). Tự động dọn dẹp cookie jar khi phát hiện redirect về `/web/login` và thực hiện SSO tự phục hồi có `await clearCookies()` tuần tự để loại trừ triệt để race condition.
+- **[SECURITY/SSO] Bảo Vệ Ranh Giới Phiên API Native (`lib/features/menu/presentation/odoo_webview_screen.dart`)**: Loại bỏ cơ chế trích xuất `session_id` từ URL query parameter trong WebView, bảo toàn phiên API native trước các URL ngoại vi và đảm bảo session cookie chỉ được đồng bộ qua kênh SSO xác thực.
+- **[UI/UNSLOP] Tinh Chỉnh Giao Diện OdooWebViewScreen Theo Chuẩn Unslop Craft & Codex Review**: Thiết lập khoảng đệm đáy thích ứng theo `AppScaffold.shouldShowAppsDrawer` (chừa 74px khi thanh điều hướng nổi hiển thị, loại bỏ khoảng chết khi không có thanh điều hướng). Nâng chuẩn tương phản nút "Thử lại" với màu Tech Royal Blue `#0077CD` (tương phản > 4.5:1 đạt chuẩn WCAG AA). Chuẩn hóa thanh tiến trình hairline 2px, hệ bo góc 8px và màu sắc thích ứng dark/light.
+
+---
+
 ## [v2.9.41+207] — 2026-11-28 (Chuẩn Hóa Dynamic Filter Chips 100% & Tách Biệt Zalo OA vs Zalo Cá Nhân)
 
 - [FIX/UI] Dynamic Filter Chips (`lib/features/chat_v2/presentation/screens/chat_v2_list_screen.dart`): Chuyển đổi bộ lọc chips thành 100% server-driven dynamic dựa trên `availableCategories` trả về từ Odoo Discuss channels meta. Loại bỏ hoàn toàn việc ép hiển thị chip Zalo cá nhân khi count = 0 và không có module tương ứng.

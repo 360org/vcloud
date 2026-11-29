@@ -13,7 +13,9 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import '../../../core/api/odoo_api_client.dart';
 import '../../../core/api/odoo_session.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_scaffold.dart';
+import '../../auth/application/auth_controller.dart';
 import '../../profile/application/theme_controller.dart';
 import 'widgets/odoo_web_frame.dart';
 
@@ -558,11 +560,7 @@ class _OdooWarmWebViewPool {
 
   _OdooWebViewScreenState? get activeOwner => _activeOwner;
 
-  bool _isMainOdooClientUrl(String url) {
-    return !url.contains('/api/v1/mobile/web/auth') &&
-        !url.contains('/web/login') &&
-        (url.contains('/web') || url.contains('/odoo') || url.contains('/home/'));
-  }
+  bool _isMainOdooClientUrl(String url) => isMainOdooClientUrl(url);
 
   /// Làm ấm ngầm WebView Engine ngay khi người dùng mở ngăn kéo "Ứng dụng" hoặc "Hoạt động".
   Future<void> prewarm({bool isDark = false}) async {
@@ -604,7 +602,8 @@ class _OdooWarmWebViewPool {
       _isOwlReady = false;
       _isLeased = false;
 
-      final headers = _buildAuthHeaders(session);
+      final isSsoUrl = warmUrl.contains('/api/v1/mobile/web/auth');
+      final headers = _buildAuthHeaders(session, includeCookie: !isSsoUrl);
       await ctrl.loadRequest(uri, headers: headers);
     } catch (e) {
       debugPrint('[VCLOUD_WEBVIEW] Prewarm bỏ qua (không ảnh hưởng UI): $e');
@@ -689,10 +688,10 @@ class _OdooWarmWebViewPool {
     }
   }
 
-  Map<String, String> _buildAuthHeaders(OdooSession? session) {
+  Map<String, String> _buildAuthHeaders(OdooSession? session, {bool includeCookie = true}) {
     final headers =
         Map<String, String>.from(odooApiClient.authHeaders ?? <String, String>{});
-    if (session?.sessionId != null && session!.sessionId!.isNotEmpty) {
+    if (includeCookie && session?.sessionId != null && session!.sessionId!.isNotEmpty) {
       headers['Cookie'] = 'session_id=${session.sessionId}';
     }
     return headers;
@@ -778,7 +777,7 @@ class _OdooWarmWebViewPool {
         debugPrint('[VCLOUD_WEBVIEW] Mobile onPageFinished: $url');
         if (_isMainOdooClientUrl(url)) {
           OdooWebViewScreen.hasSsoAuthenticated = true;
-          if (bindToPoolCallbacks) {
+          if (bindToPoolCallbacks && (url.contains('/web') || url.contains('/odoo'))) {
             _isOwlReady = true;
           }
         }
@@ -1100,26 +1099,18 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     }
 
     final session = odooApiClient.session;
+
     if (isOdooLoginRedirectUrl(url) &&
         !_isPoppingRoute &&
         !_isSteppingBackInWebView &&
-        _ssoRecoveryAttempts < 1 &&
+        _ssoRecoveryAttempts < 2 &&
         session != null &&
         session.accessToken.isNotEmpty &&
         _controller != null) {
       _ssoRecoveryAttempts++;
       OdooWebViewScreen.hasSsoAuthenticated = false;
       _OdooWarmWebViewPool.instance._isOwlReady = false;
-      final ssoUrl = buildTargetWebViewUrl(
-        rawUrl: _activeRawUrl,
-        session: session,
-        baseUrl: odooApiClient.baseUrl,
-        colorScheme: _isDarkTheme ? 'dark' : 'light',
-        useDirectUrlIfAuthenticated: false,
-      );
-      debugPrint('[VCLOUD_WEBVIEW] 🔄 Phát hiện redirect về /web/login -> Tự động SSO lại: ${sanitizeUrlForLog(ssoUrl)}');
-      final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(session);
-      unawaited(_controller!.loadRequest(Uri.parse(ssoUrl), headers: headers));
+      unawaited(_recoverFromLoginRedirect(session));
       return;
     }
     if (!isOdooTechnicalRedirectForPop(url)) {
@@ -1141,6 +1132,42 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
         });
       }
     }
+  }
+
+  Future<void> _recoverFromLoginRedirect(OdooSession session) async {
+    final controller = _controller;
+    if (controller == null) return;
+    if (_isPoppingRoute) return;
+    final initialUrl = _activeRawUrl;
+    final initialSteps = _userInSessionNavSteps;
+    final initialNavGen = _navGeneration;
+    if (WebViewPlatform.instance != null) {
+      try {
+        await WebViewCookieManager().clearCookies().catchError((_) => false);
+      } catch (_) {}
+    }
+    if (!mounted ||
+        _isPoppingRoute ||
+        _isSteppingBackInWebView ||
+        _navGeneration != initialNavGen ||
+        _activeRawUrl != initialUrl ||
+        _userInSessionNavSteps != initialSteps) {
+      return;
+    }
+    final currentSession = odooApiClient.session;
+    if (currentSession == null || currentSession.accessToken.isEmpty || _controller != controller) {
+      return;
+    }
+    final ssoUrl = buildTargetWebViewUrl(
+      rawUrl: _activeRawUrl,
+      session: currentSession,
+      baseUrl: odooApiClient.baseUrl,
+      colorScheme: _isDarkTheme ? 'dark' : 'light',
+      useDirectUrlIfAuthenticated: false,
+    );
+    debugPrint('[VCLOUD_WEBVIEW] 🔄 Phát hiện redirect về /web/login -> Tự động SSO lại (lần $_ssoRecoveryAttempts): ${sanitizeUrlForLog(ssoUrl)}');
+    final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(currentSession, includeCookie: false);
+    await controller.loadRequest(Uri.parse(ssoUrl), headers: headers);
   }
 
   void _onControllerWebResourceError(WebResourceError error) {
@@ -1171,11 +1198,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
 
     try {
       final currentUrl = await controller.currentUrl();
-      final isOnOdooClient = currentUrl != null &&
-          !currentUrl.contains('/web/login') &&
-          (currentUrl.contains('/web') ||
-              currentUrl.contains('/odoo') ||
-              currentUrl.contains('/home/'));
+      final isOnOdooClient = currentUrl != null && isMainOdooClientUrl(currentUrl);
       if (!isOnOdooClient) return false;
 
       final modelEsc = _escapeJsSingleQuoted(target.resModel ?? '');
@@ -1299,7 +1322,11 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       });
     }
     final newUrl = _buildTargetUrl();
-    final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(odooApiClient.session);
+    final isSsoUrl = newUrl.contains('/api/v1/mobile/web/auth');
+    final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(
+      odooApiClient.session,
+      includeCookie: !isSsoUrl,
+    );
     await controller?.loadRequest(Uri.parse(newUrl), headers: headers);
   }
 
@@ -1425,7 +1452,11 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       }
 
       debugPrint('[VCLOUD_WEBVIEW] Nạp trang qua loadRequest: uri=$uri');
-      final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(currentSession);
+      final isSsoUrl = fullUrl.contains('/api/v1/mobile/web/auth');
+      final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(
+        currentSession,
+        includeCookie: !isSsoUrl,
+      );
       await controller.loadRequest(uri, headers: headers);
     } catch (e, stack) {
       debugPrint('[VCLOUD_WEBVIEW] Error initializing webview: $e\n$stack');
@@ -1556,6 +1587,14 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
 
     // Chỉ tính toán fullUrl trên nền tảng Flutter Web (iframe); tránh tính toán thừa mỗi lần rebuild trên Mobile
     final webIframeUrl = kIsWeb ? _buildTargetUrl() : '';
+    final isDark = Theme.of(context).brightness == Brightness.dark || _isDarkTheme;
+    final authUser = ref.watch(authControllerProvider).valueOrNull;
+    final hasBottomBar = AppScaffold.shouldShowAppsDrawer(
+      user: authUser,
+      sessionScope: odooApiClient.session?.scope,
+    );
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final bottomInset = hasBottomBar ? (74.0 + safeBottom) : safeBottom;
 
     return PopScope(
       canPop: false,
@@ -1589,136 +1628,171 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
           ),
         ],
         body: Padding(
-          padding: const EdgeInsets.only(bottom: 74),
+          padding: EdgeInsets.only(bottom: bottomInset),
           child: Column(
             children: [
-              if (_isLoading)
-                ValueListenableBuilder<double>(
-                  valueListenable: _progressNotifier,
-                  builder: (context, progress, _) {
-                    return LinearProgressIndicator(
-                      value: progress > 0 ? progress : null,
-                      minHeight: 2.5,
-                      backgroundColor: Colors.transparent,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        Color(0xFF00C83A),
-                      ),
-                    );
-                  },
-                ),
-              Expanded(
-                child: _hasError
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                LucideIcons.wifiOff,
-                                size: 48,
-                                color: Color(0xFF94A3B8),
+            if (_isLoading)
+              ValueListenableBuilder<double>(
+                valueListenable: _progressNotifier,
+                builder: (context, progress, _) {
+                  return LinearProgressIndicator(
+                    value: progress > 0 ? progress : null,
+                    minHeight: 2.0,
+                    backgroundColor: Colors.transparent,
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      AppColors.primary,
+                    ),
+                  );
+                },
+              ),
+            Expanded(
+              child: _hasError
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.wifiOff,
+                              size: 36,
+                              color: AppColors.textMuted,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Không thể kết nối đến máy chủ',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? const Color(0xFFF1F5F9)
+                                    : AppColors.textPrimary,
                               ),
-                              const SizedBox(height: 16),
-                              const Text(
-                                'Không thể kết nối đến máy chủ',
+                            ),
+                            if (_errorMessage != null) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                _errorMessage!,
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                  height: 1.4,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : AppColors.textSecondary,
                                 ),
                               ),
-                              if (_errorMessage != null) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  _errorMessage!,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Color(0xFF64748B),
+                            ],
+                            const SizedBox(height: 24),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                ElevatedButton.icon(
+                                  onPressed: () {
+                                    setState(() {
+                                      _hasError = false;
+                                      _isLoading = true;
+                                    });
+                                    _startLoadingWorkflow();
+                                  },
+                                  icon: const Icon(LucideIcons.rotateCw, size: 16),
+                                  label: const Text('Thử lại'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF0077CD),
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    minimumSize: const Size(0, 40),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 10,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _openInExternalBrowser,
+                                  icon: Icon(
+                                    LucideIcons.externalLink,
+                                    size: 16,
+                                    color: isDark
+                                        ? const Color(0xFFF1F5F9)
+                                        : AppColors.textPrimary,
+                                  ),
+                                  label: Text(
+                                    'Mở trình duyệt',
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? const Color(0xFFF1F5F9)
+                                          : AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 40),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 10,
+                                    ),
+                                    side: BorderSide(
+                                      color: isDark
+                                          ? Colors.white.withValues(alpha: 0.12)
+                                          : AppColors.border,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
                                   ),
                                 ),
                               ],
-                              const SizedBox(height: 20),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  ElevatedButton.icon(
-                                    onPressed: () {
-                                      setState(() {
-                                        _hasError = false;
-                                        _isLoading = true;
-                                      });
-                                      _startLoadingWorkflow();
-                                    },
-                                    icon: const Icon(LucideIcons.rotateCw, size: 16),
-                                    label: const Text('Thử lại'),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF0077CD),
-                                      foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  OutlinedButton.icon(
-                                    onPressed: _openInExternalBrowser,
-                                    icon: const Icon(LucideIcons.externalLink, size: 16),
-                                    label: const Text('Mở trình duyệt'),
-                                    style: OutlinedButton.styleFrom(
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      )
-                    : (kIsWeb
-                        ? KeyedSubtree(
-                            key: ValueKey('web-frame-$_webFrameKey'),
-                            child: buildHtmlIframe(
-                                  url: webIframeUrl,
-                                  isDark: Theme.of(context).brightness == Brightness.dark,
-                                  onLoaded: () {
-                                    debugPrint('[VCLOUD_WEBVIEW] Flutter Web: Iframe onLoaded triggered');
-                                    if (mounted) {
-                                      setState(() => _isLoading = false);
-                                    }
-                                  },
-                                  onError: (err) {
-                                    debugPrint('[VCLOUD_WEBVIEW] Flutter Web: Iframe onError: $err');
-                                    if (mounted) {
-                                      setState(() {
-                                        _hasError = true;
-                                        _errorMessage = err;
-                                        _isLoading = false;
-                                      });
-                                    }
-                                  },
-                                ) ??
-                                const SizedBox.shrink(),
-                          )
-                        : (_controller == null
-                            ? const Center(
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    Color(0xFF0077CD),
-                                  ),
+                      ),
+                    )
+                  : (kIsWeb
+                      ? KeyedSubtree(
+                          key: ValueKey('web-frame-$_webFrameKey'),
+                          child: buildHtmlIframe(
+                                url: webIframeUrl,
+                                isDark: isDark,
+                                onLoaded: () {
+                                  debugPrint('[VCLOUD_WEBVIEW] Flutter Web: Iframe onLoaded triggered');
+                                  if (mounted) {
+                                    setState(() => _isLoading = false);
+                                  }
+                                },
+                                onError: (err) {
+                                  debugPrint('[VCLOUD_WEBVIEW] Flutter Web: Iframe onError: $err');
+                                  if (mounted) {
+                                    setState(() {
+                                      _hasError = true;
+                                      _errorMessage = err;
+                                      _isLoading = false;
+                                    });
+                                  }
+                                },
+                              ) ??
+                              const SizedBox.shrink(),
+                        )
+                      : (_controller == null
+                          ? const Center(
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.0,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  AppColors.primary,
                                 ),
-                              )
-                            : WebViewWidget(controller: _controller!))),
-              ),
-            ],
-          ),
+                              ),
+                            )
+                          : WebViewWidget(controller: _controller!))),
+            ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
 /// ponytail: Lọc bỏ token nhạy cảm khỏi URL trước khi ghi ra console log
@@ -1831,6 +1905,45 @@ bool isOdooLoginRedirectUrl(String url) {
   final lower = url.toLowerCase();
   if (lower.contains('/api/v1/mobile/web/auth')) return false;
   return lower.contains('/web/login') || lower.contains('/web/database/selector');
+}
+
+/// Nhận diện URL Web Client chính của máy chủ Odoo (Odoo 17 /web, Odoo 19 /odoo, /home).
+/// Kiểm tra kỹ origin máy chủ và loại trừ các trang đăng nhập, chọn DB, tải nội dung/tài nguyên tĩnh.
+bool isMainOdooClientUrl(String url, {String? baseUrl}) {
+  if (url.isEmpty || url == 'about:blank') return false;
+  final uri = Uri.tryParse(url);
+  if (uri == null) return false;
+
+  final effectiveBaseUrl = baseUrl ?? odooApiClient.baseUrl;
+  if (uri.hasScheme && uri.host.isNotEmpty && effectiveBaseUrl.isNotEmpty) {
+    final baseUri = Uri.tryParse(effectiveBaseUrl);
+    if (baseUri != null) {
+      final isSchemeMatch = uri.scheme.toLowerCase() == baseUri.scheme.toLowerCase();
+      final isHostMatch = uri.host.toLowerCase() == baseUri.host.toLowerCase();
+      final isPortMatch = uri.port == baseUri.port;
+      if (!isSchemeMatch || !isHostMatch || !isPortMatch) {
+        return false;
+      }
+    }
+  }
+
+  final path = uri.path.toLowerCase();
+  if (path.startsWith('/api/v1/mobile/web/auth') ||
+      path.startsWith('/web/login') ||
+      path.startsWith('/web/database') ||
+      path.startsWith('/web/content') ||
+      path.startsWith('/web/image') ||
+      path.startsWith('/web/assets') ||
+      path.startsWith('/web/static')) {
+    return false;
+  }
+
+  return path == '/web' ||
+      path.startsWith('/web/') ||
+      path == '/odoo' ||
+      path.startsWith('/odoo/') ||
+      path == '/home' ||
+      path.startsWith('/home/');
 }
 
 /// Chuẩn hoá URL mở In-App WebView:

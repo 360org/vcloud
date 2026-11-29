@@ -270,6 +270,56 @@ void main() {
       expect(url, equals('http://192.168.1.100:1900/web?db=vcloud_test_v19#action=210'));
       expect(url, isNot(contains('/api/v1/mobile/web/auth')));
     });
+
+    test('routes /knowledge through SSO bridge when useDirectUrlIfAuthenticated is false or session not authenticated', () {
+      OdooWebViewScreen.hasSsoAuthenticated = false;
+      final url = buildTargetWebViewUrl(
+        rawUrl: '/knowledge',
+        session: session19,
+        baseUrl: 'http://192.168.1.100:1900',
+        useDirectUrlIfAuthenticated: false,
+      );
+      expect(url, contains('/api/v1/mobile/web/auth'));
+      expect(url, contains('token=test_token'));
+      expect(url, contains('db=vcloud_test_v19'));
+      expect(url, contains('redirect='));
+      expect(url, contains('knowledge'));
+    });
+
+    test('isOdooLoginRedirectUrl correctly identifies login and selector endpoints', () {
+      expect(isOdooLoginRedirectUrl('http://192.168.1.100:1900/web/login'), isTrue);
+      expect(isOdooLoginRedirectUrl('http://192.168.1.100:1900/web/login?db=vcloud_test_v19'), isTrue);
+      expect(isOdooLoginRedirectUrl('http://192.168.1.100:1900/web/database/selector'), isTrue);
+      expect(isOdooLoginRedirectUrl('http://192.168.1.100:1900/api/v1/mobile/web/auth?token=abc'), isFalse);
+      expect(isOdooLoginRedirectUrl('http://192.168.1.100:1900/knowledge'), isFalse);
+      expect(isOdooLoginRedirectUrl('http://192.168.1.100:1900/web#action=210'), isFalse);
+    });
+
+    test('isMainOdooClientUrl correctly identifies valid Odoo client routes and rejects static/login/foreign hosts', () {
+      const base = 'http://192.168.1.100:1900';
+      // Valid client routes
+      expect(isMainOdooClientUrl('http://192.168.1.100:1900/web#action=210', baseUrl: base), isTrue);
+      expect(isMainOdooClientUrl('http://192.168.1.100:1900/odoo/action-123', baseUrl: base), isTrue);
+      expect(isMainOdooClientUrl('http://192.168.1.100:1900/home/', baseUrl: base), isTrue);
+      expect(isMainOdooClientUrl('/web#action=210', baseUrl: base), isTrue);
+      expect(isMainOdooClientUrl('/odoo', baseUrl: base), isTrue);
+
+      // Auth / Login / DB selector
+      expect(isMainOdooClientUrl('http://192.168.1.100:1900/web/login', baseUrl: base), isFalse);
+      expect(isMainOdooClientUrl('http://192.168.1.100:1900/web/database/selector', baseUrl: base), isFalse);
+      expect(isMainOdooClientUrl('http://192.168.1.100:1900/api/v1/mobile/web/auth', baseUrl: base), isFalse);
+
+      // Static / Assets / Content endpoints
+      expect(isMainOdooClientUrl('http://192.168.1.100:1900/web/content/123-file.pdf', baseUrl: base), isFalse);
+      expect(isMainOdooClientUrl('http://192.168.1.100:1900/web/image/res.partner/1/avatar', baseUrl: base), isFalse);
+      expect(isMainOdooClientUrl('http://192.168.1.100:1900/web/assets/debug.js', baseUrl: base), isFalse);
+      expect(isMainOdooClientUrl('http://192.168.1.100:1900/web/static/src/img/logo.png', baseUrl: base), isFalse);
+
+      // Foreign host, different port, or different scheme with /web path
+      expect(isMainOdooClientUrl('https://malicious-external-site.com/web#action=210', baseUrl: base), isFalse);
+      expect(isMainOdooClientUrl('http://192.168.1.100:8069/web#action=210', baseUrl: base), isFalse);
+      expect(isMainOdooClientUrl('https://192.168.1.100:1900/web#action=210', baseUrl: base), isFalse);
+    });
   });
 
   group('formatAppWebUrl', () {
@@ -557,6 +607,20 @@ void main() {
       expect(AppDrawerBottomSheet.decodeSupportedRasterIcon(svgBase64), isNull);
       expect(AppDrawerBottomSheet.decodeSupportedRasterIcon(null), isNull);
       expect(AppDrawerBottomSheet.decodeSupportedRasterIcon('   '), isNull);
+    });
+  });
+
+  group('OdooWebViewScreen unslop & craft guard', () {
+    test('sanitizeUrlForLog redacts sensitive token parameters', () {
+      final sanitized = sanitizeUrlForLog(
+        'https://erp.vuahethong.net/api/v1/mobile/web/auth?token=secret123&db=vcloud',
+      );
+      expect(sanitized, isNot(contains('secret123')));
+      expect(sanitized, contains('REDACTED'));
+      expect(
+        sanitizeUrlForLog('https://erp.vuahethong.net/knowledge'),
+        equals('https://erp.vuahethong.net/knowledge'),
+      );
     });
   });
 }
