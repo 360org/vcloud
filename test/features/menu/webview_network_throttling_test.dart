@@ -310,5 +310,64 @@ void main() {
       expect(find.byIcon(LucideIcons.wifiOff), findsOneWidget);
       expect(find.widgetWithText(ElevatedButton, 'Thử lại'), findsOneWidget);
     });
+
+    test('9. sanitizeUrlForLog redacts both token and session_id', () {
+      const raw =
+          'http://192.168.1.100:8069/api/v1/mobile/web/auth?token=secret_jwt&session_id=secret_sid&db=vcloud_test';
+      final sanitized = sanitizeUrlForLog(raw);
+      expect(sanitized.contains('secret_jwt'), isFalse);
+      expect(sanitized.contains('secret_sid'), isFalse);
+      expect(sanitized.contains('REDACTED'), isTrue);
+      expect(sanitized.contains('token='), isTrue);
+      expect(sanitized.contains('session_id='), isTrue);
+    });
+
+    test('10. buildAuthHeadersForUrl strips Bearer and Cookie for non-Odoo origins', () {
+      final sameOriginHeaders = OdooWebViewScreen.buildAuthHeadersForUrl(
+        testSession,
+        targetUri: Uri.parse('http://192.168.1.100:8069/web?db=vcloud_test'),
+        includeCookie: true,
+      );
+      expect(sameOriginHeaders['Authorization'], equals('Bearer test_token_network'));
+      expect(sameOriginHeaders['Cookie'], equals('session_id=sess_12345'));
+
+      final externalHeaders = OdooWebViewScreen.buildAuthHeadersForUrl(
+        testSession,
+        targetUri: Uri.parse('https://evil.example.com/steal'),
+        includeCookie: true,
+      );
+      expect(externalHeaders, isEmpty);
+    });
+
+    testWidgets('11. Disposing OdooWebViewScreen mid-load releases timers and lease cleanly', (tester) async {
+      final router = GoRouter(
+        initialLocation: '/webview',
+        routes: [
+          GoRoute(
+            path: '/webview',
+            builder: (context, state) => const OdooWebViewScreen(
+              url: '/web#action=300',
+              title: 'Dispose Test',
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(() => _MockAuthController(mockUser)),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+          ),
+        ),
+      );
+
+      // Unmount ngay trong lúc đang load
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 25));
+      // Không ném lỗi setState sau dispose hoặc pending timer
+    });
   });
 }
