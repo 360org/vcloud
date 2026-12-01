@@ -717,7 +717,7 @@ class _OdooWarmWebViewPool {
           session: session,
           bindToPoolCallbacks: true,
         );
-        if (poolGen != _poolGeneration || !owner.mounted) {
+        if (poolGen != _poolGeneration || !owner.mounted || _controller != null) {
           return (controller: ctrl, ownsLease: false, wasOwlReady: false);
         }
         _controller = ctrl;
@@ -744,8 +744,8 @@ class _OdooWarmWebViewPool {
   void releaseLease(_OdooWebViewScreenState owner) {
     if (_activeOwner == owner) {
       _activeOwner = null;
+      _isLeased = false;
     }
-    _isLeased = false;
   }
 
   void disposeAll() {
@@ -772,11 +772,13 @@ class _OdooWarmWebViewPool {
     required Uri targetUri,
     bool includeCookie = true,
   }) {
-    final originHeaders = odooApiClient.headersForUrl(targetUri.toString());
-    if (originHeaders == null) {
+    final baseUrl = odooApiClient.baseUrl.isNotEmpty
+        ? odooApiClient.baseUrl
+        : (session?.baseUrl ?? '');
+    if (!isStrictSameOdooOrigin(targetUri, baseUrl)) {
       return <String, String>{};
     }
-    final headers = Map<String, String>.from(originHeaders);
+    final headers = Map<String, String>.from(odooApiClient.authHeaders ?? <String, String>{});
     if (includeCookie && session?.sessionId != null && session!.sessionId!.isNotEmpty) {
       headers['Cookie'] = 'session_id=${session.sessionId}';
     }
@@ -850,7 +852,7 @@ class _OdooWarmWebViewPool {
         }
       },
       onPageStarted: (String url) {
-        debugPrint('[VCLOUD_WEBVIEW] Mobile onPageStarted: $url');
+        debugPrint('[VCLOUD_WEBVIEW] Mobile onPageStarted: ${sanitizeUrlForLog(url)}');
         if (bindToPoolCallbacks) {
           _hasInjectedEagerCss = false;
         } else {
@@ -860,7 +862,7 @@ class _OdooWarmWebViewPool {
         owner?._onControllerPageStarted(url);
       },
       onPageFinished: (String url) async {
-        debugPrint('[VCLOUD_WEBVIEW] Mobile onPageFinished: $url');
+        debugPrint('[VCLOUD_WEBVIEW] Mobile onPageFinished: ${sanitizeUrlForLog(url)}');
         if (_isMainOdooClientUrl(url)) {
           OdooWebViewScreen.hasSsoAuthenticated = true;
           if (bindToPoolCallbacks && (url.contains('/web') || url.contains('/odoo'))) {
@@ -918,10 +920,13 @@ class _OdooWarmWebViewPool {
       controller.setOverScrollMode(WebViewOverScrollMode.never).catchError((_) {}),
     ];
 
+    final effectiveBaseUrl = odooApiClient.baseUrl.isNotEmpty
+        ? odooApiClient.baseUrl
+        : (session?.baseUrl ?? '');
     if (session?.sessionId != null &&
         session!.sessionId!.isNotEmpty &&
         uriForCookie.host.isNotEmpty &&
-        odooApiClient.headersForUrl(uriForCookie.toString()) != null) {
+        isStrictSameOdooOrigin(uriForCookie, effectiveBaseUrl)) {
       setupTasks.add(
         WebViewCookieManager()
             .setCookie(
@@ -1542,6 +1547,12 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       }
     }
 
+    // Fallback chuẩn: nếu controller chưa khởi tạo xong thì khởi chạy lại _initializeWebView() với URL mới nhất
+    if (controller == null) {
+      await _initializeWebView();
+      return;
+    }
+
     // Fallback chuẩn: loadRequest toàn bộ nếu chưa boot OWL hoặc trang tĩnh (VD: /knowledge/...)
     if (mounted) {
       setState(() {
@@ -1558,7 +1569,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       targetUri: newUri,
       includeCookie: !isSsoUrl,
     );
-    await controller?.loadRequest(newUri, headers: headers);
+    await controller.loadRequest(newUri, headers: headers);
   }
 
   void _scheduleFastSpaCompletion(WebViewController controller, int generation) {
@@ -2145,6 +2156,23 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       ),
     );
   }
+}
+
+/// Kiểm tra chặt chẽ cùng Origin (scheme, host, port) giữa URL đích và Odoo server baseUrl
+/// để ngăn rò rỉ Authorization Bearer & session_id Cookie sang scheme/port/domain khác.
+@visibleForTesting
+bool isStrictSameOdooOrigin(Uri targetUri, String baseUrl) {
+  final baseUri = Uri.tryParse(baseUrl.trim());
+  if (baseUri == null ||
+      !targetUri.hasScheme ||
+      targetUri.host.isEmpty ||
+      !baseUri.hasScheme ||
+      baseUri.host.isEmpty) {
+    return false;
+  }
+  return targetUri.scheme.toLowerCase() == baseUri.scheme.toLowerCase() &&
+      targetUri.host.toLowerCase() == baseUri.host.toLowerCase() &&
+      targetUri.port == baseUri.port;
 }
 
 /// ponytail: Lọc bỏ token & session_id nhạy cảm khỏi URL trước khi ghi ra console log
