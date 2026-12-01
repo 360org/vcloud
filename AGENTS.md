@@ -145,7 +145,7 @@ Agent **BẮT BUỘC DỪNG NGAY** quy trình nếu phát hiện:
 | **Both** | **`fix/*` / `feat/*`** | Task branches theo số build (+1) | ✅ Yes | Merge Request / Pull Request vào `main` / `17.0` / `19.0`. Xóa sau merge! |
 
 ### 5.2 Các Quy Tắc Cốt Lõi Bắt Buộc (RULE_GIT.MD):
-- **RULE 1**: KHÔNG sửa hoặc push trực tiếp vào branch `main` (Frontend), `17.0` (Backend 17) và `19.0` (Backend 19).
+- **RULE 1**: KHÔNG sửa hoặc push trực tiếp (direct push) vào branch `main` (Frontend), `17.0` (Backend 17) và `19.0` (Backend 19). Tuy nhiên, AI **ĐƯỢC PHÉP** tạo và merge Pull Request / Merge Request (thông qua `gh pr merge` hoặc `glab mr merge`) vào `main` và `17.0` khi anh Tân trực tiếp yêu cầu và cho phép.
 - **RULE 2**: Mỗi task một branch riêng. Không làm nhiều task trên 1 branch.
 - **RULE 3**: Task branch phải được tạo từ HEAD mới nhất của `main` (Frontend) hoặc `17.0`/`19.0` (Backend).
 - **RULE 4**: Không commit trước khi kiểm tra `git diff` & `git status`.
