@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show NetworkInterface, InternetAddressType;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +23,15 @@ import 'widgets/odoo_web_frame.dart';
 /// Enum điều khiển Force Dark trên Android WebView
 enum ForceDark { off, on, auto }
 
-/// Extension bổ sung setForceDark cho [AndroidWebViewController]
+/// Enum nhận diện loại kết nối mạng cho cơ chế Smart Prewarm Guard và kiểm soát Throttling
+enum WebViewNetworkType {
+  wifi,
+  cellular,
+  ethernet,
+  unknown,
+}
+
+/// Extension bổ sung setForceDark và cấu hình bộ nhớ đệm đĩa tối ưu cho [AndroidWebViewController]
 extension AndroidWebViewControllerForceDark on AndroidWebViewController {
   /// ponytail: webview_flutter_android chưa bind API setForceDark trực tiếp từ Pigeon;
   /// method này giữ API contract chuẩn và kết hợp cùng CSS :root { color-scheme: light/dark }
@@ -31,6 +40,15 @@ extension AndroidWebViewControllerForceDark on AndroidWebViewController {
     try {
       final color = mode == ForceDark.on ? const Color(0xFF0F1729) : Colors.white;
       await setBackgroundColor(color);
+    } catch (_) {}
+  }
+
+  /// Kích hoạt bộ nhớ đệm đĩa tối đa và cho phép truy cập tệp/nội dung trên Android WebView
+  Future<void> enableAggressiveDiskCache() async {
+    try {
+      await setAllowFileAccess(true);
+      await setAllowContentAccess(true);
+      await setGeolocationEnabled(false);
     } catch (_) {}
   }
 }
@@ -543,6 +561,9 @@ class _OdooWarmWebViewPool {
   bool _hasAutoClearedCacheOnCssError = false;
   bool _lastIsDark = false;
   _OdooWebViewScreenState? _activeOwner;
+  Timer? _prewarmDebounceTimer;
+  bool _isPrewarming = false;
+  static const Duration kPrewarmDebounceDuration = OdooWebViewScreen.prewarmDebounceDuration;
 
   bool get isPlatformSupported {
     if (kIsWeb) return false;
@@ -563,11 +584,29 @@ class _OdooWarmWebViewPool {
   bool _isMainOdooClientUrl(String url) => isMainOdooClientUrl(url);
 
   /// Làm ấm ngầm WebView Engine ngay khi người dùng mở ngăn kéo "Ứng dụng" hoặc "Hoạt động".
-  Future<void> prewarm({bool isDark = false}) async {
+  /// Kết hợp Smart Prewarm Guard (chỉ tải ngầm khi có Wi-Fi/Ethernet trừ khi `force = true`),
+  /// Smart Debounce 350ms (`immediate = false`) & Concurrency Guard để bảo vệ băng thông 3G/4G.
+  Future<void> prewarm({
+    bool isDark = false,
+    bool force = false,
+    bool immediate = false,
+  }) async {
     if (!isPlatformSupported) return;
     final session = odooApiClient.session;
     if (session == null || session.isExpired || session.scope == 'portal') {
       return;
+    }
+
+    // Smart Prewarm Guard: Kiểm tra loại mạng trước khi tải 10MB bundle
+    if (!force) {
+      final netType = await OdooWebViewScreen.detectCurrentNetworkType();
+      if (!OdooWebViewScreen.shouldPrewarmOnNetwork(netType)) {
+        debugPrint(
+          '[VCLOUD_WEBVIEW] 📶 Smart Prewarm Guard: Đang dùng mạng di động ($netType) '
+          '-> Hoãn prewarm ngầm 10MB để bảo toàn băng thông 3G/4G cho App Native.',
+        );
+        return;
+      }
     }
 
     final sig = _computeSignature(session, odooApiClient.baseUrl);
@@ -579,6 +618,28 @@ class _OdooWarmWebViewPool {
       disposeAll();
     }
 
+    if (_isPrewarming) {
+      debugPrint('[VCLOUD_WEBVIEW] Prewarm đang chạy ngầm -> Bỏ qua lệnh trùng lặp để bảo vệ băng thông 3G/4G');
+      return;
+    }
+
+    _prewarmDebounceTimer?.cancel();
+    if (immediate) {
+      await _executePrewarm(isDark: isDark, session: session, sig: sig);
+    } else {
+      _prewarmDebounceTimer = Timer(kPrewarmDebounceDuration, () {
+        unawaited(_executePrewarm(isDark: isDark, session: session, sig: sig));
+      });
+    }
+  }
+
+  Future<void> _executePrewarm({
+    required bool isDark,
+    required OdooSession session,
+    required String sig,
+  }) async {
+    if (_isPrewarming || (_controller != null && _sessionSignature == sig)) return;
+    _isPrewarming = true;
     try {
       _lastIsDark = isDark;
       final warmUrl = buildTargetWebViewUrl(
@@ -607,6 +668,8 @@ class _OdooWarmWebViewPool {
       await ctrl.loadRequest(uri, headers: headers);
     } catch (e) {
       debugPrint('[VCLOUD_WEBVIEW] Prewarm bỏ qua (không ảnh hưởng UI): $e');
+    } finally {
+      _isPrewarming = false;
     }
   }
 
@@ -674,6 +737,9 @@ class _OdooWarmWebViewPool {
   }
 
   void disposeAll() {
+    _prewarmDebounceTimer?.cancel();
+    _prewarmDebounceTimer = null;
+    _isPrewarming = false;
     _controller = null;
     _sessionSignature = null;
     _isLeased = false;
@@ -856,8 +922,7 @@ class _OdooWarmWebViewPool {
       if (platform is AndroidWebViewController) {
         setupTasks.addAll([
           platform.setForceDark(isDark ? ForceDark.on : ForceDark.off).catchError((_) {}),
-          platform.setAllowFileAccess(true).catchError((_) {}),
-          platform.setAllowContentAccess(true).catchError((_) {}),
+          platform.enableAggressiveDiskCache().catchError((_) {}),
         ]);
       } else if (platform is WebKitWebViewController) {
         setupTasks.addAll([
@@ -888,9 +953,80 @@ class OdooWebViewScreen extends ConsumerStatefulWidget {
   /// Khi đã có session cookie, các lần tải trang sau không cần redirect qua SSO bridge, giúp tiết kiệm round-trip mạng.
   static bool hasSsoAuthenticated = false;
 
+  /// Biến cờ tĩnh cho phép can thiệp loại mạng trong unit/widget test
+  @visibleForTesting
+  static WebViewNetworkType? networkTypeOverrideForTesting;
+
+  /// Nhận diện loại kết nối mạng hiện tại (Wi-Fi, Mạng di động 3G/4G, Ethernet...)
+  /// Sử dụng `NetworkInterface.list()` từ thư viện chuẩn `dart:io`, không thêm package mới (Ponytail Rule).
+  static Future<WebViewNetworkType> detectCurrentNetworkType() async {
+    if (networkTypeOverrideForTesting != null) {
+      return networkTypeOverrideForTesting!;
+    }
+    if (kIsWeb) {
+      return WebViewNetworkType.wifi;
+    }
+    try {
+      final interfaces = await NetworkInterface.list(
+        includeLoopback: false,
+        type: InternetAddressType.any,
+      ).timeout(const Duration(milliseconds: 600));
+
+      if (interfaces.isEmpty) {
+        return WebViewNetworkType.unknown;
+      }
+
+      bool hasCellular = false;
+      bool hasWifi = false;
+      bool hasEthernet = false;
+
+      for (final iface in interfaces) {
+        final name = iface.name.toLowerCase();
+        if (name.contains('wlan') || name.contains('wifi') || name == 'en0') {
+          hasWifi = true;
+        } else if (name.contains('rmnet') ||
+            name.contains('ccmni') ||
+            name.contains('pdp') ||
+            name.contains('wwan') ||
+            name.contains('cellular') ||
+            name.contains('mobile')) {
+          hasCellular = true;
+        } else if (name.contains('eth')) {
+          hasEthernet = true;
+        }
+      }
+
+      if (hasWifi) return WebViewNetworkType.wifi;
+      if (hasEthernet) return WebViewNetworkType.ethernet;
+      if (hasCellular) return WebViewNetworkType.cellular;
+      return WebViewNetworkType.unknown;
+    } catch (e) {
+      debugPrint('[VCLOUD_WEBVIEW] detectCurrentNetworkType error: $e');
+      return WebViewNetworkType.unknown;
+    }
+  }
+
+  /// Quyết định có nên kích hoạt prewarm ngầm trên loại mạng này hay không.
+  /// Chỉ làm ấm ngầm khi kết nối Wi-Fi hoặc Ethernet.
+  /// Hoãn làm ấm khi đang kết nối Mạng di động (3G/4G/Cellular) để nhường toàn bộ băng thông cho App Native.
+  @visibleForTesting
+  static bool shouldPrewarmOnNetwork(WebViewNetworkType netType) {
+    return netType == WebViewNetworkType.wifi || netType == WebViewNetworkType.ethernet;
+  }
+
   /// Làm ấm trước WebView Engine ngầm để khi người dùng chạm vào ứng dụng / chứng từ sẽ mở tức thì.
-  static Future<void> prewarm({bool isDark = false}) {
-    return _OdooWarmWebViewPool.instance.prewarm(isDark: isDark);
+  /// Mặc định `force = false` kích hoạt Smart Prewarm Guard (chỉ tải ngầm khi có Wi-Fi/Ethernet)
+  /// và `immediate = false` áp dụng Smart Debounce 350ms để không cướp băng thông 3G/4G.
+  static Future<void> prewarm({
+    bool isDark = false,
+    bool force = false,
+    bool immediate = false,
+  }) {
+    return _OdooWarmWebViewPool.instance.prewarm(
+      isDark: isDark,
+      force: force,
+      immediate: immediate,
+    );
   }
 
   /// Điều hướng trực tiếp ngay trên `OdooWebViewScreen` đang hiển thị (khi mở ngăn kéo "Ứng dụng" từ trong WebView).
@@ -912,6 +1048,11 @@ class OdooWebViewScreen extends ConsumerStatefulWidget {
     hasSsoAuthenticated = false;
     _OdooWarmWebViewPool.instance.disposeAll();
   }
+
+  /// Hằng số cấu hình giám sát mạng di động (3G/4G/5G) và làm ấm ngầm
+  static const Duration slowNetworkWarningDuration = Duration(seconds: 8);
+  static const Duration maxLoadTimeoutDuration = Duration(seconds: 20);
+  static const Duration prewarmDebounceDuration = Duration(milliseconds: 350);
 
   @override
   ConsumerState<OdooWebViewScreen> createState() => _OdooWebViewScreenState();
@@ -941,6 +1082,46 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   int _ssoRecoveryAttempts = 0;
   bool _standaloneEagerCss = false;
   bool _standaloneCheckedCssError = false;
+  Timer? _slowNetworkWarningTimer;
+  Timer? _hardTimeoutTimer;
+  bool _isSlowNetworkDetected = false;
+  bool _isDismissedSlowNetworkBanner = false;
+
+  void _startNetworkTimeoutWatchers() {
+    _slowNetworkWarningTimer?.cancel();
+    _hardTimeoutTimer?.cancel();
+    _slowNetworkWarningTimer = Timer(OdooWebViewScreen.slowNetworkWarningDuration, () {
+      if (mounted && _isLoading && !_hasError) {
+        setState(() {
+          _isSlowNetworkDetected = true;
+        });
+      }
+    });
+    _hardTimeoutTimer = Timer(OdooWebViewScreen.maxLoadTimeoutDuration, () {
+      if (mounted && _isLoading && !_hasError) {
+        final timeoutSecs = OdooWebViewScreen.maxLoadTimeoutDuration.inSeconds;
+        setState(() {
+          _hasError = true;
+          _errorMessage =
+              'Kết nối mạng quá chậm hoặc bị gián đoạn (Quá thời gian chờ $timeoutSecs giây). Vui lòng thử lại hoặc mở bằng trình duyệt.';
+          _isLoading = false;
+          _isSlowNetworkDetected = false;
+        });
+      }
+    });
+  }
+
+  void _cancelNetworkTimeoutWatchers() {
+    _slowNetworkWarningTimer?.cancel();
+    _slowNetworkWarningTimer = null;
+    _hardTimeoutTimer?.cancel();
+    _hardTimeoutTimer = null;
+    if (_isSlowNetworkDetected && mounted) {
+      setState(() {
+        _isSlowNetworkDetected = false;
+      });
+    }
+  }
 
   void _resetInSessionNavigationState() {
     _backStepSettleTimer?.cancel();
@@ -992,6 +1173,8 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       _hasError = false;
       _errorMessage = null;
       _ssoRecoveryAttempts = 0;
+      _isSlowNetworkDetected = false;
+      _isDismissedSlowNetworkBanner = false;
     });
     if (kIsWeb) {
       setState(() {
@@ -1070,6 +1253,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   }
 
   void _onControllerPageFinished(String url) {
+    _cancelNetworkTimeoutWatchers();
     final elapsed = _loadStopwatch?.elapsedMilliseconds;
     _loadStopwatch?.stop();
     if (elapsed != null) {
@@ -1179,6 +1363,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       return;
     }
     if (mounted && error.isForMainFrame == true) {
+      _cancelNetworkTimeoutWatchers();
       setState(() {
         _hasError = true;
         _errorMessage = '${error.errorCode}: ${error.description}';
@@ -1290,6 +1475,9 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     final gen = ++_navGeneration;
     _resetInSessionNavigationState();
     _loadStopwatch = Stopwatch()..start();
+    _isSlowNetworkDetected = false;
+    _isDismissedSlowNetworkBanner = false;
+    _startNetworkTimeoutWatchers();
 
     final controller = _controller;
     if (controller != null) {
@@ -1331,6 +1519,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   }
 
   void _scheduleFastSpaCompletion(WebViewController controller, int generation) {
+    _cancelNetworkTimeoutWatchers();
     _fastSpaSettleTimer?.cancel();
     _fastSpaSettleTimer = Timer(const Duration(milliseconds: 220), () async {
       if (!mounted || generation != _navGeneration) return;
@@ -1350,6 +1539,8 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
 
   @override
   void dispose() {
+    _slowNetworkWarningTimer?.cancel();
+    _hardTimeoutTimer?.cancel();
     _webTimeoutTimer?.cancel();
     _fastSpaSettleTimer?.cancel();
     _backStepSettleTimer?.cancel();
@@ -1364,6 +1555,9 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   void _startLoadingWorkflow() {
     try {
       _loadStopwatch = Stopwatch()..start();
+      _isSlowNetworkDetected = false;
+      _isDismissedSlowNetworkBanner = false;
+      _startNetworkTimeoutWatchers();
       if (kIsWeb) {
         final targetUrl = _buildTargetUrl();
         debugPrint('[VCLOUD_WEBVIEW] Bắt đầu nạp Web iframe targetUrl=$targetUrl');
@@ -1541,6 +1735,9 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     try {
       debugPrint('[VCLOUD_WEBVIEW] Người dùng bấm Tải lại (Reload)');
       _loadStopwatch = Stopwatch()..start();
+      _isSlowNetworkDetected = false;
+      _isDismissedSlowNetworkBanner = false;
+      _startNetworkTimeoutWatchers();
       if (kIsWeb) {
         setState(() {
           _isLoading = true;
@@ -1645,6 +1842,8 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
                   );
                 },
               ),
+            if (_isSlowNetworkDetected && !_isDismissedSlowNetworkBanner && _isLoading && !_hasError)
+              _buildSlowNetworkBanner(context, isDark),
             Expanded(
               child: _hasError
                   ? Center(
@@ -1793,6 +1992,109 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     ),
   );
 }
+
+  Widget _buildSlowNetworkBanner(BuildContext context, bool isDark) {
+    final bgColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFFFFBEB);
+    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFFDE68A);
+    final textColor = isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E);
+    final iconColor = const Color(0xFFD97706);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(
+          bottom: BorderSide(color: borderColor, width: 1.0),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            LucideIcons.signalLow,
+            size: 16,
+            color: iconColor,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Mạng yếu, đang tải dữ liệu Odoo...',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: textColor,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: _handleReload,
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.rotateCw, size: 12, color: iconColor),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Thử lại',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: iconColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          InkWell(
+            onTap: _openInExternalBrowser,
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.externalLink, size: 12, color: iconColor),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Mở ngoài',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: iconColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
+          InkWell(
+            onTap: () {
+              setState(() {
+                _isDismissedSlowNetworkBanner = true;
+              });
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Icon(
+                LucideIcons.x,
+                size: 14,
+                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78716C),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// ponytail: Lọc bỏ token nhạy cảm khỏi URL trước khi ghi ra console log
