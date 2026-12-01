@@ -563,6 +563,7 @@ class _OdooWarmWebViewPool {
   _OdooWebViewScreenState? _activeOwner;
   Timer? _prewarmDebounceTimer;
   bool _isPrewarming = false;
+  int _poolGeneration = 0;
   static const Duration kPrewarmDebounceDuration = OdooWebViewScreen.prewarmDebounceDuration;
 
   bool get isPlatformSupported {
@@ -639,6 +640,7 @@ class _OdooWarmWebViewPool {
     required String sig,
   }) async {
     if (_isPrewarming || (_controller != null && _sessionSignature == sig)) return;
+    final poolGen = _poolGeneration;
     _isPrewarming = true;
     try {
       _lastIsDark = isDark;
@@ -650,7 +652,7 @@ class _OdooWarmWebViewPool {
         useDirectUrlIfAuthenticated: true,
       );
       final uri = Uri.parse(warmUrl);
-      debugPrint('[VCLOUD_WEBVIEW] 🔥 Prewarming WebView Engine ngầm: $uri');
+      debugPrint('[VCLOUD_WEBVIEW] 🔥 Prewarming WebView Engine ngầm: ${sanitizeUrlForLog(uri.toString())}');
 
       final ctrl = await _createConfiguredController(
         isDark: isDark,
@@ -658,13 +660,19 @@ class _OdooWarmWebViewPool {
         session: session,
         bindToPoolCallbacks: true,
       );
+
+      // Chống ghi đè controller nếu pool vừa bị disposeAll() hoặc acquire() đã cấp phát trong lúc await
+      if (poolGen != _poolGeneration || _controller != null) {
+        return;
+      }
+
       _controller = ctrl;
       _sessionSignature = sig;
       _isOwlReady = false;
       _isLeased = false;
 
       final isSsoUrl = warmUrl.contains('/api/v1/mobile/web/auth');
-      final headers = _buildAuthHeaders(session, includeCookie: !isSsoUrl);
+      final headers = _buildAuthHeaders(session, targetUri: uri, includeCookie: !isSsoUrl);
       await ctrl.loadRequest(uri, headers: headers);
     } catch (e) {
       debugPrint('[VCLOUD_WEBVIEW] Prewarm bỏ qua (không ảnh hưởng UI): $e');
@@ -702,12 +710,16 @@ class _OdooWarmWebViewPool {
 
       // Trường hợp 2: Chưa có Warm Controller nào trong Pool -> khởi tạo và đăng ký vào Pool
       if (_controller == null) {
+        final poolGen = _poolGeneration;
         final ctrl = await _createConfiguredController(
           isDark: isDark,
           uriForCookie: targetUri,
           session: session,
           bindToPoolCallbacks: true,
         );
+        if (poolGen != _poolGeneration || !owner.mounted) {
+          return (controller: ctrl, ownsLease: false, wasOwlReady: false);
+        }
         _controller = ctrl;
         _sessionSignature = sig;
         _isLeased = true;
@@ -737,6 +749,7 @@ class _OdooWarmWebViewPool {
   }
 
   void disposeAll() {
+    _poolGeneration++;
     _prewarmDebounceTimer?.cancel();
     _prewarmDebounceTimer = null;
     _isPrewarming = false;
@@ -754,9 +767,16 @@ class _OdooWarmWebViewPool {
     }
   }
 
-  Map<String, String> _buildAuthHeaders(OdooSession? session, {bool includeCookie = true}) {
-    final headers =
-        Map<String, String>.from(odooApiClient.authHeaders ?? <String, String>{});
+  Map<String, String> _buildAuthHeaders(
+    OdooSession? session, {
+    required Uri targetUri,
+    bool includeCookie = true,
+  }) {
+    final originHeaders = odooApiClient.headersForUrl(targetUri.toString());
+    if (originHeaders == null) {
+      return <String, String>{};
+    }
+    final headers = Map<String, String>.from(originHeaders);
     if (includeCookie && session?.sessionId != null && session!.sessionId!.isNotEmpty) {
       headers['Cookie'] = 'session_id=${session.sessionId}';
     }
@@ -900,7 +920,8 @@ class _OdooWarmWebViewPool {
 
     if (session?.sessionId != null &&
         session!.sessionId!.isNotEmpty &&
-        uriForCookie.host.isNotEmpty) {
+        uriForCookie.host.isNotEmpty &&
+        odooApiClient.headersForUrl(uriForCookie.toString()) != null) {
       setupTasks.add(
         WebViewCookieManager()
             .setCookie(
@@ -1012,6 +1033,20 @@ class OdooWebViewScreen extends ConsumerStatefulWidget {
   @visibleForTesting
   static bool shouldPrewarmOnNetwork(WebViewNetworkType netType) {
     return netType == WebViewNetworkType.wifi || netType == WebViewNetworkType.ethernet;
+  }
+
+  /// Xây dựng auth headers chỉ cho URL cùng origin với Odoo server (tránh rò rỉ Bearer/Cookie).
+  @visibleForTesting
+  static Map<String, String> buildAuthHeadersForUrl(
+    OdooSession? session, {
+    required Uri targetUri,
+    bool includeCookie = true,
+  }) {
+    return _OdooWarmWebViewPool.instance._buildAuthHeaders(
+      session,
+      targetUri: targetUri,
+      includeCookie: includeCookie,
+    );
   }
 
   /// Làm ấm trước WebView Engine ngầm để khi người dùng chạm vào ứng dụng / chứng từ sẽ mở tức thì.
@@ -1350,8 +1385,14 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       useDirectUrlIfAuthenticated: false,
     );
     debugPrint('[VCLOUD_WEBVIEW] 🔄 Phát hiện redirect về /web/login -> Tự động SSO lại (lần $_ssoRecoveryAttempts): ${sanitizeUrlForLog(ssoUrl)}');
-    final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(currentSession, includeCookie: false);
-    await controller.loadRequest(Uri.parse(ssoUrl), headers: headers);
+    final ssoUri = Uri.parse(ssoUrl);
+    final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(
+      currentSession,
+      targetUri: ssoUri,
+      includeCookie: false,
+    );
+    _startNetworkTimeoutWatchers();
+    await controller.loadRequest(ssoUri, headers: headers);
   }
 
   void _onControllerWebResourceError(WebResourceError error) {
@@ -1510,15 +1551,18 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       });
     }
     final newUrl = _buildTargetUrl();
+    final newUri = Uri.parse(newUrl);
     final isSsoUrl = newUrl.contains('/api/v1/mobile/web/auth');
     final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(
       odooApiClient.session,
+      targetUri: newUri,
       includeCookie: !isSsoUrl,
     );
-    await controller?.loadRequest(Uri.parse(newUrl), headers: headers);
+    await controller?.loadRequest(newUri, headers: headers);
   }
 
   void _scheduleFastSpaCompletion(WebViewController controller, int generation) {
+    if (!mounted || generation != _navGeneration) return;
     _cancelNetworkTimeoutWatchers();
     _fastSpaSettleTimer?.cancel();
     _fastSpaSettleTimer = Timer(const Duration(milliseconds: 220), () async {
@@ -1560,7 +1604,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       _startNetworkTimeoutWatchers();
       if (kIsWeb) {
         final targetUrl = _buildTargetUrl();
-        debugPrint('[VCLOUD_WEBVIEW] Bắt đầu nạp Web iframe targetUrl=$targetUrl');
+        debugPrint('[VCLOUD_WEBVIEW] Bắt đầu nạp Web iframe targetUrl=${sanitizeUrlForLog(targetUrl)}');
         _webTimeoutTimer?.cancel();
         _webTimeoutTimer = Timer(const Duration(milliseconds: 2500), () {
           if (mounted && _isLoading && !_hasError) {
@@ -1621,15 +1665,20 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
         session: currentSession,
       );
 
+      if (!mounted || gen != _navGeneration) {
+        if (acquired.ownsLease) {
+          _OdooWarmWebViewPool.instance.releaseLease(this);
+        }
+        return;
+      }
+
       final controller = acquired.controller;
       _ownsWarmLease = acquired.ownsLease;
 
       // Gắn controller vào cây Widget ngay lập tức để tránh chặn hiển thị bởi các bước mạng phía sau
-      if (mounted) {
-        setState(() {
-          _controller = controller;
-        });
-      }
+      setState(() {
+        _controller = controller;
+      });
 
       // Fast-Path: Nếu Warm Engine đã boot sẵn OWL WebClient -> Điều hướng SPA tức thì (~100–250ms)
       if (acquired.wasOwlReady) {
@@ -1645,10 +1694,11 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
         }
       }
 
-      debugPrint('[VCLOUD_WEBVIEW] Nạp trang qua loadRequest: uri=$uri');
+      debugPrint('[VCLOUD_WEBVIEW] Nạp trang qua loadRequest: uri=${sanitizeUrlForLog(uri.toString())}');
       final isSsoUrl = fullUrl.contains('/api/v1/mobile/web/auth');
       final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(
         currentSession,
+        targetUri: uri,
         includeCookie: !isSsoUrl,
       );
       await controller.loadRequest(uri, headers: headers);
@@ -2097,18 +2147,23 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   }
 }
 
-/// ponytail: Lọc bỏ token nhạy cảm khỏi URL trước khi ghi ra console log
+/// ponytail: Lọc bỏ token & session_id nhạy cảm khỏi URL trước khi ghi ra console log
 String sanitizeUrlForLog(String url) {
   try {
     final uri = Uri.parse(url);
-    if (uri.queryParameters.containsKey('token')) {
+    final hasSensitive = uri.queryParameters.containsKey('token') ||
+        uri.queryParameters.containsKey('session_id');
+    if (hasSensitive) {
       final qp = Map<String, String>.from(uri.queryParameters);
-      qp['token'] = '***REDACTED***';
+      if (qp.containsKey('token')) qp['token'] = '***REDACTED***';
+      if (qp.containsKey('session_id')) qp['session_id'] = '***REDACTED***';
       return uri.replace(queryParameters: qp).toString();
     }
     return url;
   } catch (_) {
-    return url.replaceAll(RegExp(r'token=[^&]+'), 'token=***REDACTED***');
+    return url
+        .replaceAll(RegExp(r'token=[^&]+'), 'token=***REDACTED***')
+        .replaceAll(RegExp(r'session_id=[^&]+'), 'session_id=***REDACTED***');
   }
 }
 
