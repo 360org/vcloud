@@ -196,5 +196,74 @@ void main() {
       final avgMicros = sw.elapsedMicroseconds / iterations;
       expect(avgMicros, lessThan(50.0));
     });
+
+    // Case 11: Network Watchdog Dual-Timer Durations & Debounce SLA (Chống treo 3G/4G)
+    test('Case 11: Network Watchdog Dual-Timer & Prewarm Debounce Durations', () {
+      expect(OdooWebViewScreen.slowNetworkWarningDuration, equals(const Duration(seconds: 8)));
+      expect(OdooWebViewScreen.maxLoadTimeoutDuration, equals(const Duration(seconds: 20)));
+      expect(OdooWebViewScreen.prewarmDebounceDuration, equals(const Duration(milliseconds: 350)));
+      // Đảm bảo SLA: cảnh báo mạng chậm phải xảy ra trước hard timeout
+      expect(
+        OdooWebViewScreen.slowNetworkWarningDuration.inMilliseconds,
+        lessThan(OdooWebViewScreen.maxLoadTimeoutDuration.inMilliseconds),
+      );
+    });
+
+    // Case 12: CSS 3G/4G Bandwidth & Rendering Guard (Triệt tiêu animation & chat window nền)
+    test('Case 12: CSS 3G/4G Bandwidth & Rendering Guard', () {
+      final css = getMinifiedOdooNativeOptimizationCss(isDark: false);
+      // Triệt tiêu transitions/animations để tránh giật lag khung hình khi mạng di động nghẽn
+      expect(css.contains('animation-duration: 0.001s !important'), isTrue);
+      expect(css.contains('transition: none !important'), isTrue);
+      // Ẩn livechat và chat windows trong WebView để tiết kiệm băng thông 3G/4G
+      expect(css.contains('.o_LivechatButton'), isTrue);
+      expect(css.contains('.o_chat_window'), isTrue);
+      expect(css.contains('display: none !important'), isTrue);
+    });
+
+    // Case 13: Direct Fast-Path (SWR/Cookie Bypass) on Mobile Cellular Networks
+    test('Case 13: Direct Cookie Fast-Path eliminates 303 SSO Redirect round-trip', () {
+      final sw = Stopwatch()..start();
+      const iterations = 5000;
+      for (int i = 0; i < iterations; i++) {
+        final url = buildTargetWebViewUrl(
+          rawUrl: '/odoo/project.task/450',
+          session: session,
+          baseUrl: 'http://192.168.1.100:1900',
+          useDirectUrlIfAuthenticated: true,
+        );
+        expect(url.startsWith('http://192.168.1.100:1900/odoo/project.task/450'), isTrue);
+        expect(url.contains('db=vcloud_test_v19'), isTrue);
+      }
+      sw.stop();
+      final avgMicros = sw.elapsedMicroseconds / iterations;
+      // Phân giải URL trực tiếp trong RAM phải dưới 10 microseconds (< 0.01ms)
+      expect(avgMicros, lessThan(10.0));
+    });
+
+    // Case 14: Mobile Technical Hop Detection & Back Loop Safeguard
+    test('Case 14: Mobile Technical Hop Detection & Back Loop Safeguard', () {
+      const technicalHops = [
+        'http://192.168.1.100:1900/api/v1/mobile/web/auth?token=abc',
+        'http://192.168.1.100:1900/web/login',
+        'http://192.168.1.100:1900/web/database/selector',
+      ];
+      for (final hop in technicalHops) {
+        expect(isOdooTechnicalRedirectForPop(hop), isTrue);
+      }
+      expect(isOdooTechnicalRedirectForPop('http://192.168.1.100:1900/odoo/crm.lead/12'), isFalse);
+    });
+
+    // Case 15: Weak Network Fallback Target & Offline URL Construction
+    test('Case 15: Weak Network Fallback Target & Offline URL Construction', () {
+      const rawTarget = '/web#action=320&cids=1';
+      final formattedUrl = buildTargetWebViewUrl(
+        rawUrl: rawTarget,
+        session: session,
+        baseUrl: 'http://192.168.1.100:1900',
+        useDirectUrlIfAuthenticated: true,
+      );
+      expect(formattedUrl, equals('http://192.168.1.100:1900/web?db=vcloud_test_v19#action=320&cids=1'));
+    });
   });
 }

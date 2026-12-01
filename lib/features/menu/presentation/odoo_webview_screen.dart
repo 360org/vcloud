@@ -561,6 +561,9 @@ class _OdooWarmWebViewPool {
   bool _hasAutoClearedCacheOnCssError = false;
   bool _lastIsDark = false;
   _OdooWebViewScreenState? _activeOwner;
+  Timer? _prewarmDebounceTimer;
+  bool _isPrewarming = false;
+  static const Duration kPrewarmDebounceDuration = OdooWebViewScreen.prewarmDebounceDuration;
 
   bool get isPlatformSupported {
     if (kIsWeb) return false;
@@ -581,8 +584,13 @@ class _OdooWarmWebViewPool {
   bool _isMainOdooClientUrl(String url) => isMainOdooClientUrl(url);
 
   /// Làm ấm ngầm WebView Engine ngay khi người dùng mở ngăn kéo "Ứng dụng" hoặc "Hoạt động".
-  /// Mặc định `force = false` kích hoạt cơ chế Smart Prewarm Guard (chỉ tải ngầm khi có Wi-Fi/Ethernet).
-  Future<void> prewarm({bool isDark = false, bool force = false}) async {
+  /// Kết hợp Smart Prewarm Guard (chỉ tải ngầm khi có Wi-Fi/Ethernet trừ khi `force = true`),
+  /// Smart Debounce 350ms (`immediate = false`) & Concurrency Guard để bảo vệ băng thông 3G/4G.
+  Future<void> prewarm({
+    bool isDark = false,
+    bool force = false,
+    bool immediate = false,
+  }) async {
     if (!isPlatformSupported) return;
     final session = odooApiClient.session;
     if (session == null || session.isExpired || session.scope == 'portal') {
@@ -610,6 +618,28 @@ class _OdooWarmWebViewPool {
       disposeAll();
     }
 
+    if (_isPrewarming) {
+      debugPrint('[VCLOUD_WEBVIEW] Prewarm đang chạy ngầm -> Bỏ qua lệnh trùng lặp để bảo vệ băng thông 3G/4G');
+      return;
+    }
+
+    _prewarmDebounceTimer?.cancel();
+    if (immediate) {
+      await _executePrewarm(isDark: isDark, session: session, sig: sig);
+    } else {
+      _prewarmDebounceTimer = Timer(kPrewarmDebounceDuration, () {
+        unawaited(_executePrewarm(isDark: isDark, session: session, sig: sig));
+      });
+    }
+  }
+
+  Future<void> _executePrewarm({
+    required bool isDark,
+    required OdooSession session,
+    required String sig,
+  }) async {
+    if (_isPrewarming || (_controller != null && _sessionSignature == sig)) return;
+    _isPrewarming = true;
     try {
       _lastIsDark = isDark;
       final warmUrl = buildTargetWebViewUrl(
@@ -638,6 +668,8 @@ class _OdooWarmWebViewPool {
       await ctrl.loadRequest(uri, headers: headers);
     } catch (e) {
       debugPrint('[VCLOUD_WEBVIEW] Prewarm bỏ qua (không ảnh hưởng UI): $e');
+    } finally {
+      _isPrewarming = false;
     }
   }
 
@@ -705,6 +737,9 @@ class _OdooWarmWebViewPool {
   }
 
   void disposeAll() {
+    _prewarmDebounceTimer?.cancel();
+    _prewarmDebounceTimer = null;
+    _isPrewarming = false;
     _controller = null;
     _sessionSignature = null;
     _isLeased = false;
@@ -980,9 +1015,18 @@ class OdooWebViewScreen extends ConsumerStatefulWidget {
   }
 
   /// Làm ấm trước WebView Engine ngầm để khi người dùng chạm vào ứng dụng / chứng từ sẽ mở tức thì.
-  /// Mặc định `force = false` kích hoạt cơ chế Smart Prewarm Guard (chỉ tải ngầm khi có Wi-Fi/Ethernet).
-  static Future<void> prewarm({bool isDark = false, bool force = false}) {
-    return _OdooWarmWebViewPool.instance.prewarm(isDark: isDark, force: force);
+  /// Mặc định `force = false` kích hoạt Smart Prewarm Guard (chỉ tải ngầm khi có Wi-Fi/Ethernet)
+  /// và `immediate = false` áp dụng Smart Debounce 350ms để không cướp băng thông 3G/4G.
+  static Future<void> prewarm({
+    bool isDark = false,
+    bool force = false,
+    bool immediate = false,
+  }) {
+    return _OdooWarmWebViewPool.instance.prewarm(
+      isDark: isDark,
+      force: force,
+      immediate: immediate,
+    );
   }
 
   /// Điều hướng trực tiếp ngay trên `OdooWebViewScreen` đang hiển thị (khi mở ngăn kéo "Ứng dụng" từ trong WebView).
@@ -1004,6 +1048,11 @@ class OdooWebViewScreen extends ConsumerStatefulWidget {
     hasSsoAuthenticated = false;
     _OdooWarmWebViewPool.instance.disposeAll();
   }
+
+  /// Hằng số cấu hình giám sát mạng di động (3G/4G/5G) và làm ấm ngầm
+  static const Duration slowNetworkWarningDuration = Duration(seconds: 8);
+  static const Duration maxLoadTimeoutDuration = Duration(seconds: 20);
+  static const Duration prewarmDebounceDuration = Duration(milliseconds: 350);
 
   @override
   ConsumerState<OdooWebViewScreen> createState() => _OdooWebViewScreenState();
@@ -1041,19 +1090,20 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   void _startNetworkTimeoutWatchers() {
     _slowNetworkWarningTimer?.cancel();
     _hardTimeoutTimer?.cancel();
-    _slowNetworkWarningTimer = Timer(const Duration(seconds: 8), () {
+    _slowNetworkWarningTimer = Timer(OdooWebViewScreen.slowNetworkWarningDuration, () {
       if (mounted && _isLoading && !_hasError) {
         setState(() {
           _isSlowNetworkDetected = true;
         });
       }
     });
-    _hardTimeoutTimer = Timer(const Duration(seconds: 25), () {
+    _hardTimeoutTimer = Timer(OdooWebViewScreen.maxLoadTimeoutDuration, () {
       if (mounted && _isLoading && !_hasError) {
+        final timeoutSecs = OdooWebViewScreen.maxLoadTimeoutDuration.inSeconds;
         setState(() {
           _hasError = true;
           _errorMessage =
-              'Kết nối mạng quá chậm hoặc bị gián đoạn (Quá thời gian chờ 25 giây). Vui lòng thử lại hoặc mở bằng trình duyệt.';
+              'Kết nối mạng quá chậm hoặc bị gián đoạn (Quá thời gian chờ $timeoutSecs giây). Vui lòng thử lại hoặc mở bằng trình duyệt.';
           _isLoading = false;
           _isSlowNetworkDetected = false;
         });

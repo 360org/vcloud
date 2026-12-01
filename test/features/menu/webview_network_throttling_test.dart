@@ -273,7 +273,7 @@ void main() {
       expect(find.text('Mạng yếu, đang tải dữ liệu Odoo...'), findsOneWidget);
     });
 
-    testWidgets('8. Hard timeout after 25s displays friendly error and retry button', (tester) async {
+    testWidgets('8. Hard timeout after 20s displays friendly error and retry button', (tester) async {
       final router = GoRouter(
         initialLocation: '/webview',
         routes: [
@@ -281,7 +281,7 @@ void main() {
             path: '/webview',
             builder: (context, state) => const OdooWebViewScreen(
               url: '/web#action=200',
-              title: 'Thử nghiệm Timeout 25s',
+              title: 'Thử nghiệm Timeout 20s',
             ),
           ),
         ],
@@ -298,13 +298,13 @@ void main() {
         ),
       );
 
-      // Tiến thời gian qua 25 giây (ngưỡng hard timeout)
-      await tester.pump(const Duration(seconds: 25));
+      // Tiến thời gian qua 20 giây (ngưỡng hard timeout)
+      await tester.pump(OdooWebViewScreen.maxLoadTimeoutDuration);
 
       // Kiểm tra màn hình lỗi thân thiện xuất hiện
       expect(find.text('Không thể kết nối đến máy chủ'), findsOneWidget);
       expect(
-        find.textContaining('Kết nối mạng quá chậm hoặc bị gián đoạn (Quá thời gian chờ 25 giây)'),
+        find.textContaining('Kết nối mạng quá chậm hoặc bị gián đoạn (Quá thời gian chờ 20 giây)'),
         findsOneWidget,
       );
       expect(find.byIcon(LucideIcons.wifiOff), findsOneWidget);
