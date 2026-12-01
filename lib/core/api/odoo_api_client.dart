@@ -2062,6 +2062,15 @@ class OdooApiClient {
       }
 
       if (newSid != null && newSid.isNotEmpty) {
+        // Chống race condition: nếu người dùng đã đăng xuất hoặc đổi tài khoản trong lúc chờ HTTP,
+        // tuyệt đối không ghi đè lại phiên cũ vào bộ nhớ hoặc kho phiên.
+        if (_session == null ||
+            _session!.accessToken != curSession.accessToken ||
+            _session!.uid != curSession.uid ||
+            _session!.db != curSession.db) {
+          completer.complete(null);
+          return null;
+        }
         _session = curSession.copyWith(sessionId: newSid);
         await _sessionStore.write(_session!);
         debugPrint('[OdooApiClient] Đã tự động cấp mới session_id cookie thành công: ${newSid.substring(0, newSid.length > 8 ? 8 : newSid.length)}...');

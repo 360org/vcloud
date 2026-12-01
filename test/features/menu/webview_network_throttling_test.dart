@@ -322,7 +322,7 @@ void main() {
       expect(sanitized.contains('session_id='), isTrue);
     });
 
-    test('10. buildAuthHeadersForUrl strips Bearer and Cookie for non-Odoo origins', () {
+    test('10. buildAuthHeadersForUrl enforces strict origin (scheme, host, port)', () {
       final sameOriginHeaders = OdooWebViewScreen.buildAuthHeadersForUrl(
         testSession,
         targetUri: Uri.parse('http://192.168.1.100:8069/web?db=vcloud_test'),
@@ -331,12 +331,29 @@ void main() {
       expect(sameOriginHeaders['Authorization'], equals('Bearer test_token_network'));
       expect(sameOriginHeaders['Cookie'], equals('session_id=sess_12345'));
 
-      final externalHeaders = OdooWebViewScreen.buildAuthHeadersForUrl(
+      // Khác host
+      final diffHost = OdooWebViewScreen.buildAuthHeadersForUrl(
         testSession,
         targetUri: Uri.parse('https://evil.example.com/steal'),
         includeCookie: true,
       );
-      expect(externalHeaders, isEmpty);
+      expect(diffHost, isEmpty);
+
+      // Cùng host nhưng khác scheme (https vs http)
+      final diffScheme = OdooWebViewScreen.buildAuthHeadersForUrl(
+        testSession,
+        targetUri: Uri.parse('https://192.168.1.100:8069/web'),
+        includeCookie: true,
+      );
+      expect(diffScheme, isEmpty);
+
+      // Cùng host & scheme nhưng khác port (:8070 vs :8069)
+      final diffPort = OdooWebViewScreen.buildAuthHeadersForUrl(
+        testSession,
+        targetUri: Uri.parse('http://192.168.1.100:8070/web'),
+        includeCookie: true,
+      );
+      expect(diffPort, isEmpty);
     });
 
     testWidgets('11. Disposing OdooWebViewScreen mid-load releases timers and lease cleanly', (tester) async {

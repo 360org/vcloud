@@ -20,7 +20,10 @@ Widget? buildHtmlIframe({
     }
 
     final viewType = 'vcloud-odoo-frame-${clean.hashCode & 0x7fffffff}';
-    debugPrint('[OdooWebFrame] Khởi tạo HtmlIframe: viewType=$viewType, url=$clean, isDark=$isDark');
+    final safeLogUrl = clean
+        .replaceAll(RegExp(r'token=[^&#]+'), 'token=***REDACTED***')
+        .replaceAll(RegExp(r'session_id=[^&#]+'), 'session_id=***REDACTED***');
+    debugPrint('[OdooWebFrame] Khởi tạo HtmlIframe: viewType=$viewType, url=$safeLogUrl, isDark=$isDark');
 
     if (_registeredFrames.add(viewType)) {
       ui_web.platformViewRegistry.registerViewFactory(viewType, (
