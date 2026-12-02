@@ -838,9 +838,14 @@ class ChatV2ChannelLocalCache {
     _lastKnownUnread = 0;
     _initialized = false;
     _hasFullServerList = false;
-    _activeScope = '';
+    // Ghi rỗng đúng khóa của phiên cũ TRƯỚC khi xóa _activeScope để không để sót dữ liệu trên đĩa
     _saveToStorage();
     _saveCachedChannelsToStorage();
+    if (_activeScope.isNotEmpty) {
+      final oldUnreadKey = _unreadCacheKey;
+      _storage.delete(key: oldUnreadKey).catchError((_) {});
+    }
+    _activeScope = '';
     onCacheUpdated?.call();
   }
 }
@@ -1377,14 +1382,23 @@ class ChatV2ChannelsNotifier
   }
 
   Future<void> loadMore() async {
-    if (_isLoadingMore || !_hasMore) return;
+    if (_isLoadingMore || !_hasMore || _isDisposed) return;
     _isLoadingMore = true;
+    final startScope = ChatV2ChannelLocalCache.activeScope;
+    final startToken = odooApiClient.session?.accessToken;
     try {
       final repo = ref.read(chatV2RepositoryProvider);
       final nextItems = await repo.getChannels(
         limit: kLoadMoreChannelsLimit,
         offset: _serverLoadedCount,
       );
+
+      // Chống ghi lại cache cũ nếu người dùng đã đăng xuất hoặc đổi tài khoản trong lúc chờ HTTP
+      if (_isDisposed ||
+          ChatV2ChannelLocalCache.activeScope != startScope ||
+          odooApiClient.session?.accessToken != startToken) {
+        return;
+      }
 
       if (nextItems.isEmpty || nextItems.length < kLoadMoreChannelsLimit) {
         _hasMore = false;

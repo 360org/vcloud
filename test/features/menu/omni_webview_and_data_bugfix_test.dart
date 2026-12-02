@@ -278,6 +278,20 @@ void main() {
         ),
         isNull,
       );
+      expect(
+        ChatV2MessageItem.resolveInternalAppRoute(
+          'https://external-site.com/chat/4128',
+          baseUrl: base,
+        ),
+        isNull,
+      );
+      expect(
+        ChatV2MessageItem.resolveInternalAppRoute(
+          'https://external-site.com/tickets/88',
+          baseUrl: base,
+        ),
+        isNull,
+      );
     });
 
     testWidgets('ChatV2InboxTab renders "Xem chứng từ" for non-channel record items', (tester) async {

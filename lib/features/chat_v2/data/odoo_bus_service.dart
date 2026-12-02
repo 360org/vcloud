@@ -114,7 +114,11 @@ class OdooBusService {
           _handleIncomingMessage(data);
         },
         onError: (err) {
-          debugPrint('[OdooBus] WebSocket error: $err');
+          final safeErr = err
+              .toString()
+              .replaceAll(RegExp(r'access_token=[^&\s]+'), 'access_token=***REDACTED***')
+              .replaceAll(RegExp(r'token=[^&\s]+'), 'token=***REDACTED***');
+          debugPrint('[OdooBus] WebSocket error: $safeErr');
           _handleDisconnect();
         },
         onDone: () {
@@ -123,7 +127,11 @@ class OdooBusService {
         },
       );
     } catch (e) {
-      debugPrint('[OdooBus] Failed to connect WebSocket: $e');
+      final safeErr = e
+          .toString()
+          .replaceAll(RegExp(r'access_token=[^&\s]+'), 'access_token=***REDACTED***')
+          .replaceAll(RegExp(r'token=[^&\s]+'), 'token=***REDACTED***');
+      debugPrint('[OdooBus] Failed to connect WebSocket: $safeErr');
       _handleDisconnect();
     }
   }
