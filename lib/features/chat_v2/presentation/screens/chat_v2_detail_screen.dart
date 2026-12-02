@@ -2451,6 +2451,9 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                       controller: _inputController,
                       focusNode: _inputFocusNode,
                       onSend: _handleSendMessage,
+                      onCreateTicket: (title) => ref
+                          .read(chatV2MessagesProvider(widget.channelId).notifier)
+                          .createTicketFromChat(title),
                       onSendImage: _handleSendImage,
                       onSendBatchImages: _handleSendBatchImages,
                       onSendFile: _handleSendFile,

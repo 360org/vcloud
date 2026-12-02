@@ -1,5 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
+import 'package:vcloud/features/chat_v2/data/models/chat_v2_channel.dart';
 import 'package:vcloud/features/chat_v2/data/models/chat_v2_message.dart';
+import 'package:vcloud/features/chat_v2/presentation/widgets/chat_v2_input_bar.dart';
 
 void main() {
   group('ChatV2Message Ticket Link Extraction Tests', () {
@@ -168,6 +174,138 @@ void main() {
       expect(ticketInfo, isNotNull);
       expect(ticketInfo!.ticketId, '12345');
       expect(ticketInfo.ticketName, 'Vé hỗ trợ VIP');
+    });
+  });
+
+  group('ChatV2InputBar Slash Command /ticket & @ Mention Isolation Tests', () {
+    const testMembers = [
+      ChatV2Member(id: '101', name: 'Nguyễn Văn A', email: 'a@vuahethong.net'),
+    ];
+
+    Widget buildTestBar({
+      required Future<void> Function(
+        String text, {
+        List<int>? partnerIds,
+        List<Map<String, dynamic>>? mentionedPartners,
+      }) onSend,
+      Future<Map<String, dynamic>> Function(String title)? onCreateTicket,
+    }) {
+      return MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: ChatV2InputBar(
+              channelId: '10',
+              channelMembers: testMembers,
+              onSend: onSend,
+              onCreateTicket: onCreateTicket,
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('TC11: Typing @ only shows member mentions, never @ticket', (tester) async {
+      await tester.pumpWidget(
+        buildTestBar(
+          onSend: (text, {partnerIds, mentionedPartners}) async {},
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), '@');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nguyễn Văn A'), findsOneWidget);
+      expect(find.textContaining('@ticket'), findsNothing);
+    });
+
+    testWidgets('TC12: Typing / shows /ticket tray and tapping opens Create Ticket dialog', (tester) async {
+      await tester.pumpWidget(
+        buildTestBar(
+          onSend: (text, {partnerIds, mentionedPartners}) async {},
+          onCreateTicket: (_) async => {'status': 'success'},
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), '/');
+      await tester.pumpAndSettle();
+
+      expect(find.text('/ticket (Tạo phiếu hỗ trợ)'), findsOneWidget);
+
+      await tester.tap(find.text('/ticket (Tạo phiếu hỗ trợ)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tạo Ticket hỗ trợ'), findsOneWidget);
+      expect(find.text('Tạo ngay'), findsOneWidget);
+    });
+
+    testWidgets('TC13: Typing /ticket <title> and pressing Send calls onCreateTicket, NOT onSend', (tester) async {
+      var sendCalled = false;
+      String? createdTitle;
+
+      await tester.pumpWidget(
+        buildTestBar(
+          onSend: (text, {partnerIds, mentionedPartners}) async {
+            sendCalled = true;
+          },
+          onCreateTicket: (title) async {
+            createdTitle = title;
+            return {'status': 'success'};
+          },
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), '/ticket Lỗi đăng nhập');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(LucideIcons.send));
+      await tester.pumpAndSettle();
+
+      expect(sendCalled, isFalse);
+      expect(createdTitle, 'Lỗi đăng nhập');
+    });
+
+    testWidgets('TC14: Create Ticket dialog shows loading and inline error on failure', (tester) async {
+      final completer = Completer<Map<String, dynamic>>();
+
+      await tester.pumpWidget(
+        buildTestBar(
+          onSend: (text, {partnerIds, mentionedPartners}) async {},
+          onCreateTicket: (_) => completer.future,
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), '/');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('/ticket (Tạo phiếu hỗ trợ)'));
+      await tester.pumpAndSettle();
+
+      final dialogField = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(dialogField, 'Lỗi mạng');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tạo ngay'));
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+
+      completer.completeError(Exception('Network error'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tạo Ticket hỗ trợ'), findsOneWidget);
+      expect(
+        find.text('Không thể tạo ticket. Vui lòng kiểm tra kết nối và thử lại.'),
+        findsOneWidget,
+      );
     });
   });
 }
