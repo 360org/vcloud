@@ -31,6 +31,38 @@ class GoogleOAuthWebViewSheet extends StatefulWidget {
   final String? initialEmail;
   final String clientId;
 
+  static const String _officialRedirectUri = 'https://vuahethong.net/auth_oauth/signin';
+  static const String _officialReturnUrl = 'https://vuahethong.net/web';
+
+  static bool _isLanOrInsecureBase(String base) {
+    return base.isEmpty ||
+        !base.startsWith('https://') ||
+        base.contains('192.168.') ||
+        base.contains('10.') ||
+        base.contains('localhost') ||
+        base.contains('127.0.0.1');
+  }
+
+  /// Trả về URL redirect sau khi Google OAuth hoàn tất (giữ nguyên fallback LAN/IP).
+  @visibleForTesting
+  static String resolveRedirectUri(String targetUrl) {
+    final base = targetUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (_isLanOrInsecureBase(base)) {
+      return _officialRedirectUri;
+    }
+    return '$base/auth_oauth/signin';
+  }
+
+  /// Trả về `state['r']` động theo tenant HTTPS, fallback về trang chủ chính thức cho LAN/IP.
+  @visibleForTesting
+  static String resolveReturnUrl(String targetUrl) {
+    final base = targetUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (_isLanOrInsecureBase(base)) {
+      return _officialReturnUrl;
+    }
+    return '$base/web';
+  }
+
   static Future<GoogleOAuthResult?> show(
     BuildContext context, {
     required String targetUrl,
@@ -64,27 +96,15 @@ class _GoogleOAuthWebViewSheetState extends State<GoogleOAuthWebViewSheet> {
   bool _completed = false;
   Timer? _redirectPollTimer;
 
-  static const String _officialRedirectUri = 'https://vuahethong.net/auth_oauth/signin';
+  static const String _officialRedirectUri = GoogleOAuthWebViewSheet._officialRedirectUri;
 
-  String get _redirectUri {
-    final base = widget.targetUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    // Google OAuth 2.0 Web Client bắt buộc HTTPS domain hợp lệ đã khai báo trong Google Cloud Console.
-    // Đối với môi trường LAN/IP dev (192.168.x.x, localhost), sử dụng redirect_uri chính thức của Vua Hệ Thống.
-    if (!base.startsWith('https://') ||
-        base.contains('192.168.') ||
-        base.contains('10.') ||
-        base.contains('localhost') ||
-        base.contains('127.0.0.1')) {
-      return _officialRedirectUri;
-    }
-    return '$base/auth_oauth/signin';
-  }
+  String get _redirectUri => GoogleOAuthWebViewSheet.resolveRedirectUri(widget.targetUrl);
 
   Uri get _authUri {
     final stateJson = jsonEncode({
       'd': widget.targetDb.isNotEmpty ? widget.targetDb : 'vuahethong',
       'p': 3,
-      'r': 'https://vuahethong.net/web',
+      'r': GoogleOAuthWebViewSheet.resolveReturnUrl(widget.targetUrl),
     });
 
     final queryParams = <String, String>{

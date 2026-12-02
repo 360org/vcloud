@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/odoo_api_client.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/brand_logo.dart';
+import '../../profile/presentation/about_screen.dart' show privacyPolicyUrl;
 import '../application/auth_controller.dart';
 import 'tenant_selection_sheet.dart';
 
@@ -62,7 +63,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 
   Future<void> _openPrivacy() async {
-    final uri = Uri.parse('https://vuahethong.net/chinh-sach-bao-mat');
+    final uri = Uri.parse(privacyPolicyUrl);
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {}

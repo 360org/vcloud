@@ -133,7 +133,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
   String _formatElapsed(DateTime? checkInAt) {
     if (checkInAt == null) return '00:00:00';
-    final result = ShiftCalculator.calculate(checkinTime: checkInAt);
+    final dynamicConfig = ref.read(currentShiftConfigProvider);
+    final result = ShiftCalculator.calculate(
+      checkinTime: checkInAt,
+      config: dynamicConfig,
+    );
     final workedMins = result.workedMinutes;
     final hours = workedMins ~/ 60;
     final minutes = workedMins % 60;
@@ -165,7 +169,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
         TimesheetDuration loggedDuration = TimesheetDuration.thirty;
         Duration? elapsedDuration;
         if (open?.checkinTime != null) {
-          final calc = ShiftCalculator.calculate(checkinTime: open!.checkinTime);
+          final dynamicConfig = ref.read(currentShiftConfigProvider);
+          final calc = ShiftCalculator.calculate(
+            checkinTime: open!.checkinTime,
+            config: dynamicConfig,
+          );
           final workedMins = calc.workedMinutes;
           if (workedMins > 0) {
             elapsedDuration = Duration(minutes: workedMins);
@@ -1093,14 +1101,30 @@ class _ShiftStageRow extends StatelessWidget {
   }
 }
 
-class _CompanyShiftPolicyCard extends StatelessWidget {
+class _CompanyShiftPolicyCard extends ConsumerWidget {
   const _CompanyShiftPolicyCard();
 
+  static const List<Color> _workingBadgePalette = [
+    Color(0xFF10B981),
+    Color(0xFF2563EB),
+    Color(0xFFF59E0B),
+  ];
+
+  static Color _badgeColorForItem(WeeklyShiftPolicyItem item, int workingIndex) {
+    if (!item.isWorkingDay) return const Color(0xFF94A3B8);
+    if (item.containsWeekday(DateTime.saturday) && item.weekdays.length == 1) {
+      return const Color(0xFFF59E0B);
+    }
+    return _workingBadgePalette[workingIndex % _workingBadgePalette.length];
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final now = DateTime.now();
     final todayWeekday = now.weekday;
+    final policyItems = ref.watch(currentWeeklyShiftPolicyProvider);
+    var workingIdx = 0;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -1180,50 +1204,27 @@ class _CompanyShiftPolicyCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // 4 Rule Cards
-          _PolicyItemRow(
-            dayLabel: 'Thứ Hai (T2)',
-            timeRange: '07:30 – 17:00',
-            lunchBreak: 'Nghỉ trưa 12:00 – 13:00',
-            breakdown: 'Ca sáng: 07:30 - 12:00 (4h30) • Ca chiều: 13:00 - 17:00 (4h)',
-            totalHoursBadge: '8h30 (510p)',
-            isToday: todayWeekday == DateTime.monday,
-            badgeColor: const Color(0xFF10B981),
-            isDark: isDark,
-          ),
-          const SizedBox(height: 10),
-          _PolicyItemRow(
-            dayLabel: 'Thứ Ba – Thứ Sáu (T3 - T6)',
-            timeRange: '08:00 – 17:00',
-            lunchBreak: 'Nghỉ trưa 12:00 – 13:00',
-            breakdown: 'Ca sáng: 08:00 - 12:00 (4h) • Ca chiều: 13:00 - 17:00 (4h)',
-            totalHoursBadge: '8h00 (480p)',
-            isToday: todayWeekday >= 2 && todayWeekday <= 5,
-            badgeColor: const Color(0xFF2563EB),
-            isDark: isDark,
-          ),
-          const SizedBox(height: 10),
-          _PolicyItemRow(
-            dayLabel: 'Thứ Bảy (T7)',
-            timeRange: '08:00 – 16:30',
-            lunchBreak: 'Nghỉ trưa 12:00 – 13:00',
-            breakdown: 'Ca sáng: 08:00 - 12:00 (4h) • Ca chiều: 13:00 - 16:30 (3h30)',
-            totalHoursBadge: '7h30 (450p)',
-            isToday: todayWeekday == DateTime.saturday,
-            badgeColor: const Color(0xFFF59E0B),
-            isDark: isDark,
-          ),
-          const SizedBox(height: 10),
-          _PolicyItemRow(
-            dayLabel: 'Chủ Nhật (CN)',
-            timeRange: 'Ngày nghỉ cuối tuần',
-            lunchBreak: 'Nghỉ ngơi theo chế độ công ty',
-            breakdown: 'Không tính định mức ca làm việc',
-            totalHoursBadge: 'Nghỉ lễ/tuần',
-            isToday: todayWeekday == DateTime.sunday,
-            badgeColor: const Color(0xFF94A3B8),
-            isDark: isDark,
-          ),
+          // Dynamic Rule Cards (fallback 360 CORP standard)
+          for (var i = 0; i < policyItems.length; i++) ...[
+            Builder(
+              builder: (_) {
+                final item = policyItems[i];
+                final badgeColor = _badgeColorForItem(item, workingIdx);
+                if (item.isWorkingDay) workingIdx++;
+                return _PolicyItemRow(
+                  dayLabel: item.dayLabel,
+                  timeRange: item.timeRangeFormatted,
+                  lunchBreak: item.lunchBreakFormatted,
+                  breakdown: item.breakdownFormatted,
+                  totalHoursBadge: item.totalHoursBadge,
+                  isToday: item.containsWeekday(todayWeekday),
+                  badgeColor: badgeColor,
+                  isDark: isDark,
+                );
+              },
+            ),
+            if (i < policyItems.length - 1) const SizedBox(height: 10),
+          ],
         ],
       ),
     );

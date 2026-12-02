@@ -594,3 +594,198 @@ class ShiftCalculator {
     return '$h:$m';
   }
 }
+
+/// Một dòng cấu hình ca làm việc theo nhóm ngày trong tuần (từ `/api/v1/mobile/attendance/shifts`).
+@immutable
+class WeeklyShiftPolicyItem {
+  const WeeklyShiftPolicyItem({
+    required this.weekdays,
+    required this.dayLabel,
+    required this.isWorkingDay,
+    this.shiftStartHour = 8,
+    this.shiftStartMinute = 0,
+    this.shiftEndHour = 17,
+    this.shiftEndMinute = 0,
+    this.lunchStartHour = 12,
+    this.lunchStartMinute = 0,
+    this.lunchEndHour = 13,
+    this.lunchEndMinute = 0,
+    this.morningTargetMinutes = 240,
+    this.afternoonTargetMinutes = 240,
+    this.targetWorkMinutes = 480,
+  });
+
+  final List<int> weekdays; // ISO 1=Mon .. 7=Sun
+  final String dayLabel;
+  final bool isWorkingDay;
+  final int shiftStartHour;
+  final int shiftStartMinute;
+  final int shiftEndHour;
+  final int shiftEndMinute;
+  final int lunchStartHour;
+  final int lunchStartMinute;
+  final int lunchEndHour;
+  final int lunchEndMinute;
+  final int morningTargetMinutes;
+  final int afternoonTargetMinutes;
+  final int targetWorkMinutes;
+
+  bool containsWeekday(int weekday) => weekdays.contains(weekday);
+
+  static int _intOr(dynamic val, int fallback) {
+    if (val == null || val == false) return fallback;
+    if (val is num) return val.toInt();
+    return int.tryParse(val.toString()) ?? fallback;
+  }
+
+  static String _pad2(int v) => v.toString().padLeft(2, '0');
+
+  static String _fmtHm(int h, int m) => '${_pad2(h)}:${_pad2(m)}';
+
+  static String _fmtDurationBadge(int mins) {
+    final h = mins ~/ 60;
+    final m = mins % 60;
+    final hStr = '${h}h${m.toString().padLeft(2, '0')}';
+    return '$hStr (${mins}p)';
+  }
+
+  static String _fmtHoursCompact(int mins) {
+    final h = mins ~/ 60;
+    final m = mins % 60;
+    if (m == 0) return '${h}h';
+    return '${h}h${m.toString().padLeft(2, '0')}';
+  }
+
+  String get timeRangeFormatted => isWorkingDay
+      ? '${_fmtHm(shiftStartHour, shiftStartMinute)} – ${_fmtHm(shiftEndHour, shiftEndMinute)}'
+      : 'Ngày nghỉ cuối tuần';
+
+  String get lunchBreakFormatted => isWorkingDay
+      ? 'Nghỉ trưa ${_fmtHm(lunchStartHour, lunchStartMinute)} – ${_fmtHm(lunchEndHour, lunchEndMinute)}'
+      : 'Nghỉ ngơi theo chế độ công ty';
+
+  String get breakdownFormatted => isWorkingDay
+      ? 'Ca sáng: ${_fmtHm(shiftStartHour, shiftStartMinute)} - ${_fmtHm(lunchStartHour, lunchStartMinute)} (${_fmtHoursCompact(morningTargetMinutes)}) • Ca chiều: ${_fmtHm(lunchEndHour, lunchEndMinute)} - ${_fmtHm(shiftEndHour, shiftEndMinute)} (${_fmtHoursCompact(afternoonTargetMinutes)})'
+      : 'Không tính định mức ca làm việc';
+
+  String get totalHoursBadge =>
+      isWorkingDay ? _fmtDurationBadge(targetWorkMinutes) : 'Nghỉ lễ/tuần';
+
+  factory WeeklyShiftPolicyItem.fromMap(Map<String, dynamic> map) {
+    final rawWeekdays = map['weekdays'];
+    final parsedWeekdays = <int>[];
+    if (rawWeekdays is List) {
+      for (final w in rawWeekdays) {
+        final parsed = _intOr(w, 0);
+        if (parsed >= 1 && parsed <= 7) {
+          parsedWeekdays.add(parsed);
+        }
+      }
+    }
+    final rawLabel = map['day_label'];
+    final dayLabel = (rawLabel is String && rawLabel.trim().isNotEmpty)
+        ? rawLabel.trim()
+        : 'Ngày làm việc';
+    final rawIsWorking = map['is_working_day'];
+    final isWorkingDay = rawIsWorking == null
+        ? _intOr(map['target_work_minutes'], 0) > 0
+        : (rawIsWorking == true || rawIsWorking == 1 || rawIsWorking == 'true');
+
+    return WeeklyShiftPolicyItem(
+      weekdays: List.unmodifiable(parsedWeekdays),
+      dayLabel: dayLabel,
+      isWorkingDay: isWorkingDay,
+      shiftStartHour: _intOr(map['shift_start_hour'], 8),
+      shiftStartMinute: _intOr(map['shift_start_minute'], 0),
+      shiftEndHour: _intOr(map['shift_end_hour'], 17),
+      shiftEndMinute: _intOr(map['shift_end_minute'], 0),
+      lunchStartHour: _intOr(map['lunch_start_hour'], 12),
+      lunchStartMinute: _intOr(map['lunch_start_minute'], 0),
+      lunchEndHour: _intOr(map['lunch_end_hour'], 13),
+      lunchEndMinute: _intOr(map['lunch_end_minute'], 0),
+      morningTargetMinutes: _intOr(map['morning_target_minutes'], isWorkingDay ? 240 : 0),
+      afternoonTargetMinutes: _intOr(map['afternoon_target_minutes'], isWorkingDay ? 240 : 0),
+      targetWorkMinutes: _intOr(map['target_work_minutes'], isWorkingDay ? 480 : 0),
+    );
+  }
+
+  /// Bảng ca chuẩn mặc định của 360 CORP (bắt buộc làm fallback khi server không trả hoặc lỗi).
+  static const List<WeeklyShiftPolicyItem> standard360Policy = [
+    WeeklyShiftPolicyItem(
+      weekdays: [DateTime.monday],
+      dayLabel: 'Thứ Hai (T2)',
+      isWorkingDay: true,
+      shiftStartHour: 7,
+      shiftStartMinute: 30,
+      shiftEndHour: 17,
+      shiftEndMinute: 0,
+      lunchStartHour: 12,
+      lunchStartMinute: 0,
+      lunchEndHour: 13,
+      lunchEndMinute: 0,
+      morningTargetMinutes: 270,
+      afternoonTargetMinutes: 240,
+      targetWorkMinutes: 510,
+    ),
+    WeeklyShiftPolicyItem(
+      weekdays: [DateTime.tuesday, DateTime.wednesday, DateTime.thursday, DateTime.friday],
+      dayLabel: 'Thứ Ba – Thứ Sáu (T3 - T6)',
+      isWorkingDay: true,
+      shiftStartHour: 8,
+      shiftStartMinute: 0,
+      shiftEndHour: 17,
+      shiftEndMinute: 0,
+      lunchStartHour: 12,
+      lunchStartMinute: 0,
+      lunchEndHour: 13,
+      lunchEndMinute: 0,
+      morningTargetMinutes: 240,
+      afternoonTargetMinutes: 240,
+      targetWorkMinutes: 480,
+    ),
+    WeeklyShiftPolicyItem(
+      weekdays: [DateTime.saturday],
+      dayLabel: 'Thứ Bảy (T7)',
+      isWorkingDay: true,
+      shiftStartHour: 8,
+      shiftStartMinute: 0,
+      shiftEndHour: 16,
+      shiftEndMinute: 30,
+      lunchStartHour: 12,
+      lunchStartMinute: 0,
+      lunchEndHour: 13,
+      lunchEndMinute: 0,
+      morningTargetMinutes: 240,
+      afternoonTargetMinutes: 210,
+      targetWorkMinutes: 450,
+    ),
+    WeeklyShiftPolicyItem(
+      weekdays: [DateTime.sunday],
+      dayLabel: 'Chủ Nhật (CN)',
+      isWorkingDay: false,
+      shiftStartHour: 0,
+      shiftStartMinute: 0,
+      shiftEndHour: 0,
+      shiftEndMinute: 0,
+      lunchStartHour: 0,
+      lunchStartMinute: 0,
+      lunchEndHour: 0,
+      lunchEndMinute: 0,
+      morningTargetMinutes: 0,
+      afternoonTargetMinutes: 0,
+      targetWorkMinutes: 0,
+    ),
+  ];
+
+  static List<WeeklyShiftPolicyItem> parseWeeklyList(dynamic raw) {
+    if (raw is! List || raw.isEmpty) {
+      return standard360Policy;
+    }
+    final items = raw
+        .whereType<Map>()
+        .map((m) => WeeklyShiftPolicyItem.fromMap(Map<String, dynamic>.from(m)))
+        .where((item) => item.weekdays.isNotEmpty)
+        .toList();
+    return items.isEmpty ? standard360Policy : List.unmodifiable(items);
+  }
+}

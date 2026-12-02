@@ -80,6 +80,18 @@ final currentShiftConfigProvider = Provider<ShiftConfig>((ref) {
   return asyncConfig.valueOrNull ?? AttendanceRepository.cachedShiftConfig ?? ShiftConfig.forDate(DateTime.now());
 });
 
+final weeklyShiftPolicyProvider = FutureProvider.autoDispose<List<WeeklyShiftPolicyItem>>((ref) async {
+  final repo = ref.watch(attendanceRepositoryProvider);
+  return repo.getWeeklyShiftPolicy();
+});
+
+final currentWeeklyShiftPolicyProvider = Provider<List<WeeklyShiftPolicyItem>>((ref) {
+  final asyncPolicy = ref.watch(weeklyShiftPolicyProvider);
+  return asyncPolicy.valueOrNull ??
+      AttendanceRepository.cachedWeeklyShifts ??
+      WeeklyShiftPolicyItem.standard360Policy;
+});
+
 /// Quản lý tháng đang xem bảng công (Mặc định: ngày 1 của tháng hiện tại)
 final selectedAttendanceMonthProvider = StateProvider<DateTime>((ref) {
   final now = DateTime.now();

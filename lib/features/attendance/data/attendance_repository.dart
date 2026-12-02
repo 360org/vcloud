@@ -16,23 +16,54 @@ class AttendanceRepository {
 
   final OdooApiClient _client;
   static ShiftConfig? cachedShiftConfig;
+  static List<WeeklyShiftPolicyItem>? cachedWeeklyShifts;
 
   /// Xóa sạch bộ nhớ đệm Attendance ShiftConfig trong RAM khi logout / switch user.
   static void clearCache() {
     cachedShiftConfig = null;
+    cachedWeeklyShifts = null;
+  }
+
+  Future<dynamic> _fetchShiftPayload({DateTime? date}) async {
+    final query = date != null
+        ? <String, Object?>{'date': date.toIso8601String().split('T').first}
+        : <String, Object?>{};
+    try {
+      return await _client.get('/api/v1/mobile/attendance/shifts', query: query);
+    } catch (_) {
+      return _client.get('/api/v1/mobile/attendance/config', query: query);
+    }
   }
 
   Future<ShiftConfig> getShiftConfig({DateTime? date}) async {
     try {
-      final query = date != null ? <String, Object?>{'date': date.toIso8601String().split('T').first} : <String, Object?>{};
-      final res = await _client.get('/api/v1/mobile/attendance/config', query: query);
+      final res = await _fetchShiftPayload(date: date);
       if (res is Map) {
-        final config = ShiftConfig.fromMap(Map<String, dynamic>.from(res));
+        final map = Map<String, dynamic>.from(res);
+        final config = ShiftConfig.fromMap(map);
         cachedShiftConfig = config;
+        if (map['weekly_shifts'] is List) {
+          cachedWeeklyShifts = WeeklyShiftPolicyItem.parseWeeklyList(map['weekly_shifts']);
+        }
         return config;
       }
     } catch (_) {}
     return cachedShiftConfig ?? ShiftConfig.forDate(date ?? DateTime.now());
+  }
+
+  Future<List<WeeklyShiftPolicyItem>> getWeeklyShiftPolicy() async {
+    try {
+      final res = await _fetchShiftPayload();
+      if (res is Map) {
+        final map = Map<String, dynamic>.from(res);
+        if (map['weekly_shifts'] is List) {
+          final parsed = WeeklyShiftPolicyItem.parseWeeklyList(map['weekly_shifts']);
+          cachedWeeklyShifts = parsed;
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return cachedWeeklyShifts ?? WeeklyShiftPolicyItem.standard360Policy;
   }
 
   Future<void> ensurePermission() async {

@@ -84,5 +84,39 @@ void main() {
       expect(sheet.targetDb, equals('vcloud_test_v19'));
       expect(sheet.initialEmail, equals('tanmnn@360.org.vn'));
     });
+
+    test('TC11: resolveReturnUrl trả về <targetUrl>/web cho tenant HTTPS hợp lệ và fallback LAN/IP', () {
+      expect(
+        GoogleOAuthWebViewSheet.resolveReturnUrl('https://erp.example.com/'),
+        equals('https://erp.example.com/web'),
+      );
+      expect(
+        GoogleOAuthWebViewSheet.resolveReturnUrl('https://vuahethong.net'),
+        equals('https://vuahethong.net/web'),
+      );
+      expect(
+        GoogleOAuthWebViewSheet.resolveReturnUrl('http://192.168.1.100:1900'),
+        equals('https://vuahethong.net/web'),
+      );
+      expect(
+        GoogleOAuthWebViewSheet.resolveReturnUrl('http://localhost:8069'),
+        equals('https://vuahethong.net/web'),
+      );
+      expect(
+        GoogleOAuthWebViewSheet.resolveReturnUrl(''),
+        equals('https://vuahethong.net/web'),
+      );
+    });
+
+    test('TC12: resolveRedirectUri giữ nguyên _officialRedirectUri cho LAN/IP và dùng <targetUrl>/auth_oauth/signin cho HTTPS', () {
+      expect(
+        GoogleOAuthWebViewSheet.resolveRedirectUri('http://192.168.1.100:1900'),
+        equals('https://vuahethong.net/auth_oauth/signin'),
+      );
+      expect(
+        GoogleOAuthWebViewSheet.resolveRedirectUri('https://erp.example.com/'),
+        equals('https://erp.example.com/auth_oauth/signin'),
+      );
+    });
   });
 }

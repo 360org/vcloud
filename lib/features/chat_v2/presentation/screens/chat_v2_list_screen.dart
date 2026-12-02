@@ -98,12 +98,6 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
           if (queryNorm != query) {
             searchQueries.add(queryNorm);
           }
-          final qLower = queryNorm.toLowerCase();
-          if (qLower.contains('kiet')) searchQueries.add('Kiệt');
-          if (qLower.contains('bui')) searchQueries.add('Bùi');
-          if (qLower.contains('tuan')) searchQueries.add('Tuấn');
-          if (qLower.contains('dat')) searchQueries.add('Đạt');
-          if (qLower.contains('thao')) searchQueries.add('Thảo');
 
           final allResults = <ChatV2Channel>[];
           final seenIds = <String>{};
