@@ -651,7 +651,7 @@ class _OdooWarmWebViewPool {
         session: session,
         baseUrl: odooApiClient.baseUrl,
         colorScheme: isDark ? 'dark' : 'light',
-        useDirectUrlIfAuthenticated: true,
+        useDirectUrlIfAuthenticated: OdooWebViewScreen.hasSsoAuthenticated,
       );
       final uri = Uri.parse(warmUrl);
       debugPrint('[VCLOUD_WEBVIEW] 🔥 Prewarming WebView Engine ngầm: ${sanitizeUrlForLog(uri.toString())}');

@@ -258,5 +258,28 @@ void main() {
         await tester.pump(const Duration(seconds: 25));
       },
     );
+
+    test(
+      '5. Prewarm uses /api/v1/mobile/web/auth when hasSsoAuthenticated is false and direct /web when true',
+      () async {
+        OdooWebViewScreen.hasSsoAuthenticated = false;
+        await OdooWebViewScreen.prewarm(isDark: false, immediate: true);
+        expect(fakePlatform.createdControllers.length, equals(1));
+        expect(
+          fakePlatform.createdControllers.first.lastLoadedUri?.path,
+          equals('/api/v1/mobile/web/auth'),
+        );
+
+        OdooWebViewScreen.resetSso();
+        fakePlatform.createdControllers.clear();
+        OdooWebViewScreen.hasSsoAuthenticated = true;
+        await OdooWebViewScreen.prewarm(isDark: false, immediate: true);
+        expect(fakePlatform.createdControllers.length, equals(1));
+        expect(
+          fakePlatform.createdControllers.first.lastLoadedUri?.path,
+          equals('/web'),
+        );
+      },
+    );
   });
 }
