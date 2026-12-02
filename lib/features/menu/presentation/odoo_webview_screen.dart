@@ -717,8 +717,20 @@ class _OdooWarmWebViewPool {
           session: session,
           bindToPoolCallbacks: true,
         );
-        if (poolGen != _poolGeneration || !owner.mounted || _controller != null) {
+        if (poolGen != _poolGeneration || !owner.mounted) {
           return (controller: ctrl, ownsLease: false, wasOwlReady: false);
+        }
+        // Nếu 1 lượt acquire() khác vừa thắng và ghi vào pool trong lúc await -> tạo controller standalone độc lập
+        // để delegate không bắn nhầm callback sang chủ của pool.
+        if (_controller != null) {
+          final standalone = await _createConfiguredController(
+            isDark: isDark,
+            uriForCookie: targetUri,
+            session: session,
+            bindToPoolCallbacks: false,
+            standaloneOwner: owner,
+          );
+          return (controller: standalone, ownsLease: false, wasOwlReady: false);
         }
         _controller = ctrl;
         _sessionSignature = sig;
@@ -1192,7 +1204,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     _activeRawUrl = widget.url;
     _activeTitle = widget.title;
     _resetInSessionNavigationState();
-    debugPrint('[VCLOUD_WEBVIEW] initState: rawUrl=$_activeRawUrl, title=$_activeTitle');
+    debugPrint('[VCLOUD_WEBVIEW] initState: rawUrl=${sanitizeUrlForLog(_activeRawUrl)}, title=$_activeTitle');
   }
 
   @override
@@ -1205,7 +1217,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   }
 
   void _navigateInPlace({required String url, required String title}) {
-    debugPrint('[VCLOUD_WEBVIEW] navigateInPlace: đổi sang url=$url, title=$title');
+    debugPrint('[VCLOUD_WEBVIEW] navigateInPlace: đổi sang url=${sanitizeUrlForLog(url)}, title=$title');
     _resetInSessionNavigationState();
     setState(() {
       _activeRawUrl = url;
@@ -1507,7 +1519,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
           resStr == 'owl_action_dispatched' ||
           resStr == 'hash_applied';
 
-      debugPrint('[VCLOUD_WEBVIEW] SPA Navigation result=$resStr cho rawUrl=$rawUrl');
+      debugPrint('[VCLOUD_WEBVIEW] SPA Navigation result=$resStr cho rawUrl=${sanitizeUrlForLog(rawUrl)}');
       return succeeded;
     } catch (e) {
       debugPrint('[VCLOUD_WEBVIEW] _tryNavigateViaOwlSpa error: $e');

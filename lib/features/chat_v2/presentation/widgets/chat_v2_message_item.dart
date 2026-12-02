@@ -2354,6 +2354,19 @@ class ChatV2MessageItem extends StatelessWidget {
     );
     if (uri == null) return null;
 
+    final effectiveBase = baseUrl ?? odooApiClient.baseUrl;
+    final baseUri = Uri.tryParse(effectiveBase);
+    final isSameHost = !uri.hasAuthority ||
+        (baseUri != null &&
+            baseUri.host.isNotEmpty &&
+            uri.host.toLowerCase() == baseUri.host.toLowerCase() &&
+            (!baseUri.hasPort || !uri.hasPort || uri.port == baseUri.port));
+
+    // Chặn URL tuyệt đối từ domain bên ngoài mở nhầm màn hình Chat/Ticket/Timesheet nội bộ
+    if (!isSameHost && uri.scheme != 'vcloud') {
+      return null;
+    }
+
     final pathSegments = uri.pathSegments;
 
     // 1. Kênh chat nội bộ: e.g. vuahethong.net/chat/4128, /chat/4128, vcloud://chat/4128
@@ -2412,14 +2425,6 @@ class ChatV2MessageItem extends StatelessWidget {
     }
 
     // 5. Link Odoo cùng host (/odoo/<model>/<id>, /mail/view?..., /web#...) -> mở qua /webview có SSO
-    final effectiveBase = baseUrl ?? odooApiClient.baseUrl;
-    final baseUri = Uri.tryParse(effectiveBase);
-    final isSameHost = !uri.hasAuthority ||
-        (baseUri != null &&
-            baseUri.host.isNotEmpty &&
-            uri.host.toLowerCase() == baseUri.host.toLowerCase() &&
-            (!baseUri.hasPort || !uri.hasPort || uri.port == baseUri.port));
-
     if (isSameHost) {
       final isOdooRecord = pathSegments.length >= 3 &&
           pathSegments[0] == 'odoo' &&

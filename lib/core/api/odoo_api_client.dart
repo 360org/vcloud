@@ -2073,7 +2073,7 @@ class OdooApiClient {
         }
         _session = curSession.copyWith(sessionId: newSid);
         await _sessionStore.write(_session!);
-        debugPrint('[OdooApiClient] Đã tự động cấp mới session_id cookie thành công: ${newSid.substring(0, newSid.length > 8 ? 8 : newSid.length)}...');
+        debugPrint('[OdooApiClient] Đã tự động cấp mới session_id cookie thành công.');
         completer.complete(newSid);
         return newSid;
       } else {
@@ -2082,7 +2082,11 @@ class OdooApiClient {
         return null;
       }
     } catch (e) {
-      debugPrint('[OdooApiClient] ensureSessionCookie error: $e');
+      final safeErr = e
+          .toString()
+          .replaceAll(RegExp(r'token=[^&\s]+'), 'token=***REDACTED***')
+          .replaceAll(RegExp(r'session_id=[^&\s]+'), 'session_id=***REDACTED***');
+      debugPrint('[OdooApiClient] ensureSessionCookie error: $safeErr');
       completer.complete(null);
       return null;
     } finally {
