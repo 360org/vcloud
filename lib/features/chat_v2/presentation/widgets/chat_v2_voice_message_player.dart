@@ -9,6 +9,7 @@ import '../../../../core/api/mobile_attachment_repository.dart';
 import '../../../../core/api/odoo_api_client.dart';
 import '../../../../core/utils/local_attachment_cache.dart';
 import '../../data/models/chat_v2_message.dart';
+import '../theme/chat_v2_theme.dart';
 
 class ChatV2VoiceMessagePlayer extends StatefulWidget {
   final ChatV2Attachment attachment;
@@ -191,16 +192,9 @@ class _ChatV2VoiceMessagePlayerState extends State<ChatV2VoiceMessagePlayer> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    const primaryColor = Color(0xFF00C83A);
-    final iconBgColor = widget.isMine
-        ? (isDark ? const Color(0xFF005C4B) : const Color(0xFF25D366))
-        : (isDark ? const Color(0xFF202C33) : const Color(0xFF00C83A));
-
-    final fgColor = widget.isMine
-        ? (isDark ? const Color(0xFFE9EDEF) : const Color(0xFF111B21))
-        : (isDark ? const Color(0xFFE9EDEF) : const Color(0xFF111B21));
-
-    final subFgColor = fgColor.withValues(alpha: 0.65);
+    final primaryColor = ChatV2Colors.accent(isDark);
+    const iconBgColor = ChatV2Colors.accentSolid;
+    final subFgColor = ChatV2Colors.textMuted(isDark);
 
     return Container(
       width: 250,
@@ -214,7 +208,7 @@ class _ChatV2VoiceMessagePlayerState extends State<ChatV2VoiceMessagePlayer> {
             child: Container(
               width: 38,
               height: 38,
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 color: iconBgColor,
                 shape: BoxShape.circle,
               ),
@@ -279,6 +273,7 @@ class _ChatV2VoiceMessagePlayerState extends State<ChatV2VoiceMessagePlayer> {
                         _formatDuration(_position > Duration.zero ? _position : _duration),
                         style: TextStyle(
                           fontSize: 11,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                           color: subFgColor,
                           fontWeight: FontWeight.w600,
                         ),
@@ -287,7 +282,7 @@ class _ChatV2VoiceMessagePlayerState extends State<ChatV2VoiceMessagePlayer> {
                         Container(
                           width: 6,
                           height: 6,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             color: primaryColor,
                             shape: BoxShape.circle,
                           ),

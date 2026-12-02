@@ -686,7 +686,7 @@ class _ChatV2InfoSheetState extends ConsumerState<ChatV2InfoSheet> {
                 'Ảnh đại diện nhóm',
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
                 ),
               ),

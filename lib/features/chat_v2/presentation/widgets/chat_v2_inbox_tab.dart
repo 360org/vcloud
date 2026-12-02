@@ -7,6 +7,7 @@ import '../../../../core/utils/date_format.dart';
 import '../../../../shared/widgets/app_scaffold.dart';
 import '../../application/chat_v2_inbox_controller.dart';
 import '../../domain/models/chat_v2_inbox_item.dart';
+import '../theme/chat_v2_theme.dart';
 
 class ChatV2InboxTab extends ConsumerStatefulWidget {
   const ChatV2InboxTab({
@@ -192,7 +193,7 @@ class _ChatV2InboxTabState extends ConsumerState<ChatV2InboxTab> {
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00C83A),
+                        backgroundColor: ChatV2Colors.accentSolid,
                         foregroundColor: Colors.white,
                       ),
                       onPressed: () => Navigator.pop(ctx, true),
@@ -207,23 +208,23 @@ class _ChatV2InboxTabState extends ConsumerState<ChatV2InboxTab> {
                     .markAllDone();
               }
             },
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     LucideIcons.checkCheck,
                     size: 15,
-                    color: Color(0xFF00C83A),
+                    color: ChatV2Colors.accent(isDark),
                   ),
-                  SizedBox(width: 4),
+                  const SizedBox(width: 4),
                   Text(
                     'Đánh dấu tất cả',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF00C83A),
+                      color: ChatV2Colors.accent(isDark),
                     ),
                   ),
                 ],
@@ -365,7 +366,7 @@ class _ChatV2InboxTabState extends ConsumerState<ChatV2InboxTab> {
               icon: const Icon(LucideIcons.rotateCw, size: 16),
               label: const Text('Thử lại'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00C83A),
+                backgroundColor: ChatV2Colors.accentSolid,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -579,16 +580,19 @@ class _InboxMessageCard extends ConsumerWidget {
                     clipBehavior: Clip.antiAlias,
                     child: IconButton(
                       icon: Icon(
-                        isStarred ? Icons.star_rounded : Icons.star_outline_rounded,
-                        size: 21,
+                        LucideIcons.star,
+                        size: 20,
                         color: isStarred
-                            ? const Color(0xFFF59E0B)
-                            : (isDark ? Colors.white38 : const Color(0xFF94A3B8)),
+                            ? ChatV2Colors.warningAmber
+                            : ChatV2Colors.textMuted(isDark),
                       ),
                       tooltip: isStarred ? 'Bỏ gắn sao' : 'Gắn sao',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                      splashRadius: 18,
+                      constraints: const BoxConstraints(
+                        minWidth: ChatV2Spacing.minTouchTarget,
+                        minHeight: ChatV2Spacing.minTouchTarget,
+                      ),
+                      splashRadius: 20,
                       onPressed: () {
                         ref
                             .read(chatV2InboxControllerProvider.notifier)
@@ -599,21 +603,24 @@ class _InboxMessageCard extends ConsumerWidget {
 
                   // Nút Đánh dấu đã xong ✔️ (chỉ hiển thị khi đang trong Inbox)
                   if (tabType == ChatV2InboxTabType.inbox) ...[
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     Material(
                       color: Colors.transparent,
                       shape: const CircleBorder(),
                       clipBehavior: Clip.antiAlias,
                       child: IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           LucideIcons.check,
                           size: 19,
-                          color: Color(0xFF00C83A),
+                          color: ChatV2Colors.accent(isDark),
                         ),
                         tooltip: 'Đánh dấu đã xong',
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        splashRadius: 18,
+                        constraints: const BoxConstraints(
+                          minWidth: ChatV2Spacing.minTouchTarget,
+                          minHeight: ChatV2Spacing.minTouchTarget,
+                        ),
+                        splashRadius: 20,
                         onPressed: () {
                           ref
                               .read(chatV2InboxControllerProvider.notifier)
@@ -794,7 +801,7 @@ class _InboxMessageCard extends ConsumerWidget {
                 icon: const Icon(LucideIcons.check, size: 16),
                 label: const Text('Đã xử lý xong'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00C83A),
+                  backgroundColor: ChatV2Colors.accentSolid,
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () {

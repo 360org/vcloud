@@ -18,8 +18,10 @@ import '../../application/chat_v2_presence_controller.dart';
 import '../../application/chat_v2_read_state_controller.dart';
 import '../../data/models/chat_v2_channel.dart';
 import '../../data/models/chat_v2_message.dart';
+import '../theme/chat_v2_theme.dart';
 import '../widgets/chat_v2_inbox_tab.dart';
 import '../widgets/chat_v2_mute_duration_sheet.dart';
+import '../widgets/chat_v2_sync_status_banner.dart';
 import '../../../livechat/presentation/widgets/livechat_selection_bottom_sheet.dart';
 
 String _stripVietnameseDiacritics(String str) {
@@ -253,7 +255,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
       showAppBar: false,
       floatingActionButton: null,
       body: Container(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: ChatV2Colors.surface(isDark),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 880),
@@ -268,12 +270,10 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                   bottom: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  color: ChatV2Colors.surface(isDark),
                   border: Border(
                     bottom: BorderSide(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : const Color(0xFFE2E8F0),
+                      color: ChatV2Colors.border(isDark),
                       width: 0.8,
                     ),
                   ),
@@ -300,8 +300,8 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                             'Trò chuyện',
                             style: TextStyle(
                               fontSize: isTablet ? 24 : 21,
-                              fontWeight: FontWeight.w800,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              fontWeight: FontWeight.w700,
+                              color: ChatV2Colors.textPrimary(isDark),
                               letterSpacing: -0.4,
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -310,15 +310,19 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                         // Action 1: Search [🔍]
                         Material(
                           color: _isSearchExpanded
-                              ? (isDark ? Colors.white12 : const Color(0xFFE2E8F0))
+                              ? (isDark ? Colors.white12 : ChatV2Colors.borderLight)
                               : Colors.transparent,
                           shape: const CircleBorder(),
                           clipBehavior: Clip.antiAlias,
                           child: IconButton(
+                            constraints: const BoxConstraints(
+                              minWidth: ChatV2Spacing.minTouchTarget,
+                              minHeight: ChatV2Spacing.minTouchTarget,
+                            ),
                             icon: Icon(
                               _isSearchExpanded ? LucideIcons.x : LucideIcons.search,
                               size: isTablet ? 21 : 19,
-                              color: isDark ? Colors.white70 : const Color(0xFF475569),
+                              color: ChatV2Colors.textSecondary(isDark),
                             ),
                             tooltip: _isSearchExpanded ? 'Đóng tìm kiếm' : 'Tìm kiếm',
                             onPressed: () {
@@ -338,19 +342,30 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                         const SizedBox(width: 4),
                         // Action 2: New Chat [➕] / CSKH
                         Material(
-                          color: isPortal ? const Color(0xFF0077CD) : const Color(0xFF00C83A),
-                          borderRadius: BorderRadius.circular(isTablet ? 12 : 10),
+                          color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(isTablet ? 12 : 10),
                             onTap: isPortal ? _openCskhChat : () => context.push('/chat/new'),
-                            child: Container(
-                              width: isTablet ? 38 : 34,
-                              height: isTablet ? 38 : 34,
-                              alignment: Alignment.center,
-                              child: Icon(
-                                isPortal ? LucideIcons.headphones : LucideIcons.plus,
-                                color: Colors.white,
-                                size: isTablet ? 20 : 18,
+                            child: SizedBox(
+                              width: ChatV2Spacing.minTouchTarget,
+                              height: ChatV2Spacing.minTouchTarget,
+                              child: Center(
+                                child: Container(
+                                  width: isTablet ? 38 : 36,
+                                  height: isTablet ? 38 : 36,
+                                  decoration: BoxDecoration(
+                                    color: isPortal
+                                        ? ChatV2Colors.infoLight
+                                        : ChatV2Colors.accentSolid,
+                                    borderRadius: BorderRadius.circular(isTablet ? 12 : 10),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    isPortal ? LucideIcons.headphones : LucideIcons.plus,
+                                    color: Colors.white,
+                                    size: isTablet ? 20 : 18,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -702,8 +717,11 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                     icon: const Icon(LucideIcons.x, size: 16, color: Color(0xFF991B1B)),
                     onPressed: () => setState(() => _dismissedVMobileWarning = true),
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                    splashRadius: 16,
+                    constraints: const BoxConstraints(
+                      minWidth: ChatV2Spacing.minTouchTarget,
+                      minHeight: ChatV2Spacing.minTouchTarget,
+                    ),
+                    splashRadius: 20,
                   ),
                 ],
               ),
@@ -773,9 +791,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                   }
 
                   if (!hasCachedOrData && (channelsAsync.isLoading || syncStatus == ChatV2SyncStatus.connecting)) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: Color(0xFF00C83A)),
-                    );
+                    return _buildChannelListSkeleton(isDark);
                   }
 
                   if (!hasCachedOrData && channelsAsync.hasError) {
@@ -813,7 +829,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                               icon: const Icon(LucideIcons.rotateCw, size: 16),
                               label: const Text('Thử lại'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF00C83A),
+                                backgroundColor: ChatV2Colors.accentSolid,
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
@@ -1030,9 +1046,9 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                 _searchController.clear();
                                 setState(() => _searchQuery = '');
                               },
-                              child: const Text(
+                              child: Text(
                                 'Xóa tìm kiếm',
-                                style: TextStyle(color: Color(0xFF00C83A)),
+                                style: TextStyle(color: ChatV2Colors.accent(isDark)),
                               ),
                             ),
                           ),
@@ -1190,7 +1206,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
 
                   return Column(
                     children: [
-                      _SyncStatusBanner(
+                      ChatV2SyncStatusBanner(
                         status: syncStatus,
                         isDark: isDark,
                         onRetry: () => ref
@@ -1221,11 +1237,11 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
     required VoidCallback onTap,
     Color? badgeColor,
   }) {
-    const activeBg = Color(0xFF00C83A);
-    final inactiveBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
+    const activeBg = ChatV2Colors.accentSolid;
+    final inactiveBg = ChatV2Colors.surfaceSubtle(isDark);
     final borderColor = isSelected
-        ? const Color(0xFF00C83A)
-        : (isDark ? Colors.white12 : const Color(0xFFE2E8F0));
+        ? ChatV2Colors.accentSolid
+        : ChatV2Colors.border(isDark);
     final effectiveCountText = (countText != null && countText.isNotEmpty)
         ? countText
         : count.toString();
@@ -1294,16 +1310,14 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
     required int unreadCount,
     required int inboxCount,
   }) {
-    final containerBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
-
     return Container(
       height: 42,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: containerBg,
+        color: ChatV2Colors.surfaceSubtle(isDark),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+          color: ChatV2Colors.border(isDark),
           width: 0.8,
         ),
       ),
@@ -1346,17 +1360,20 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
     required bool isDark,
     required VoidCallback onTap,
   }) {
-    final activeBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final activeBg = ChatV2Colors.surface(isDark);
 
     return Material(
-      color: isSelected ? activeBg : Colors.transparent,
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(9),
       child: InkWell(
         borderRadius: BorderRadius.circular(9),
         onTap: onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: ChatV2Motion.normal,
+          curve: ChatV2Motion.enter,
           padding: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
+            color: isSelected ? activeBg : Colors.transparent,
             borderRadius: BorderRadius.circular(9),
             boxShadow: isSelected
                 ? [
@@ -1377,8 +1394,8 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                 icon,
                 size: 15,
                 color: isSelected
-                    ? const Color(0xFF0077CD)
-                    : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                    ? ChatV2Colors.info(isDark)
+                    : ChatV2Colors.textMuted(isDark),
               ),
               const SizedBox(width: 5),
               Flexible(
@@ -1390,8 +1407,8 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                     fontSize: 12.5,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected
-                        ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                        : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                        ? ChatV2Colors.textPrimary(isDark)
+                        : ChatV2Colors.textMuted(isDark),
                   ),
                 ),
               ),
@@ -1400,7 +1417,9 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                   decoration: BoxDecoration(
-                    color: isSelected ? badgeColor : badgeColor.withValues(alpha: 0.85),
+                    color: isSelected
+                        ? badgeColor
+                        : badgeColor.withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -1408,6 +1427,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                     style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
                       color: Colors.white,
                     ),
                   ),
@@ -1551,6 +1571,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                     style: const TextStyle(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
                       color: Colors.white,
                     ),
                   ),
@@ -1560,6 +1581,78 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildChannelListSkeleton(bool isDark) {
+    final skeletonColor = ChatV2Colors.surfaceSubtle(isDark);
+    return ListView.separated(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: 7,
+      separatorBuilder: (_, _) => Divider(
+        height: 1,
+        indent: 76,
+        endIndent: 16,
+        color: ChatV2Colors.border(isDark).withValues(alpha: 0.5),
+      ),
+      itemBuilder: (_, index) {
+        final titleWidth = 120.0 + ((index * 29) % 70);
+        final subWidth = 170.0 + ((index * 37) % 80);
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: skeletonColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          width: titleWidth,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: skeletonColor,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                        ),
+                        Container(
+                          width: 36,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: skeletonColor,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: subWidth,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: skeletonColor,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -1859,9 +1952,9 @@ class _ChannelListItem extends ConsumerWidget {
           child: Container(
           decoration: BoxDecoration(
             border: hasUnread
-                ? const Border(
+                ? Border(
                     left: BorderSide(
-                      color: Color(0xFF00C83A),
+                      color: ChatV2Colors.accent(isDark),
                       width: 3.5,
                     ),
                   )
@@ -1891,18 +1984,6 @@ class _ChannelListItem extends ConsumerWidget {
                           ? livechatColor
                           : ((channel.isCskhChannel && isPortal) ? Colors.white : null),
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: (isPortal && isLivechat)
-                              ? livechatColor.withValues(alpha: 0.25)
-                              : ((channel.isCskhChannel && isPortal)
-                                      ? const Color(0xFF0077CD)
-                                      : avatarGrad[0])
-                                  .withValues(alpha: 0.2),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
                     ),
                     alignment: Alignment.center,
                     child: ClipOval(
@@ -2152,10 +2233,8 @@ class _ChannelListItem extends ConsumerWidget {
                                   style: TextStyle(
                                     fontSize: 15.5,
                                     fontWeight:
-                                        hasUnread ? FontWeight.w800 : FontWeight.w600,
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
+                                        hasUnread ? FontWeight.w700 : FontWeight.w600,
+                                    color: ChatV2Colors.textPrimary(isDark),
                                     letterSpacing: -0.2,
                                   ),
                                 ),
@@ -2238,12 +2317,12 @@ class _ChannelListItem extends ConsumerWidget {
                                   ),
                                 ),
                               if (ChatV2ChannelLocalCache.isUserPinned(channel.id))
-                                const Padding(
-                                  padding: EdgeInsets.only(left: 6),
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 6),
                                   child: Icon(
                                     LucideIcons.pin,
                                     size: 14,
-                                    color: Color(0xFF00C83A),
+                                    color: ChatV2Colors.accent(isDark),
                                   ),
                                 ),
                               if (ChatV2ChannelLocalCache.isUserMuted(channel.id) || channel.isMuted)
@@ -2263,11 +2342,10 @@ class _ChannelListItem extends ConsumerWidget {
                             timeStr,
                             style: TextStyle(
                               fontSize: 12,
+                              fontFeatures: const [FontFeature.tabularFigures()],
                               color: hasUnread
-                                  ? const Color(0xFF00C83A)
-                                  : (isDark
-                                      ? Colors.white54
-                                      : const Color(0xFF94A3B8)),
+                                  ? ChatV2Colors.accent(isDark)
+                                  : ChatV2Colors.textMuted(isDark),
                               fontWeight: hasUnread
                                   ? FontWeight.w700
                                   : FontWeight.w500,
@@ -2288,20 +2366,8 @@ class _ChannelListItem extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 7.5, vertical: 2.5),
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFFEF4444), Color(0xFFDC2626)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
+                              color: ChatV2Colors.danger,
                               borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFFEF4444)
-                                      .withValues(alpha: 0.45),
-                                  blurRadius: 5,
-                                  offset: const Offset(0, 1.5),
-                                ),
-                              ],
                             ),
                             child: Text(
                               channel.unreadCount > 99
@@ -2312,7 +2378,8 @@ class _ChannelListItem extends ConsumerWidget {
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                           ),
@@ -2951,116 +3018,6 @@ class _ChannelListItem extends ConsumerWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _SyncStatusBanner extends StatelessWidget {
-  const _SyncStatusBanner({
-    required this.status,
-    required this.isDark,
-    required this.onRetry,
-  });
-
-  final ChatV2SyncStatus status;
-  final bool isDark;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    if (status == ChatV2SyncStatus.synced) {
-      return const SizedBox.shrink();
-    }
-
-    if (status == ChatV2SyncStatus.connecting) {
-      return Container(
-        width: double.infinity,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: 12,
-              height: 12,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: isDark ? Colors.white70 : const Color(0xFF64748B),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'Đang đồng bộ...',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: isDark ? Colors.white70 : const Color(0xFF64748B),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final String bannerText;
-    final IconData bannerIcon;
-    switch (status) {
-      case ChatV2SyncStatus.serverTimeout:
-        bannerText = 'Máy chủ phản hồi chậm — Chạm để thử lại';
-        bannerIcon = LucideIcons.clock;
-        break;
-      case ChatV2SyncStatus.serverError:
-        bannerText = 'Máy chủ tạm gián đoạn — Chạm để thử lại';
-        bannerIcon = LucideIcons.serverCrash;
-        break;
-      case ChatV2SyncStatus.offline:
-      case ChatV2SyncStatus.connecting:
-      case ChatV2SyncStatus.synced:
-        bannerText = 'Đang ngoại tuyến — Chạm để thử lại';
-        bannerIcon = LucideIcons.alertTriangle;
-        break;
-    }
-
-    return GestureDetector(
-      onTap: onRetry,
-      child: Container(
-        width: double.infinity,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF451A03) : const Color(0xFFFEF3C7),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isDark ? const Color(0xFF78350F) : const Color(0xFFFDE68A),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              bannerIcon,
-              size: 14,
-              color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                bannerText,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/models/chat_v2_message.dart';
+import '../theme/chat_v2_theme.dart';
 
 /// Thẻ hiển thị tin nhắn vị trí (Location Card) trong phòng chat.
 ///
@@ -64,11 +65,11 @@ class ChatV2LocationCard extends StatelessWidget {
     final mapUrl = loc?.mapUrl ?? 'https://maps.google.com/?q=$lat,$lng';
 
     final cardBg = isDark
-        ? const Color(0xFF1E293B)
-        : (isMine ? const Color(0xFFF1F5F9) : const Color(0xFFF8FAFC));
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final titleColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+        ? ChatV2Colors.surfaceDark
+        : (isMine ? ChatV2Colors.surfaceSubtleLight : ChatV2Colors.surfaceLight);
+    final borderColor = ChatV2Colors.border(isDark);
+    final titleColor = ChatV2Colors.textPrimary(isDark);
+    final subColor = ChatV2Colors.textMuted(isDark);
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 270),
@@ -77,13 +78,6 @@ class ChatV2LocationCard extends StatelessWidget {
         color: cardBg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(
@@ -102,16 +96,12 @@ class ChatV2LocationCard extends StatelessWidget {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
+                        color: ChatV2Colors.warningAmber.withValues(alpha: isDark ? 0.18 : 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(
                         LucideIcons.mapPin,
-                        color: Colors.white,
+                        color: ChatV2Colors.warningAmber,
                         size: 18,
                       ),
                     ),
@@ -134,6 +124,7 @@ class ChatV2LocationCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
+                              fontFeatures: const [FontFeature.tabularFigures()],
                               color: subColor,
                               letterSpacing: 0.2,
                             ),
@@ -153,12 +144,10 @@ class ChatV2LocationCard extends StatelessWidget {
                 margin: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  gradient: LinearGradient(
-                    colors: isDark
-                        ? [const Color(0xFF0F172A), const Color(0xFF1E293B)]
-                        : [const Color(0xFFE2E8F0), const Color(0xFFCBD5E1)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  color: ChatV2Colors.surfaceSubtle(isDark),
+                  border: Border.all(
+                    color: ChatV2Colors.border(isDark),
+                    width: 0.8,
                   ),
                 ),
                 child: Stack(
@@ -169,31 +158,21 @@ class ChatV2LocationCard extends StatelessWidget {
                       size: const Size(double.infinity, 90),
                       painter: _MapGridPainter(isDark: isDark),
                     ),
-                    // Center Glowing Pin
+                    // Center Pin (phẳng, sắc nét, không glow)
                     Container(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: Colors.redAccent.withValues(alpha: 0.2),
+                        color: ChatV2Colors.danger,
                         shape: BoxShape.circle,
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEF4444),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.red,
-                              blurRadius: 10,
-                              spreadRadius: 1,
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          LucideIcons.mapPin,
+                        border: Border.all(
                           color: Colors.white,
-                          size: 14,
+                          width: 2,
                         ),
+                      ),
+                      child: const Icon(
+                        LucideIcons.mapPin,
+                        color: Colors.white,
+                        size: 14,
                       ),
                     ),
                   ],

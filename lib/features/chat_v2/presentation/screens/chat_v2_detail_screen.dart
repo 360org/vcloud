@@ -21,12 +21,14 @@ import '../../application/chat_v2_presence_controller.dart';
 import '../../data/chat_v2_realtime_service.dart';
 import '../../data/chat_v2_repository.dart';
 import '../../../auth/application/auth_controller.dart';
+import '../theme/chat_v2_theme.dart';
 import '../widgets/chat_v2_input_bar.dart';
 import '../widgets/chat_v2_message_item.dart';
 import '../widgets/chat_v2_info_sheet.dart';
 import '../widgets/chat_v2_forward_sheet.dart';
 import '../widgets/chat_v2_reaction_details_sheet.dart';
 import '../widgets/chat_v2_avatar_action_sheet.dart';
+import '../widgets/chat_v2_sync_status_banner.dart';
 import '../../application/chat_v2_call_controller.dart';
 import '../../domain/models/chat_v2_call_session.dart';
 import 'chat_v2_call_screen.dart';
@@ -460,18 +462,21 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
               ),
             ),
             if (_searchController.text.isNotEmpty)
-              GestureDetector(
-                onTap: () {
+              IconButton(
+                constraints: const BoxConstraints(
+                  minWidth: ChatV2Spacing.minTouchTarget,
+                  minHeight: ChatV2Spacing.minTouchTarget,
+                ),
+                padding: EdgeInsets.zero,
+                tooltip: 'Xóa từ khóa',
+                onPressed: () {
                   _searchController.clear();
                   _onSearchQueryChanged('', messages);
                 },
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    LucideIcons.x,
-                    size: 16,
-                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                  ),
+                icon: Icon(
+                  LucideIcons.x,
+                  size: 16,
+                  color: ChatV2Colors.textMuted(isDark),
                 ),
               ),
           ],
@@ -484,15 +489,16 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               margin: const EdgeInsets.symmetric(horizontal: 2),
               decoration: BoxDecoration(
-                color: const Color(0xFF00C83A).withValues(alpha: 0.12),
+                color: ChatV2Colors.accent(isDark).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
                 '$currentIndex / $totalMatches',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF00C83A),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: ChatV2Colors.accent(isDark),
                 ),
               ),
             ),
@@ -503,7 +509,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               margin: const EdgeInsets.symmetric(horizontal: 2),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                color: ChatV2Colors.surfaceSubtle(isDark),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -511,14 +517,18 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: ChatV2Colors.textMuted(isDark),
                 ),
               ),
             ),
           ),
         IconButton(
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          constraints: const BoxConstraints(
+            minWidth: ChatV2Spacing.minTouchTarget,
+            minHeight: ChatV2Spacing.minTouchTarget,
+          ),
           padding: const EdgeInsets.all(4),
           icon: const Icon(LucideIcons.chevronUp, size: 20),
           color: totalMatches > 0
@@ -529,7 +539,10 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
         ),
         IconButton(
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          constraints: const BoxConstraints(
+            minWidth: ChatV2Spacing.minTouchTarget,
+            minHeight: ChatV2Spacing.minTouchTarget,
+          ),
           padding: const EdgeInsets.all(4),
           icon: const Icon(LucideIcons.chevronDown, size: 20),
           color: totalMatches > 0
@@ -544,9 +557,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
         preferredSize: const Size.fromHeight(1),
         child: Container(
           height: 1,
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : const Color(0xFFE2E8F0),
+          color: ChatV2Colors.border(isDark),
         ),
       ),
     );
@@ -809,7 +820,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
     if (cleanName.isEmpty) return;
 
     final currentChannel = ref
-        .watch(chatV2ChannelsProvider)
+        .read(chatV2ChannelsProvider)
         .valueOrNull
         ?.firstWhereOrNull((c) => c.id == widget.channelId);
     final members = currentChannel?.members ?? const [];
@@ -1249,25 +1260,23 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
       },
       child: Scaffold(
       resizeToAvoidBottomInset: true,
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor: ChatV2Colors.canvas(isDark),
       appBar: _isSearching
           ? _buildSearchAppBar(context, messages, isDark)
           : AppBar(
               elevation: 0,
               scrolledUnderElevation: 0.5,
-              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              backgroundColor: ChatV2Colors.surface(isDark),
               foregroundColor: headerTextColor,
               iconTheme: IconThemeData(color: headerTextColor),
               actionsIconTheme: IconThemeData(
-                color: isDark ? Colors.white70 : const Color(0xFF475569),
+                color: ChatV2Colors.textSecondary(isDark),
               ),
               bottom: PreferredSize(
                 preferredSize: const Size.fromHeight(1),
                 child: Container(
                   height: 1,
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : const Color(0xFFE2E8F0),
+                  color: ChatV2Colors.border(isDark),
                 ),
               ),
               leading: IconButton(
@@ -1317,25 +1326,10 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    gradient: (isCskhGroup && isPortal)
-                        ? null
-                        : const LinearGradient(
-                            colors: [Color(0xFF00C83A), Color(0xFF009D2E)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                    color: (isCskhGroup && isPortal) ? Colors.white : null,
+                    color: (isCskhGroup && isPortal)
+                        ? Colors.white
+                        : ChatV2Colors.accentSolid,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: ((isCskhGroup && isPortal)
-                                ? const Color(0xFF0077CD)
-                                : const Color(0xFF00C83A))
-                            .withValues(alpha: 0.2),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
                   ),
                   alignment: Alignment.center,
                   child: ClipOval(
@@ -1680,18 +1674,27 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
         ),
       ),
       body: Container(
-        color: isDark ? const Color(0xFF0B141B) : const Color(0xFFEFEAE2),
+        color: ChatV2Colors.canvas(isDark),
         child: Stack(
           children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter: WhatsAppDoodlePainter(isDark: isDark),
-              ),
-            ),
             SafeArea(
               bottom: false,
               child: Column(
                 children: [
+                  Builder(
+                    builder: (context) {
+                      final syncStatus = ref.watch(chatV2SyncStatusProvider);
+                      return ChatV2SyncStatusBanner(
+                        status: syncStatus,
+                        isDark: isDark,
+                        margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                        onRetry: () {
+                          ref.read(chatV2ChannelsProvider.notifier).resumeRefresh();
+                          ref.invalidate(chatV2MessagesProvider(widget.channelId));
+                        },
+                      );
+                    },
+                  ),
                   () {
                     final pinnedList = ref.watch(chatV2PinnedMessagesProvider(widget.channelId)).valueOrNull;
                     final pinnedMsg = (pinnedList != null && pinnedList.isNotEmpty)
@@ -2193,35 +2196,36 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                                   }
 
                                   return RepaintBoundary(child: itemWidget);
-                                } catch (e, stack) {
+                                } catch (_) {
                                   return Container(
                                     padding: const EdgeInsets.all(16),
                                     margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                     decoration: BoxDecoration(
-                                      color: Colors.red.shade50,
+                                      color: isDark
+                                          ? ChatV2Colors.surface(isDark)
+                                          : ChatV2Colors.dangerLightBg,
                                       borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: Colors.red.shade200),
+                                      border: Border.all(
+                                        color: ChatV2Colors.danger.withValues(alpha: 0.35),
+                                      ),
                                     ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
+                                    child: Row(
                                       children: [
-                                        const Icon(Icons.error_outline, color: Colors.red, size: 32),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          'Lỗi hiển thị tin nhắn:\n$e',
-                                          style: const TextStyle(color: Colors.red, fontSize: 12),
-                                          maxLines: 4,
-                                          overflow: TextOverflow.ellipsis,
+                                        const Icon(
+                                          LucideIcons.alertCircle,
+                                          color: ChatV2Colors.danger,
+                                          size: 20,
                                         ),
-                                        const SizedBox(height: 8),
-                                        ElevatedButton.icon(
-                                          style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                          icon: const Icon(Icons.copy, size: 16, color: Colors.white),
-                                          label: const Text('Copy Lỗi', style: TextStyle(color: Colors.white)),
-                                          onPressed: () {
-                                            Clipboard.setData(ClipboardData(text: 'ItemBuilder Error:\n$e\n$stack'));
-                                          },
-                                        )
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            'Không thể hiển thị tin nhắn này.',
+                                            style: TextStyle(
+                                              color: ChatV2Colors.textPrimary(isDark),
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   );
@@ -2276,10 +2280,10 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                                           ? 'Kênh chat này không tồn tại trên hệ thống máy chủ hiện tại hoặc đã được dọn dẹp.'
                                           : (isAccessDenied
                                               ? 'Bạn chưa là thành viên hoặc không có quyền xem tin nhắn trong cuộc trò chuyện này.'
-                                              : '$error'),
-                                      style: const TextStyle(
+                                              : 'Đã có lỗi xảy ra khi tải tin nhắn. Vui lòng kiểm tra kết nối và thử lại.'),
+                                      style: TextStyle(
                                         fontSize: 13,
-                                        color: Colors.grey,
+                                        color: ChatV2Colors.textMuted(isDark),
                                       ),
                                       textAlign: TextAlign.center,
                                     );
@@ -2303,14 +2307,14 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                                           icon: const Icon(LucideIcons.arrowLeft, size: 16),
                                           label: const Text('Quay lại'),
                                           style: ElevatedButton.styleFrom(
-                                            backgroundColor: const Color(0xFF00C83A),
+                                            backgroundColor: ChatV2Colors.accentSolid,
                                             foregroundColor: Colors.white,
                                             shape: RoundedRectangleBorder(
                                               borderRadius: BorderRadius.circular(10),
                                             ),
                                           ),
                                         )
-                                      else ...[
+                                      else
                                         ElevatedButton.icon(
                                           onPressed: () {
                                             ChatV2MessageLocalCache.remove(widget.channelId);
@@ -2319,29 +2323,13 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                                           icon: const Icon(LucideIcons.rotateCw, size: 16),
                                           label: const Text('Thử lại'),
                                           style: ElevatedButton.styleFrom(
-                                            backgroundColor: const Color(0xFF00C83A),
+                                            backgroundColor: ChatV2Colors.accentSolid,
                                             foregroundColor: Colors.white,
                                             shape: RoundedRectangleBorder(
                                               borderRadius: BorderRadius.circular(10),
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(width: 8),
-                                        ElevatedButton.icon(
-                                          onPressed: () {
-                                            Clipboard.setData(ClipboardData(text: 'Lỗi tải tin nhắn: $error\n$stack'));
-                                          },
-                                          icon: const Icon(Icons.copy, size: 16),
-                                          label: const Text('Copy Lỗi'),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.red,
-                                            foregroundColor: Colors.white,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(10),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
                                     ],
                                   ),
                                 ],
@@ -2365,78 +2353,96 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                         padding: const EdgeInsets.only(left: 16, bottom: 4, top: 4),
                         child: Row(
                           children: [
-                            const SizedBox(
-                              width: 12,
-                              height: 12,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
+                            _ChatV2TypingDots(color: ChatV2Colors.accent(isDark)),
                             const SizedBox(width: 8),
                             Text(
                               text,
-                              style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Colors.grey),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontStyle: FontStyle.italic,
+                                color: ChatV2Colors.textMuted(isDark),
+                              ),
                             ),
                           ],
                         ),
                       );
                     },
                   ),
-                  if (_replyingTo != null || _editingMsg != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      color: isDark ? const Color(0xFF1E293B) : Colors.grey[100],
-                      child: Row(
-                        children: [
-                          Icon(
-                            _editingMsg != null ? LucideIcons.edit2 : LucideIcons.reply,
-                            size: 16,
-                            color: const Color(0xFF00C83A),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                  AnimatedSize(
+                    duration: ChatV2Motion.normal,
+                    curve: ChatV2Motion.enter,
+                    alignment: Alignment.bottomCenter,
+                    child: (_replyingTo != null || _editingMsg != null)
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: ChatV2Colors.surface(isDark),
+                              border: Border(
+                                top: BorderSide(
+                                  color: ChatV2Colors.border(isDark),
+                                  width: 0.8,
+                                ),
+                              ),
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  _editingMsg != null ? 'Đang sửa tin nhắn' : 'Đang trả lời ${_replyingTo!.authorName}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                    color: Color(0xFF00C83A),
+                                Icon(
+                                  _editingMsg != null ? LucideIcons.edit2 : LucideIcons.reply,
+                                  size: 16,
+                                  color: ChatV2Colors.accent(isDark),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _editingMsg != null ? 'Đang sửa tin nhắn' : 'Đang trả lời ${_replyingTo!.authorName}',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: ChatV2Colors.accent(isDark),
+                                        ),
+                                      ),
+                                      Text(
+                                        _editingMsg != null
+                                            ? _editingMsg!.content
+                                            : ChatV2Message.formatReplyPreviewBody(
+                                                _replyingTo!.content.isNotEmpty
+                                                    ? _replyingTo!.content
+                                                    : (_replyingTo!.attachments.isNotEmpty
+                                                        ? _replyingTo!.attachments.first.name
+                                                        : null),
+                                              ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: ChatV2Colors.textSecondary(isDark),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                Text(
-                                  _editingMsg != null
-                                      ? _editingMsg!.content
-                                      : ChatV2Message.formatReplyPreviewBody(
-                                          _replyingTo!.content.isNotEmpty
-                                              ? _replyingTo!.content
-                                              : (_replyingTo!.attachments.isNotEmpty
-                                                  ? _replyingTo!.attachments.first.name
-                                                  : null),
-                                        ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark ? Colors.white70 : Colors.black54,
+                                IconButton(
+                                  constraints: const BoxConstraints(
+                                    minWidth: ChatV2Spacing.minTouchTarget,
+                                    minHeight: ChatV2Spacing.minTouchTarget,
                                   ),
+                                  icon: const Icon(LucideIcons.x, size: 18),
+                                  onPressed: () {
+                                    setState(() {
+                                      _replyingTo = null;
+                                      _editingMsg = null;
+                                      _inputController.clear();
+                                    });
+                                  },
                                 ),
                               ],
                             ),
-                          ),
-                          IconButton(
-                            icon: const Icon(LucideIcons.x, size: 18),
-                            onPressed: () {
-                              setState(() {
-                                _replyingTo = null;
-                                _editingMsg = null;
-                                _inputController.clear();
-                              });
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                   if (!ref.watch(chatV2ChannelAccessDeniedProvider(widget.channelId)))
                     ChatV2InputBar(
                       channelId: widget.channelId,
@@ -2456,42 +2462,53 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                 ],
               ),
             ),
-            if (_showScrollToBottom && !_isSearching)
-              Positioned(
-                right: 16,
-                bottom: 80,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: _scrollToBottom,
-                    borderRadius: BorderRadius.circular(24),
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.18),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
+            Positioned(
+              right: 16,
+              bottom: 80,
+              child: IgnorePointer(
+                ignoring: !(_showScrollToBottom && !_isSearching),
+                child: AnimatedOpacity(
+                  duration: ChatV2Motion.fast,
+                  opacity: (_showScrollToBottom && !_isSearching) ? 1.0 : 0.0,
+                  child: AnimatedScale(
+                    duration: ChatV2Motion.normal,
+                    curve: ChatV2Motion.enter,
+                    scale: (_showScrollToBottom && !_isSearching) ? 1.0 : 0.85,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: _scrollToBottom,
+                        borderRadius: BorderRadius.circular(24),
+                        child: Container(
+                          width: ChatV2Spacing.minTouchTarget,
+                          height: ChatV2Spacing.minTouchTarget,
+                          decoration: BoxDecoration(
+                            color: ChatV2Colors.surface(isDark),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.14),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                            border: Border.all(
+                              color: ChatV2Colors.border(isDark),
+                              width: 1,
+                            ),
                           ),
-                        ],
-                        border: Border.all(
-                          color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
-                          width: 1,
+                          child: Icon(
+                            LucideIcons.chevronDown,
+                            size: 22,
+                            color: ChatV2Colors.accent(isDark),
+                          ),
                         ),
-                      ),
-                      child: Icon(
-                        LucideIcons.chevronDown,
-                        size: 22,
-                        color: isDark ? const Color(0xFF00C83A) : const Color(0xFF00A82D),
                       ),
                     ),
                   ),
                 ),
               ),
+            ),
           ],
         ),
       ),
@@ -2522,9 +2539,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
     required double widthFactor,
     required bool isDark,
   }) {
-    final baseColor = isDark
-        ? const Color(0xFF1E293B)
-        : const Color(0xFFE2E8F0);
+    final baseColor = ChatV2Colors.surfaceSubtle(isDark);
     return Row(
       mainAxisAlignment: isRight ? MainAxisAlignment.end : MainAxisAlignment.start,
       children: [
@@ -2543,11 +2558,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
           width: MediaQuery.of(context).size.width * widthFactor,
           height: 38,
           decoration: BoxDecoration(
-            color: isRight
-                ? (isDark
-                    ? const Color(0xFF00C83A).withValues(alpha: 0.2)
-                    : const Color(0xFFDCFCE7))
-                : baseColor,
+            color: isRight ? ChatV2Colors.outgoingBubble(isDark) : baseColor,
             borderRadius: BorderRadius.circular(16),
           ),
         ),
@@ -2614,7 +2625,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                         ? Image.network(
                             channel.avatarUrl!,
                             fit: BoxFit.cover,
-                            headers: odooApiClient.authHeaders,
+                            headers: odooApiClient.headersForUrl(channel.avatarUrl),
                             errorBuilder: (context, error, stackTrace) => const Icon(
                               LucideIcons.headphones,
                               color: Color(0xFF0077CD),
@@ -2944,122 +2955,56 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
   }
 }
 
-class WhatsAppDoodlePainter extends CustomPainter {
-  final bool isDark;
-  const WhatsAppDoodlePainter({required this.isDark});
+class _ChatV2TypingDots extends StatefulWidget {
+  const _ChatV2TypingDots({required this.color});
+
+  final Color color;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = isDark
-          ? Colors.white.withValues(alpha: 0.022)
-          : const Color(0xFF4A5568).withValues(alpha: 0.045)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
+  State<_ChatV2TypingDots> createState() => _ChatV2TypingDotsState();
+}
 
-    const patternW = 180.0;
-    const patternH = 180.0;
+class _ChatV2TypingDotsState extends State<_ChatV2TypingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
 
-    for (double x = 0; x < size.width; x += patternW) {
-      for (double y = 0; y < size.height; y += patternH) {
-        canvas.save();
-        canvas.translate(x, y);
-        _drawCluster(canvas, paint);
-        canvas.restore();
-      }
-    }
-  }
-
-  void _drawCluster(Canvas canvas, Paint paint) {
-    // 1. Chat bubble
-    final pathBubble = Path()
-      ..moveTo(20, 20)
-      ..lineTo(44, 20)
-      ..quadraticBezierTo(50, 20, 50, 26)
-      ..lineTo(50, 40)
-      ..quadraticBezierTo(50, 46, 44, 46)
-      ..lineTo(28, 46)
-      ..lineTo(20, 54)
-      ..lineTo(20, 46)
-      ..quadraticBezierTo(14, 46, 14, 40)
-      ..lineTo(14, 26)
-      ..quadraticBezierTo(14, 20, 20, 20);
-    canvas.drawPath(pathBubble, paint);
-
-    // 2. Star
-    final pathStar = Path()
-      ..moveTo(90, 25)
-      ..lineTo(94, 35)
-      ..lineTo(105, 36)
-      ..lineTo(97, 43)
-      ..lineTo(100, 53)
-      ..lineTo(90, 47)
-      ..lineTo(80, 53)
-      ..lineTo(83, 43)
-      ..lineTo(75, 36)
-      ..lineTo(86, 35)
-      ..close();
-    canvas.drawPath(pathStar, paint);
-
-    // 3. Coffee cup
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(135, 25, 22, 18),
-        const Radius.circular(4),
-      ),
-      paint,
-    );
-    canvas.drawArc(
-      const Rect.fromLTWH(153, 28, 9, 12),
-      -1.5,
-      3.0,
-      false,
-      paint,
-    );
-
-    // 4. Paper plane
-    final pathPlane = Path()
-      ..moveTo(30, 95)
-      ..lineTo(60, 80)
-      ..lineTo(45, 115)
-      ..lineTo(40, 100)
-      ..close();
-    canvas.drawPath(pathPlane, paint);
-
-    // 5. Music note
-    canvas.drawCircle(const Offset(100, 105), 4, paint);
-    canvas.drawCircle(const Offset(118, 100), 4, paint);
-    canvas.drawLine(const Offset(104, 105), const Offset(104, 85), paint);
-    canvas.drawLine(const Offset(122, 100), const Offset(122, 80), paint);
-    canvas.drawLine(const Offset(104, 85), const Offset(122, 80), paint);
-
-    // 6. Smile emoji
-    canvas.drawCircle(const Offset(150, 95), 11, paint);
-    canvas.drawCircle(const Offset(146, 92), 1.5, paint);
-    canvas.drawCircle(const Offset(154, 92), 1.5, paint);
-    canvas.drawArc(
-      const Rect.fromLTWH(145, 94, 10, 7),
-      0.2,
-      2.7,
-      false,
-      paint,
-    );
-
-    // 7. Cloud
-    final pathCloud = Path()
-      ..moveTo(30, 155)
-      ..quadraticBezierTo(25, 145, 35, 140)
-      ..quadraticBezierTo(45, 130, 60, 140)
-      ..quadraticBezierTo(70, 142, 68, 155)
-      ..close();
-    canvas.drawPath(pathCloud, paint);
-
-    // 8. Clock
-    canvas.drawCircle(const Offset(110, 150), 9, paint);
-    canvas.drawLine(const Offset(110, 150), const Offset(110, 145), paint);
-    canvas.drawLine(const Offset(110, 150), const Offset(114, 150), paint);
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat();
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (index) {
+            final phase = (_controller.value + (index * 0.2)) % 1.0;
+            final opacity = 0.3 + 0.7 * (1.0 - (phase - 0.5).abs() * 2.0);
+            return Container(
+              width: 5,
+              height: 5,
+              margin: EdgeInsets.only(right: index < 2 ? 3 : 0),
+              decoration: BoxDecoration(
+                color: widget.color.withValues(alpha: opacity.clamp(0.25, 1.0)),
+                shape: BoxShape.circle,
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
 }

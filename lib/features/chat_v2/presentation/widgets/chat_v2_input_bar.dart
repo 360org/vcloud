@@ -16,6 +16,7 @@ import 'package:record/record.dart';
 import '../../../../core/api/odoo_api_client.dart';
 import '../../application/chat_v2_channels_controller.dart';
 import '../../data/models/chat_v2_channel.dart';
+import '../theme/chat_v2_theme.dart';
 import 'chat_v2_create_poll_sheet.dart';
 
 String _removeVietnameseDiacritics(String str) {
@@ -95,6 +96,7 @@ class ChatV2InputBar extends StatefulWidget {
 class _ChatV2InputBarState extends State<ChatV2InputBar> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
+  final FocusNode _keyboardListenerFocusNode = FocusNode(skipTraversal: true);
   final ImagePicker _picker = ImagePicker();
   bool _hasText = false;
   bool _isUploading = false;
@@ -456,6 +458,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
     _focusNode.removeListener(_onFocusChanged);
     if (widget.controller == null) _controller.dispose();
     if (widget.focusNode == null) _focusNode.dispose();
+    _keyboardListenerFocusNode.dispose();
     super.dispose();
   }
 
@@ -1597,7 +1600,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+      backgroundColor: ChatV2Colors.surface(isDark),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -1612,8 +1615,8 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                 'Gửi Video',
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+                  fontWeight: FontWeight.w700,
+                  color: ChatV2Colors.textPrimary(isDark),
                 ),
               ),
               const SizedBox(height: 16),
@@ -1846,86 +1849,10 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
   }
 
   void _handleCreateTicketAction() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final titleController = TextEditingController();
     showDialog<void>(
       context: context,
-      builder: (dlgContext) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0077CD).withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(LucideIcons.ticket, color: Color(0xFF0077CD), size: 20),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'Tạo Ticket hỗ trợ',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Nhập tiêu đề phiếu hỗ trợ cần tạo từ đoạn chat này:',
-              style: TextStyle(
-                fontSize: 13,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: titleController,
-              autofocus: true,
-              maxLines: 2,
-              decoration: InputDecoration(
-                hintText: 'VD: Lỗi đăng nhập, Cần hỗ trợ tài khoản...',
-                hintStyle: TextStyle(
-                  fontSize: 13,
-                  color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
-                ),
-                filled: true,
-                fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dlgContext),
-            child: Text(
-              'Hủy',
-              style: TextStyle(color: isDark ? Colors.white60 : Colors.black54),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final text = titleController.text.trim();
-              if (text.isEmpty) return;
-              Navigator.pop(dlgContext);
-              widget.onSend('/ticket $text');
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0077CD),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: const Text('Tạo ngay'),
-          ),
-        ],
+      builder: (_) => _CreateTicketDialog(
+        onSubmit: (text) => widget.onSend('/ticket $text'),
       ),
     );
   }
@@ -1933,13 +1860,8 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
   void _showAttachmentMenu() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    showModalBottomSheet<void>(
+    ChatV2Motion.showChatV2ModalSheet<void>(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-      elevation: 12,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
@@ -1964,7 +1886,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                   children: [
                     _buildAttachmentActionButton(
                       icon: LucideIcons.image,
-                      gradientColors: const [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+                      accentColor: ChatV2Colors.accent(isDark),
                       label: 'Thư viện',
                       onTap: () {
                         Navigator.pop(ctx);
@@ -1974,7 +1896,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                     ),
                     _buildAttachmentActionButton(
                       icon: LucideIcons.camera,
-                      gradientColors: const [Color(0xFFF43F5E), Color(0xFFE11D48)],
+                      accentColor: ChatV2Colors.info(isDark),
                       label: 'Máy ảnh',
                       onTap: () {
                         Navigator.pop(ctx);
@@ -1984,7 +1906,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                     ),
                     _buildAttachmentActionButton(
                       icon: LucideIcons.video,
-                      gradientColors: const [Color(0xFF6366F1), Color(0xFF4F46E5)],
+                      accentColor: ChatV2Colors.info(isDark),
                       label: 'Video',
                       onTap: () {
                         Navigator.pop(ctx);
@@ -1994,7 +1916,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                     ),
                     _buildAttachmentActionButton(
                       icon: LucideIcons.fileText,
-                      gradientColors: const [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+                      accentColor: ChatV2Colors.info(isDark),
                       label: 'Tài liệu',
                       onTap: () {
                         Navigator.pop(ctx);
@@ -2004,7 +1926,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                     ),
                     _buildAttachmentActionButton(
                       icon: LucideIcons.barChart2,
-                      gradientColors: const [Color(0xFF10B981), Color(0xFF059669)],
+                      accentColor: ChatV2Colors.accent(isDark),
                       label: 'Bình chọn',
                       onTap: () {
                         Navigator.pop(ctx);
@@ -2018,7 +1940,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                     ),
                     _buildAttachmentActionButton(
                       icon: LucideIcons.mapPin,
-                      gradientColors: const [Color(0xFFF59E0B), Color(0xFFD97706)],
+                      accentColor: ChatV2Colors.warningAmber,
                       label: 'Vị trí',
                       onTap: () {
                         Navigator.pop(ctx);
@@ -2028,7 +1950,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                     ),
                     _buildAttachmentActionButton(
                       icon: LucideIcons.ticket,
-                      gradientColors: const [Color(0xFF0077CD), Color(0xFF0284C7)],
+                      accentColor: ChatV2Colors.info(isDark),
                       label: 'Tạo Ticket',
                       onTap: () {
                         Navigator.pop(ctx);
@@ -2049,7 +1971,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
 
   Widget _buildAttachmentActionButton({
     required IconData icon,
-    required List<Color> gradientColors,
+    required Color accentColor,
     required String label,
     required VoidCallback onTap,
     required bool isDark,
@@ -2059,32 +1981,25 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
         HapticFeedback.lightImpact();
         onTap();
       },
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(18),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 54,
-              height: 54,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: gradientColors,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: accentColor.withValues(alpha: isDark ? 0.16 : 0.10),
                 shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: gradientColors.first.withValues(alpha: 0.35),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+                border: Border.all(
+                  color: accentColor.withValues(alpha: isDark ? 0.28 : 0.18),
+                  width: 1,
+                ),
               ),
               alignment: Alignment.center,
-              child: Icon(icon, color: Colors.white, size: 24),
+              child: Icon(icon, color: accentColor, size: 22),
             ),
             const SizedBox(height: 8),
             Text(
@@ -2093,8 +2008,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-                letterSpacing: 0.1,
+                color: ChatV2Colors.textSecondary(isDark),
               ),
             ),
           ],
@@ -2180,7 +2094,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                                      width: 34,
                                      height: 34,
                                      fit: BoxFit.cover,
-                                     headers: odooApiClient.authHeaders,
+                                     headers: odooApiClient.headersForUrl(avatarUrl),
                                      errorBuilder: (context, error, stackTrace) => Text(
                                        initial,
                                        style: TextStyle(
@@ -2421,24 +2335,55 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                 children: [
                   // Danh sách gợi ý thành viên khi gõ @ Mention
                   if (_mentionSuggestions.isNotEmpty)
-                    _buildMentionSuggestionsBox(context, isDark, dynamicMaxHeight)
+                    TweenAnimationBuilder<double>(
+                      key: const ValueKey('mention_tray'),
+                      tween: Tween<double>(begin: 0.0, end: 1.0),
+                      duration: ChatV2Motion.fast,
+                      curve: ChatV2Motion.enter,
+                      builder: (context, t, child) => Transform.translate(
+                        offset: Offset(0, 8.0 * (1.0 - t)),
+                        child: Opacity(
+                          opacity: (0.2 + 0.8 * t).clamp(0.0, 1.0),
+                          child: child,
+                        ),
+                      ),
+                      child: _buildMentionSuggestionsBox(
+                        context,
+                        isDark,
+                        dynamicMaxHeight,
+                      ),
+                    )
                   else if (_channelSuggestions.isNotEmpty)
-                    _buildChannelSuggestionsBox(context, isDark, dynamicMaxHeight),
+                    TweenAnimationBuilder<double>(
+                      key: const ValueKey('channel_tray'),
+                      tween: Tween<double>(begin: 0.0, end: 1.0),
+                      duration: ChatV2Motion.fast,
+                      curve: ChatV2Motion.enter,
+                      builder: (context, t, child) => Transform.translate(
+                        offset: Offset(0, 8.0 * (1.0 - t)),
+                        child: Opacity(
+                          opacity: (0.2 + 0.8 * t).clamp(0.0, 1.0),
+                          child: child,
+                        ),
+                      ),
+                      child: _buildChannelSuggestionsBox(
+                        context,
+                        isDark,
+                        dynamicMaxHeight,
+                      ),
+                    ),
                   // Preview tệp/ảnh trước khi gửi nếu có tệp được chọn
                   if (_hasSelectedAttachment) ...[
                     Container(
                       margin: const EdgeInsets.only(left: 4, right: 4, bottom: 8),
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1F2C34) : Colors.white,
+                        color: ChatV2Colors.surface(isDark),
                         borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        border: Border.all(
+                          color: ChatV2Colors.border(isDark),
+                          width: 0.8,
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -2545,11 +2490,16 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                           ),
                           const SizedBox(width: 6),
                           Material(
-                            color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                            color: Colors.transparent,
                             shape: const CircleBorder(),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () {
+                            child: IconButton(
+                              constraints: const BoxConstraints(
+                                minWidth: ChatV2Spacing.minTouchTarget,
+                                minHeight: ChatV2Spacing.minTouchTarget,
+                              ),
+                              padding: EdgeInsets.zero,
+                              tooltip: 'Xóa tệp đã chọn',
+                              onPressed: () {
                                 setState(() {
                                   _selectedBytes = null;
                                   _selectedFilePath = null;
@@ -2560,12 +2510,17 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                                   _isSelectedVideo = false;
                                 });
                               },
-                              child: Padding(
-                                padding: const EdgeInsets.all(6),
+                              icon: Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: isDark ? Colors.white12 : ChatV2Colors.borderLight,
+                                  shape: BoxShape.circle,
+                                ),
                                 child: Icon(
                                   LucideIcons.x,
                                   size: 16,
-                                  color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                                  color: ChatV2Colors.textMuted(isDark),
                                 ),
                               ),
                             ),
@@ -2577,51 +2532,47 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // 1. Khung soạn thảo WhatsApp Input Pill (Chứa Kẹp giấy + TextField)
+                      // 1. Khung soạn thảo VCloud Input Pill (Chứa Kẹp giấy + TextField)
                       Expanded(
                         child: Container(
                           constraints: const BoxConstraints(minHeight: 46, maxHeight: 120),
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF1F2C34)
-                                : Colors.white,
+                            color: ChatV2Colors.surface(isDark),
                             borderRadius: BorderRadius.circular(24),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
-                                blurRadius: 6,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
+                            border: Border.all(
+                              color: ChatV2Colors.border(isDark),
+                              width: 0.8,
+                            ),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               // Nút Đính kèm bên trong khung
                               Padding(
-                                padding: const EdgeInsets.only(left: 6),
+                                padding: const EdgeInsets.only(left: 2),
                                 child: IconButton(
                                   padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                                  constraints: const BoxConstraints(
+                                    minWidth: ChatV2Spacing.minTouchTarget,
+                                    minHeight: ChatV2Spacing.minTouchTarget,
+                                  ),
                                   icon: _isUploading
-                                      ? const SizedBox(
+                                      ? SizedBox(
                                           width: 18,
                                           height: 18,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
-                                            color: Color(0xFF00C83A),
+                                            color: ChatV2Colors.accent(isDark),
                                           ),
                                         )
                                       : Icon(
                                           LucideIcons.paperclip,
                                           size: 21,
-                                          color: isDark
-                                              ? const Color(0xFF8696A0)
-                                              : const Color(0xFF54656F),
+                                          color: ChatV2Colors.textMuted(isDark),
                                         ),
                                   onPressed: isBusy ? null : _showAttachmentMenu,
                                   tooltip: 'Đính kèm',
-                                  splashRadius: 20,
+                                  splashRadius: 22,
                                 ),
                               ),
                               // TextField or Recording UI
@@ -2652,7 +2603,8 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                                               style: TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w600,
-                                                color: isDark ? Colors.white : Colors.black,
+                                                fontFeatures: const [FontFeature.tabularFigures()],
+                                                color: ChatV2Colors.textPrimary(isDark),
                                               ),
                                             ),
                                             const Spacer(),
@@ -2669,7 +2621,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                                     : Padding(
                                         padding: const EdgeInsets.only(left: 4, right: 14),
                                         child: KeyboardListener(
-                                          focusNode: FocusNode(),
+                                          focusNode: _keyboardListenerFocusNode,
                                           onKeyEvent: (event) {
                                             if (event is KeyDownEvent) {
                                               // Hỗ trợ phím điều hướng khi box gợi ý @mention đang mở
@@ -2723,11 +2675,9 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                                             style: TextStyle(
                                               fontSize: 15,
                                               height: 1.35,
-                                              color: isDark
-                                                  ? const Color(0xFFE9EDEF)
-                                                  : const Color(0xFF111B21),
+                                              color: ChatV2Colors.textPrimary(isDark),
                                             ),
-                                            cursorColor: const Color(0xFF00C83A),
+                                            cursorColor: ChatV2Colors.accent(isDark),
                                             cursorWidth: 2.0,
                                             cursorRadius: const Radius.circular(2),
                                             decoration: InputDecoration(
@@ -2735,9 +2685,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                                                   ? 'Thêm chú thích...'
                                                   : 'Nhập tin nhắn...',
                                               hintStyle: TextStyle(
-                                                color: isDark
-                                                    ? const Color(0xFF8696A0)
-                                                    : const Color(0xFF8696A0),
+                                                color: ChatV2Colors.textMuted(isDark),
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w400,
                                               ),
@@ -2786,19 +2734,12 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                         },
                         onLongPressEnd: canSend ? null : (_) => _stopRecordingAndSend(),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
+                          duration: ChatV2Motion.fast,
                           width: 46,
                           height: 46,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF00C83A),
+                          decoration: const BoxDecoration(
+                            color: ChatV2Colors.accentSolid,
                             shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF00C83A).withValues(alpha: 0.35),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
                           ),
                           alignment: Alignment.center,
                           child: isBusy
@@ -2830,6 +2771,114 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CreateTicketDialog extends StatefulWidget {
+  const _CreateTicketDialog({required this.onSubmit});
+
+  final ValueChanged<String> onSubmit;
+
+  @override
+  State<_CreateTicketDialog> createState() => _CreateTicketDialogState();
+}
+
+class _CreateTicketDialogState extends State<_CreateTicketDialog> {
+  final TextEditingController _titleController = TextEditingController();
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return AlertDialog(
+      backgroundColor: ChatV2Colors.surface(isDark),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: ChatV2Colors.info(isDark).withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              LucideIcons.ticket,
+              color: ChatV2Colors.info(isDark),
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Text(
+            'Tạo Ticket hỗ trợ',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Nhập tiêu đề phiếu hỗ trợ cần tạo từ đoạn chat này:',
+            style: TextStyle(
+              fontSize: 13,
+              color: ChatV2Colors.textMuted(isDark),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _titleController,
+            autofocus: true,
+            maxLines: 2,
+            decoration: InputDecoration(
+              hintText: 'VD: Lỗi đăng nhập, Cần hỗ trợ tài khoản...',
+              hintStyle: TextStyle(
+                fontSize: 13,
+                color: ChatV2Colors.textMuted(isDark),
+              ),
+              filled: true,
+              fillColor: ChatV2Colors.canvas(isDark),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(
+            'Hủy',
+            style: TextStyle(color: ChatV2Colors.textMuted(isDark)),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final text = _titleController.text.trim();
+            if (text.isEmpty) return;
+            Navigator.pop(context);
+            widget.onSubmit(text);
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: ChatV2Colors.infoLight,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+          child: const Text('Tạo ngay'),
+        ),
+      ],
     );
   }
 }

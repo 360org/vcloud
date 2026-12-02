@@ -6,6 +6,7 @@ import '../../../auth/application/auth_controller.dart';
 import '../../application/chat_v2_messages_controller.dart';
 import '../../data/models/chat_v2_message.dart';
 import '../../domain/models/chat_v2_poll_model.dart';
+import '../theme/chat_v2_theme.dart';
 
 /// Thẻ hiển thị cuộc bình chọn (Poll Card) chuẩn Zalo/Telegram
 class ChatV2PollCard extends ConsumerStatefulWidget {
@@ -62,19 +63,12 @@ class _ChatV2PollCardState extends ConsumerState<ChatV2PollCard> {
       constraints: const BoxConstraints(maxWidth: 320),
       margin: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: ChatV2Colors.surface(isDark),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+          color: ChatV2Colors.border(isDark),
           width: 1.2,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,13 +78,11 @@ class _ChatV2PollCardState extends ConsumerState<ChatV2PollCard> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF0F172A).withValues(alpha: 0.6)
-                  : const Color(0xFFF8FAFC),
+              color: ChatV2Colors.surfaceSubtle(isDark),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
               border: Border(
                 bottom: BorderSide(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                  color: ChatV2Colors.border(isDark),
                   width: 1,
                 ),
               ),
@@ -103,43 +95,42 @@ class _ChatV2PollCardState extends ConsumerState<ChatV2PollCard> {
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF10B981), Color(0xFF059669)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
+                        color: ChatV2Colors.accent(isDark).withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         LucideIcons.barChart2,
                         size: 16,
-                        color: Colors.white,
+                        color: ChatV2Colors.accent(isDark),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'BÌNH CHỌN',
+                        'Bình chọn',
                         style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: ChatV2Colors.accent(isDark),
                         ),
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                        color: ChatV2Colors.surface(isDark),
                         borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: ChatV2Colors.border(isDark),
+                          width: 0.8,
+                        ),
                       ),
                       child: Text(
                         isMulti ? 'Chọn nhiều' : 'Chọn 1',
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                          color: ChatV2Colors.textSecondary(isDark),
                         ),
                       ),
                     ),
@@ -152,7 +143,7 @@ class _ChatV2PollCardState extends ConsumerState<ChatV2PollCard> {
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     height: 1.35,
-                    color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+                    color: ChatV2Colors.textPrimary(isDark),
                   ),
                 ),
               ],
@@ -200,7 +191,8 @@ class _ChatV2PollCardState extends ConsumerState<ChatV2PollCard> {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: ChatV2Colors.textMuted(isDark),
                       ),
                     ),
                   ],
@@ -213,15 +205,16 @@ class _ChatV2PollCardState extends ConsumerState<ChatV2PollCard> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: ChatV2Colors.textMuted(isDark),
                       ),
                     ),
                     if (widget.isMine) ...[
                       const SizedBox(width: 4),
-                      const Icon(
+                      Icon(
                         LucideIcons.checkCheck,
                         size: 13,
-                        color: Color(0xFF00C83A),
+                        color: ChatV2Colors.accent(isDark),
                       ),
                     ],
                   ],
@@ -358,9 +351,10 @@ class _ChatV2PollCardState extends ConsumerState<ChatV2PollCard> {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
+                              fontFeatures: const [FontFeature.tabularFigures()],
                               color: hasVotedThis
-                                  ? (isDark ? const Color(0xFF34D399) : const Color(0xFF059669))
-                                  : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                  ? ChatV2Colors.accent(isDark)
+                                  : ChatV2Colors.textMuted(isDark),
                             ),
                           ),
                           if (totalVotes > 0)
@@ -369,7 +363,8 @@ class _ChatV2PollCardState extends ConsumerState<ChatV2PollCard> {
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w500,
-                                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                                color: ChatV2Colors.textMuted(isDark),
                               ),
                             ),
                         ],

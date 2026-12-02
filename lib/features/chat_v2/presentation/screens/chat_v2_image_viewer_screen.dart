@@ -808,7 +808,7 @@ class _ChatV2ImageViewerScreenState extends State<ChatV2ImageViewerScreen>
                               color: Colors.white,
                             ),
                           )
-                        : const Icon(Icons.share, color: Colors.white, size: 20),
+                        : const Icon(LucideIcons.share2, color: Colors.white, size: 20),
                     tooltip: 'Chia sẻ ảnh',
                     onPressed: _sharing ? null : _shareImage,
                   ),

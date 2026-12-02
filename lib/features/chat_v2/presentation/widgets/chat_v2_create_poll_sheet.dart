@@ -4,6 +4,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 
 import '../../application/chat_v2_messages_controller.dart';
 import '../../../../shared/widgets/app_toast.dart';
+import '../theme/chat_v2_theme.dart';
 
 /// Sheet tạo cuộc bình chọn mới (Zalo & Telegram standard)
 class ChatV2CreatePollSheet extends ConsumerStatefulWidget {
@@ -15,14 +16,9 @@ class ChatV2CreatePollSheet extends ConsumerStatefulWidget {
   final String channelId;
 
   static Future<void> show(BuildContext context, String channelId) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return showModalBottomSheet<void>(
+    return ChatV2Motion.showChatV2ModalSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (_) => ChatV2CreatePollSheet(channelId: channelId),
     );
   }
@@ -142,17 +138,13 @@ class _ChatV2CreatePollSheetState extends ConsumerState<ChatV2CreatePollSheet> {
               Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF10B981), Color(0xFF059669)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  color: ChatV2Colors.accent(isDark).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   LucideIcons.barChart2,
                   size: 18,
-                  color: Colors.white,
+                  color: ChatV2Colors.accent(isDark),
                 ),
               ),
               const SizedBox(width: 10),
@@ -162,14 +154,18 @@ class _ChatV2CreatePollSheetState extends ConsumerState<ChatV2CreatePollSheet> {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+                    color: ChatV2Colors.textPrimary(isDark),
                   ),
                 ),
               ),
               IconButton(
+                constraints: const BoxConstraints(
+                  minWidth: ChatV2Spacing.minTouchTarget,
+                  minHeight: ChatV2Spacing.minTouchTarget,
+                ),
                 icon: const Icon(LucideIcons.x, size: 20),
                 onPressed: () => Navigator.of(context).pop(),
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color: ChatV2Colors.textMuted(isDark),
                 splashRadius: 20,
               ),
             ],
@@ -406,12 +402,12 @@ class _ChatV2CreatePollSheetState extends ConsumerState<ChatV2CreatePollSheet> {
             child: ElevatedButton(
               onPressed: _isCreating ? null : _handleCreatePoll,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00C83A),
+                backgroundColor: ChatV2Colors.accentSolid,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                elevation: 2,
+                elevation: 0,
               ),
               child: _isCreating
                   ? const SizedBox(
@@ -427,7 +423,6 @@ class _ChatV2CreatePollSheetState extends ConsumerState<ChatV2CreatePollSheet> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
                       ),
                     ),
             ),
