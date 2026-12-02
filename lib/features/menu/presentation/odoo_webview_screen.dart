@@ -563,6 +563,8 @@ class _OdooWarmWebViewPool {
   _OdooWebViewScreenState? _activeOwner;
   Timer? _prewarmDebounceTimer;
   bool _isPrewarming = false;
+  bool _isPrewarmLoadInFlight = false;
+  int _poolSsoRecoveryAttempts = 0;
   int _poolGeneration = 0;
   static const Duration kPrewarmDebounceDuration = OdooWebViewScreen.prewarmDebounceDuration;
 
@@ -670,20 +672,58 @@ class _OdooWarmWebViewPool {
       _sessionSignature = sig;
       _isOwlReady = false;
       _isLeased = false;
+      _isPrewarmLoadInFlight = true;
 
       final isSsoUrl = warmUrl.contains('/api/v1/mobile/web/auth');
       final headers = _buildAuthHeaders(session, targetUri: uri, includeCookie: !isSsoUrl);
       await ctrl.loadRequest(uri, headers: headers);
     } catch (e) {
+      _isPrewarmLoadInFlight = false;
       debugPrint('[VCLOUD_WEBVIEW] Prewarm bỏ qua (không ảnh hưởng UI): $e');
     } finally {
       _isPrewarming = false;
     }
   }
 
+  /// Tự động hồi phục SSO ngầm ngay trong lúc prewarm nếu cookie trước đó chưa được xác thực Web.
+  Future<void> _recoverPoolPrewarmFromLoginRedirect(
+    WebViewController controller,
+    OdooSession session,
+  ) async {
+    final poolGen = _poolGeneration;
+    if (isPlatformSupported) {
+      try {
+        await WebViewCookieManager().clearCookies().catchError((_) => false);
+      } catch (_) {}
+    }
+    if (poolGen != _poolGeneration || _controller != controller || _activeOwner != null) {
+      return;
+    }
+    final currentSession = odooApiClient.session;
+    if (currentSession == null || currentSession.accessToken.isEmpty) {
+      return;
+    }
+    final ssoUrl = buildTargetWebViewUrl(
+      rawUrl: '/web',
+      session: currentSession,
+      baseUrl: odooApiClient.baseUrl,
+      colorScheme: _lastIsDark ? 'dark' : 'light',
+      useDirectUrlIfAuthenticated: false,
+    );
+    final ssoUri = Uri.parse(ssoUrl);
+    final headers = _buildAuthHeaders(
+      currentSession,
+      targetUri: ssoUri,
+      includeCookie: false,
+    );
+    debugPrint('[VCLOUD_WEBVIEW] 🔄 Prewarm phát hiện /web/login -> Tự động SSO ngầm');
+    _isPrewarmLoadInFlight = true;
+    await controller.loadRequest(ssoUri, headers: headers);
+  }
+
   /// Cấp phát controller cho màn hình `OdooWebViewScreen` mới mở.
   /// Áp dụng cơ chế Lease 1-1 để tránh xung đột `PlatformView` khi màn hình cũ đang chạy animation đóng.
-  Future<({WebViewController controller, bool ownsLease, bool wasOwlReady})>
+  Future<({WebViewController controller, bool ownsLease, bool wasOwlReady, bool wasPrewarmLoading})>
       acquire({
     required _OdooWebViewScreenState owner,
     required bool isDark,
@@ -691,6 +731,8 @@ class _OdooWarmWebViewPool {
     required OdooSession? session,
   }) async {
     _lastIsDark = isDark;
+    _prewarmDebounceTimer?.cancel();
+    _prewarmDebounceTimer = null;
 
     if (session != null && !session.isExpired) {
       final sig = _computeSignature(session, odooApiClient.baseUrl);
@@ -703,9 +745,15 @@ class _OdooWarmWebViewPool {
         _isLeased = true;
         _activeOwner = owner;
         final ready = _isOwlReady;
+        final prewarmLoading = _isPrewarmLoadInFlight && !ready;
         final ctrl = _controller!;
         unawaited(_applyThemeBackground(ctrl, isDark: isDark));
-        return (controller: ctrl, ownsLease: true, wasOwlReady: ready);
+        return (
+          controller: ctrl,
+          ownsLease: true,
+          wasOwlReady: ready,
+          wasPrewarmLoading: prewarmLoading,
+        );
       }
 
       // Trường hợp 2: Chưa có Warm Controller nào trong Pool -> khởi tạo và đăng ký vào Pool
@@ -718,7 +766,12 @@ class _OdooWarmWebViewPool {
           bindToPoolCallbacks: true,
         );
         if (poolGen != _poolGeneration || !owner.mounted) {
-          return (controller: ctrl, ownsLease: false, wasOwlReady: false);
+          return (
+            controller: ctrl,
+            ownsLease: false,
+            wasOwlReady: false,
+            wasPrewarmLoading: false,
+          );
         }
         // Nếu 1 lượt acquire() khác vừa thắng và ghi vào pool trong lúc await -> tạo controller standalone độc lập
         // để delegate không bắn nhầm callback sang chủ của pool.
@@ -730,14 +783,24 @@ class _OdooWarmWebViewPool {
             bindToPoolCallbacks: false,
             standaloneOwner: owner,
           );
-          return (controller: standalone, ownsLease: false, wasOwlReady: false);
+          return (
+            controller: standalone,
+            ownsLease: false,
+            wasOwlReady: false,
+            wasPrewarmLoading: false,
+          );
         }
         _controller = ctrl;
         _sessionSignature = sig;
         _isLeased = true;
         _isOwlReady = false;
         _activeOwner = owner;
-        return (controller: ctrl, ownsLease: true, wasOwlReady: false);
+        return (
+          controller: ctrl,
+          ownsLease: true,
+          wasOwlReady: false,
+          wasPrewarmLoading: false,
+        );
       }
     }
 
@@ -750,7 +813,12 @@ class _OdooWarmWebViewPool {
       bindToPoolCallbacks: false,
       standaloneOwner: owner,
     );
-    return (controller: standalone, ownsLease: false, wasOwlReady: false);
+    return (
+      controller: standalone,
+      ownsLease: false,
+      wasOwlReady: false,
+      wasPrewarmLoading: false,
+    );
   }
 
   void releaseLease(_OdooWebViewScreenState owner) {
@@ -765,6 +833,8 @@ class _OdooWarmWebViewPool {
     _prewarmDebounceTimer?.cancel();
     _prewarmDebounceTimer = null;
     _isPrewarming = false;
+    _isPrewarmLoadInFlight = false;
+    _poolSsoRecoveryAttempts = 0;
     _controller = null;
     _sessionSignature = null;
     _isLeased = false;
@@ -875,18 +945,45 @@ class _OdooWarmWebViewPool {
       },
       onPageFinished: (String url) async {
         debugPrint('[VCLOUD_WEBVIEW] Mobile onPageFinished: ${sanitizeUrlForLog(url)}');
+        if (bindToPoolCallbacks) {
+          _isPrewarmLoadInFlight = false;
+        }
         if (_isMainOdooClientUrl(url)) {
           OdooWebViewScreen.hasSsoAuthenticated = true;
-          if (bindToPoolCallbacks && (url.contains('/web') || url.contains('/odoo'))) {
-            _isOwlReady = true;
+          if (bindToPoolCallbacks) {
+            _poolSsoRecoveryAttempts = 0;
+            if (url.contains('/web') || url.contains('/odoo')) {
+              _isOwlReady = true;
+            }
           }
         }
 
         final owner = bindToPoolCallbacks ? _activeOwner : standaloneOwner;
+        if (bindToPoolCallbacks &&
+            owner == null &&
+            isOdooLoginRedirectUrl(url) &&
+            _poolSsoRecoveryAttempts < 1 &&
+            session != null &&
+            session.accessToken.isNotEmpty) {
+          _poolSsoRecoveryAttempts++;
+          OdooWebViewScreen.hasSsoAuthenticated = false;
+          _isOwlReady = false;
+          unawaited(_recoverPoolPrewarmFromLoginRedirect(controller, session));
+          return;
+        }
+
         owner?._onControllerPageFinished(url);
 
         final dark = owner != null ? owner._isDarkTheme : _lastIsDark;
         await _injectOptimizationCssIntoController(controller, isDark: dark);
+
+        if (bindToPoolCallbacks &&
+            _isOwlReady &&
+            owner != null &&
+            owner.mounted &&
+            owner._hasPendingPrewarmTarget) {
+          unawaited(owner._consumePendingPrewarmTarget(controller));
+        }
 
         // Tự phục hồi bộ nhớ đệm nếu phát hiện lỗi biên dịch CSS bundle của Odoo
         final checkedCss = bindToPoolCallbacks
@@ -919,6 +1016,9 @@ class _OdooWarmWebViewPool {
       },
       onWebResourceError: (WebResourceError error) {
         debugPrint('[VCLOUD_WEBVIEW] WebResourceError: ${error.errorCode} - ${error.description}');
+        if (bindToPoolCallbacks && error.isForMainFrame == true) {
+          _isPrewarmLoadInFlight = false;
+        }
         final owner = bindToPoolCallbacks ? _activeOwner : standaloneOwner;
         owner?._onControllerWebResourceError(error);
       },
@@ -1105,6 +1205,8 @@ class OdooWebViewScreen extends ConsumerStatefulWidget {
   static const Duration slowNetworkWarningDuration = Duration(seconds: 8);
   static const Duration maxLoadTimeoutDuration = Duration(seconds: 20);
   static const Duration prewarmDebounceDuration = Duration(milliseconds: 350);
+  static const Duration coldLoadHintDuration = Duration(milliseconds: 3500);
+  static const Duration owlVisualReadyFallbackDuration = Duration(milliseconds: 2500);
 
   @override
   ConsumerState<OdooWebViewScreen> createState() => _OdooWebViewScreenState();
@@ -1117,6 +1219,10 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   bool _ownsWarmLease = false;
   bool _didInitWorkflow = false;
   bool _isLoading = true;
+  bool _isVisualReady = false;
+  bool _isColdHintVisible = false;
+  String? _pendingPrewarmTargetUrl;
+  bool get _hasPendingPrewarmTarget => _pendingPrewarmTargetUrl != null;
   final ValueNotifier<double> _progressNotifier = ValueNotifier<double>(0.0);
   bool _hasError = false;
   String? _errorMessage;
@@ -1136,8 +1242,80 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   bool _standaloneCheckedCssError = false;
   Timer? _slowNetworkWarningTimer;
   Timer? _hardTimeoutTimer;
+  Timer? _coldHintTimer;
+  Timer? _owlDomPollTimer;
+  Timer? _owlDomSafetyTimer;
   bool _isSlowNetworkDetected = false;
   bool _isDismissedSlowNetworkBanner = false;
+
+  void _startColdHintWatcher() {
+    _coldHintTimer?.cancel();
+    _coldHintTimer = Timer(OdooWebViewScreen.coldLoadHintDuration, () {
+      if (mounted && !_isVisualReady && !_hasError) {
+        setState(() {
+          _isColdHintVisible = true;
+        });
+      }
+    });
+  }
+
+  void _cancelVisualReadyWatchers() {
+    _coldHintTimer?.cancel();
+    _coldHintTimer = null;
+    _owlDomPollTimer?.cancel();
+    _owlDomPollTimer = null;
+    _owlDomSafetyTimer?.cancel();
+    _owlDomSafetyTimer = null;
+  }
+
+  void _markVisualReady(int generation) {
+    if (!mounted || generation != _navGeneration || _isVisualReady) return;
+    _cancelVisualReadyWatchers();
+    setState(() {
+      _isVisualReady = true;
+      _isColdHintVisible = false;
+    });
+  }
+
+  Future<void> _probeOwlDomReady(
+    WebViewController controller,
+    int generation,
+  ) async {
+    if (!mounted || generation != _navGeneration || _isVisualReady) return;
+    try {
+      final result = await controller.runJavaScriptReturningResult('''
+        (function() {
+          var root = document.querySelector('.o_action_manager .o_view_controller, .o_calendar_view, .o_list_view, .o_kanban_view, .o_form_view, .o_home_menu, .o_portal_wrap, main');
+          if (!root) return false;
+          var hasBody = document.body && document.body.innerText && document.body.innerText.trim().length > 0;
+          return !!(root.children && root.children.length > 0 && hasBody);
+        })();
+      ''');
+      if (result == true || result.toString() == 'true') {
+        _markVisualReady(generation);
+      }
+    } catch (_) {
+      // Trên FakeWebView trong test hoặc platform chưa hỗ trợ probe JS, nhả overlay ngay để không treo UI.
+      _markVisualReady(generation);
+    }
+  }
+
+  void _startOwlVisualReadyProbe(WebViewController controller, int generation) {
+    _owlDomPollTimer?.cancel();
+    _owlDomSafetyTimer?.cancel();
+    unawaited(_probeOwlDomReady(controller, generation));
+    _owlDomPollTimer = Timer.periodic(const Duration(milliseconds: 180), (_) {
+      if (!mounted || generation != _navGeneration || _isVisualReady) {
+        _owlDomPollTimer?.cancel();
+        _owlDomPollTimer = null;
+        return;
+      }
+      unawaited(_probeOwlDomReady(controller, generation));
+    });
+    _owlDomSafetyTimer = Timer(OdooWebViewScreen.owlVisualReadyFallbackDuration, () {
+      _markVisualReady(generation);
+    });
+  }
 
   void _startNetworkTimeoutWatchers() {
     _slowNetworkWarningTimer?.cancel();
@@ -1151,6 +1329,8 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     });
     _hardTimeoutTimer = Timer(OdooWebViewScreen.maxLoadTimeoutDuration, () {
       if (mounted && _isLoading && !_hasError) {
+        _cancelVisualReadyWatchers();
+        _pendingPrewarmTargetUrl = null;
         final timeoutSecs = OdooWebViewScreen.maxLoadTimeoutDuration.inSeconds;
         setState(() {
           _hasError = true;
@@ -1158,6 +1338,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
               'Kết nối mạng quá chậm hoặc bị gián đoạn (Quá thời gian chờ $timeoutSecs giây). Vui lòng thử lại hoặc mở bằng trình duyệt.';
           _isLoading = false;
           _isSlowNetworkDetected = false;
+          _isColdHintVisible = false;
         });
       }
     });
@@ -1219,6 +1400,8 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   void _navigateInPlace({required String url, required String title}) {
     debugPrint('[VCLOUD_WEBVIEW] navigateInPlace: đổi sang url=${sanitizeUrlForLog(url)}, title=$title');
     _resetInSessionNavigationState();
+    _cancelVisualReadyWatchers();
+    _pendingPrewarmTargetUrl = null;
     setState(() {
       _activeRawUrl = url;
       _activeTitle = title;
@@ -1227,7 +1410,10 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       _ssoRecoveryAttempts = 0;
       _isSlowNetworkDetected = false;
       _isDismissedSlowNetworkBanner = false;
+      _isVisualReady = false;
+      _isColdHintVisible = false;
     });
+    _startColdHintWatcher();
     if (kIsWeb) {
       setState(() {
         _webFrameKey++;
@@ -1343,6 +1529,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
         session != null &&
         session.accessToken.isNotEmpty &&
         _controller != null) {
+      _pendingPrewarmTargetUrl = null;
       _ssoRecoveryAttempts++;
       OdooWebViewScreen.hasSsoAuthenticated = false;
       _OdooWarmWebViewPool.instance._isOwlReady = false;
@@ -1360,6 +1547,12 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
         _settledUrl = norm;
       }
     }
+    if (_hasPendingPrewarmTarget && isMainOdooClientUrl(url)) {
+      if (mounted) {
+        _progressNotifier.value = 0.75;
+      }
+      return;
+    }
     if (mounted) {
       _progressNotifier.value = 1.0;
       if (_isLoading) {
@@ -1367,7 +1560,43 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
           _isLoading = false;
         });
       }
+      final controller = _controller;
+      if (!isOdooTechnicalRedirectForPop(url) &&
+          controller != null &&
+          isMainOdooClientUrl(url) &&
+          !_isVisualReady) {
+        _startOwlVisualReadyProbe(controller, _navGeneration);
+      } else if (!isOdooTechnicalRedirectForPop(url)) {
+        _markVisualReady(_navGeneration);
+      }
     }
+  }
+
+  Future<void> _consumePendingPrewarmTarget(WebViewController controller) async {
+    final pendingUrl = _pendingPrewarmTargetUrl;
+    if (pendingUrl == null || !mounted) return;
+    _pendingPrewarmTargetUrl = null;
+    final gen = _navGeneration;
+    final spaOk = await _tryNavigateViaOwlSpa(controller, pendingUrl);
+    if (!mounted || gen != _navGeneration) return;
+    if (spaOk) {
+      final elapsed = _loadStopwatch?.elapsedMilliseconds ?? 0;
+      _loadStopwatch?.stop();
+      debugPrint('[VCLOUD_WEBVIEW] ⚡ Handoff Prewarm ➔ SPA thành công sau ${elapsed}ms');
+      unawaited(_injectNativeOptimizationCss(controller));
+      _scheduleFastSpaCompletion(controller, gen);
+      return;
+    }
+    final fallbackUrl = _buildTargetUrl();
+    final fallbackUri = Uri.parse(fallbackUrl);
+    final isSsoUrl = fallbackUrl.contains('/api/v1/mobile/web/auth');
+    final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(
+      odooApiClient.session,
+      targetUri: fallbackUri,
+      includeCookie: !isSsoUrl,
+    );
+    _startNetworkTimeoutWatchers();
+    await controller.loadRequest(fallbackUri, headers: headers);
   }
 
   Future<void> _recoverFromLoginRedirect(OdooSession session) async {
@@ -1422,10 +1651,13 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     }
     if (mounted && error.isForMainFrame == true) {
       _cancelNetworkTimeoutWatchers();
+      _cancelVisualReadyWatchers();
+      _pendingPrewarmTargetUrl = null;
       setState(() {
         _hasError = true;
         _errorMessage = '${error.errorCode}: ${error.description}';
         _isLoading = false;
+        _isColdHintVisible = false;
       });
     }
   }
@@ -1587,12 +1819,15 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   void _scheduleFastSpaCompletion(WebViewController controller, int generation) {
     if (!mounted || generation != _navGeneration) return;
     _cancelNetworkTimeoutWatchers();
+    _cancelVisualReadyWatchers();
     _fastSpaSettleTimer?.cancel();
     _fastSpaSettleTimer = Timer(const Duration(milliseconds: 220), () async {
       if (!mounted || generation != _navGeneration) return;
       _progressNotifier.value = 1.0;
       setState(() {
         _isLoading = false;
+        _isVisualReady = true;
+        _isColdHintVisible = false;
       });
       try {
         final cur = await controller.currentUrl();
@@ -1608,6 +1843,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   void dispose() {
     _slowNetworkWarningTimer?.cancel();
     _hardTimeoutTimer?.cancel();
+    _cancelVisualReadyWatchers();
     _webTimeoutTimer?.cancel();
     _fastSpaSettleTimer?.cancel();
     _backStepSettleTimer?.cancel();
@@ -1624,7 +1860,10 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       _loadStopwatch = Stopwatch()..start();
       _isSlowNetworkDetected = false;
       _isDismissedSlowNetworkBanner = false;
+      _isVisualReady = false;
+      _isColdHintVisible = false;
       _startNetworkTimeoutWatchers();
+      _startColdHintWatcher();
       if (kIsWeb) {
         final targetUrl = _buildTargetUrl();
         debugPrint('[VCLOUD_WEBVIEW] Bắt đầu nạp Web iframe targetUrl=${sanitizeUrlForLog(targetUrl)}');
@@ -1715,6 +1954,14 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
           _scheduleFastSpaCompletion(controller, gen);
           return;
         }
+      }
+
+      // Chống race: Nếu prewarm đang tải /web dở dang -> giữ nguyên lượt tải đó rồi SPA sang đích khi xong.
+      if (acquired.wasPrewarmLoading && parseOdooNavigationTarget(_activeRawUrl) != null) {
+        _pendingPrewarmTargetUrl = _activeRawUrl;
+        _progressNotifier.value = 0.35;
+        debugPrint('[VCLOUD_WEBVIEW] ⏳ Tái sử dụng lượt prewarm đang chạy -> chờ chuyển SPA tới $_activeTitle');
+        return;
       }
 
       debugPrint('[VCLOUD_WEBVIEW] Nạp trang qua loadRequest: uri=${sanitizeUrlForLog(uri.toString())}');
@@ -1810,10 +2057,15 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       _loadStopwatch = Stopwatch()..start();
       _isSlowNetworkDetected = false;
       _isDismissedSlowNetworkBanner = false;
+      _pendingPrewarmTargetUrl = null;
+      _cancelVisualReadyWatchers();
       _startNetworkTimeoutWatchers();
+      _startColdHintWatcher();
       if (kIsWeb) {
         setState(() {
           _isLoading = true;
+          _isVisualReady = false;
+          _isColdHintVisible = false;
           _hasError = false;
           _errorMessage = null;
           _webFrameKey++;
@@ -1823,6 +2075,8 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
           if (mounted && _isLoading && !_hasError) {
             setState(() {
               _isLoading = false;
+              _isVisualReady = true;
+              _isColdHintVisible = false;
             });
           }
         });
@@ -1830,6 +2084,8 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
         _progressNotifier.value = 0.15;
         setState(() {
           _isLoading = true;
+          _isVisualReady = false;
+          _isColdHintVisible = false;
           _hasError = false;
           _errorMessage = null;
         });
@@ -1907,10 +2163,12 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
                 builder: (context, progress, _) {
                   return LinearProgressIndicator(
                     value: progress > 0 ? progress : null,
-                    minHeight: 2.0,
-                    backgroundColor: Colors.transparent,
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      AppColors.primary,
+                    minHeight: 3.0,
+                    backgroundColor: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      isDark ? const Color(0xFF38BDF8) : const Color(0xFF0077CD),
                     ),
                   );
                 },
@@ -2049,15 +2307,16 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
                               const SizedBox.shrink(),
                         )
                       : (_controller == null
-                          ? const Center(
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.0,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  AppColors.primary,
-                                ),
-                              ),
-                            )
-                          : WebViewWidget(controller: _controller!))),
+                          ? _buildLoadingSkeletonOverlay(context, isDark)
+                          : Stack(
+                              children: [
+                                WebViewWidget(controller: _controller!),
+                                if (!_isVisualReady)
+                                  Positioned.fill(
+                                    child: _buildLoadingSkeletonOverlay(context, isDark),
+                                  ),
+                              ],
+                            ))),
             ),
           ],
         ),
@@ -2065,6 +2324,127 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     ),
   );
 }
+
+  Widget _buildLoadingSkeletonOverlay(BuildContext context, bool isDark) {
+    final bgColor = isDark ? const Color(0xFF0F1729) : Colors.white;
+    final cardColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
+    final lineColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final titleColor = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+    final mutedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final accentColor = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0077CD);
+
+    Widget skeletonBar({required double height, double width = double.infinity}) {
+      return Container(
+        height: height,
+        width: width,
+        decoration: BoxDecoration(
+          color: lineColor,
+          borderRadius: BorderRadius.circular(6),
+        ),
+      );
+    }
+
+    return Container(
+      key: const Key('webview_loading_overlay'),
+      color: bgColor,
+      width: double.infinity,
+      height: double.infinity,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Thanh trạng thái đầu trang
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Đang mở $_activeTitle...',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: titleColor,
+                        ),
+                      ),
+                      if (_isColdHintVisible) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Lần đầu mở đang nạp giao diện Odoo, các lần sau sẽ mở tức thì.',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.35,
+                            color: mutedColor,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Khung toolbar giả lập tĩnh (an toàn với pumpAndSettle trong test)
+          Row(
+            children: [
+              skeletonBar(height: 32, width: 112),
+              const SizedBox(width: 8),
+              skeletonBar(height: 32, width: 76),
+              const Spacer(),
+              skeletonBar(height: 32, width: 32),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              children: List.generate(4, (index) {
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      skeletonBar(height: 14, width: index.isEven ? 180 : 140),
+                      const SizedBox(height: 10),
+                      skeletonBar(height: 12),
+                      const SizedBox(height: 8),
+                      skeletonBar(height: 12, width: 220),
+                    ],
+                  ),
+                );
+              }),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildSlowNetworkBanner(BuildContext context, bool isDark) {
     final bgColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFFFFBEB);

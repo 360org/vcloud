@@ -4,6 +4,11 @@ Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend*
 
 ## [v2.9.41+208] — 2026-11-29 (Tối Ưu Hoá SSO WebView, Khắc Phục Mất Phiên & Tinh Chỉnh Giao Diện Theo Chuẩn Unslop & Codex Review)
 
+- **[PERF/UX] Tối Ưu Cold-Load WebView Sau Đăng Nhập Lần Đầu & Triệt Tiêu Màn Hình Trắng (`home_screen.dart`, `odoo_webview_screen.dart`, `webview_cold_load_ux_test.dart`)**:
+  * **Idle Prewarm Sau Đăng Nhập (`HomeScreen`)**: Bổ sung `_scheduleWebViewIdlePrewarm()` trì hoãn `1.8s` (hủy sạch tại `dispose()`, tôn trọng `Smart Prewarm Guard` chỉ làm ấm khi có Wi-Fi/Ethernet) để nạp sẵn Chromium, cookie SSO & bundle OWL ngay khi vào màn hình chính.
+  * **Chống Race `prewarm` ➔ `acquire` & Tự Hồi Phục SSO Ngầm (`OdooWebViewScreen`)**: Hủy debounce timer khi mở WebView, tái sử dụng lượt prewarm `/web` đang tải dở sang `_pendingPrewarmTargetUrl` để nhảy thẳng OWL SPA khi tải xong, và tự phục hồi SSO ngầm 1 lần nếu prewarm gặp redirect `/web/login`.
+  * **Skeleton Overlay & Progress Bar Rõ Nét**: Bổ sung lớp phủ `Key('webview_loading_overlay')` đến khi probe DOM OWL xác nhận đã dựng view (kèm safety timeout `2.5s` và dòng hướng dẫn mở lần đầu sau `3.5s`), nâng `LinearProgressIndicator` lên `minHeight: 3.0` với màu xanh `#0077CD`/`#38BDF8` tương phản rõ với AppBar xanh lá.
+  * **Kiểm thử bổ sung (`test/features/menu/webview_cold_load_ux_test.dart`)**: Bổ sung 4 widget tests kiểm chứng Skeleton Overlay, gợi ý sau `3.5s`, thanh progress tương phản và handoff `prewarm` ➔ `acquire` an toàn.
 - **[FIX/BATCH-A] Loại Bỏ Hardcode Search, Đồng Bộ Privacy URL, Google OAuth `state['r']` & Ca Động `/attendance/shifts` (`chat_v2_list_screen.dart`, `signup_screen.dart`, `google_oauth_webview_sheet.dart`, `shift_calculator.dart`, `attendance_repository.dart`, `attendance_controller.dart`, `attendance_screen.dart`, `v_mobile_19/controllers/attendance.py`)**:
   * Xóa 5 tên hardcode (`kiet/bui/tuan/dat/thao`) trong bộ lọc tìm kiếm `ChatV2ListScreen`.
   * Đồng bộ liên kết Chính sách bảo mật tại `SignupScreen` dùng chung `privacyPolicyUrl` từ `AboutScreen` (giữ nguyên `AboutScreen` khớp chuẩn App Store).
