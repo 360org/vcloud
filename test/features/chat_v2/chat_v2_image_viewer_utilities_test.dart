@@ -46,7 +46,7 @@ void main() {
       expect(find.byIcon(LucideIcons.rotateCw), findsOneWidget);
       expect(find.byTooltip('Xoay ảnh 90°'), findsOneWidget);
 
-      expect(find.byIcon(Icons.share), findsOneWidget);
+      expect(find.byIcon(LucideIcons.share2), findsOneWidget);
       expect(find.byTooltip('Chia sẻ ảnh'), findsOneWidget);
     });
 

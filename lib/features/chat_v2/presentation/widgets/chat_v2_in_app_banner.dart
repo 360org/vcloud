@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 
 import '../../../../core/router/app_router.dart';
-import '../../../../core/theme/app_theme.dart';
+import '../theme/chat_v2_theme.dart';
 
 class InAppNotificationPayload {
   const InAppNotificationPayload({
@@ -114,13 +114,32 @@ class InAppNotificationNotifier extends StateNotifier<InAppNotificationPayload?>
 }
 
 /// Banner thông báo nổi trong ứng dụng (In-App Floating Banner - Apple HIG)
-class InAppNotificationBanner extends ConsumerWidget {
+class InAppNotificationBanner extends ConsumerStatefulWidget {
   const InAppNotificationBanner({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<InAppNotificationBanner> createState() =>
+      _InAppNotificationBannerState();
+}
+
+class _InAppNotificationBannerState
+    extends ConsumerState<InAppNotificationBanner> {
+  double _dragOffset = 0.0;
+  String? _lastPayloadId;
+
+  @override
+  Widget build(BuildContext context) {
     final payload = ref.watch(inAppNotificationProvider);
-    if (payload == null) return const SizedBox.shrink();
+    if (payload == null) {
+      _dragOffset = 0.0;
+      _lastPayloadId = null;
+      return const SizedBox.shrink();
+    }
+
+    if (_lastPayloadId != payload.id) {
+      _lastPayloadId = payload.id;
+      _dragOffset = 0.0;
+    }
 
     final topPadding = MediaQuery.paddingOf(context).top + 12;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -131,126 +150,167 @@ class InAppNotificationBanner extends ConsumerWidget {
       right: 16,
       child: Material(
         color: Colors.transparent,
-        child: GestureDetector(
-          onTap: () {
-            ref.read(inAppNotificationProvider.notifier).dismiss();
-            final uri = Uri(
-              path: '/chat/${payload.channelId}',
-              queryParameters: {'name': payload.title},
-            );
-            ref.read(routerProvider).go(uri.toString());
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF1E293B).withValues(alpha: 0.96)
-                  : Colors.white.withValues(alpha: 0.98),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: payload.isMention
-                    ? const Color(0xFFEF4444).withValues(alpha: 0.6)
-                    : AppColors.primary.withValues(alpha: 0.3),
-                width: payload.isMention ? 1.4 : 1,
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey(payload.id),
+          tween: Tween<double>(begin: 0.0, end: 1.0),
+          duration: ChatV2Motion.normal,
+          curve: ChatV2Motion.enter,
+          builder: (context, t, child) {
+            return Transform.translate(
+              offset: Offset(0, -16.0 * (1.0 - t) + _dragOffset),
+              child: Opacity(
+                opacity: (0.25 + 0.75 * t).clamp(0.0, 1.0),
+                child: child,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: (payload.isMention ? const Color(0xFFEF4444) : Colors.black)
-                      .withValues(alpha: 0.15),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
+            );
+          },
+          child: GestureDetector(
+            onVerticalDragUpdate: (details) {
+              final next = (_dragOffset + details.delta.dy).clamp(-96.0, 16.0);
+              if (next != _dragOffset) {
+                setState(() => _dragOffset = next);
+              }
+            },
+            onVerticalDragEnd: (details) {
+              final velocity = details.primaryVelocity ?? 0.0;
+              if (_dragOffset < -24.0 || velocity < -150.0) {
+                ref.read(inAppNotificationProvider.notifier).dismiss();
+              } else if (_dragOffset != 0.0) {
+                setState(() => _dragOffset = 0.0);
+              }
+            },
+            onTap: () {
+              ref.read(inAppNotificationProvider.notifier).dismiss();
+              final uri = Uri(
+                path: '/chat/${payload.channelId}',
+                queryParameters: {'name': payload.title},
+              );
+              ref.read(routerProvider).go(uri.toString());
+            },
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+              decoration: BoxDecoration(
+                color: ChatV2Colors.surface(isDark).withValues(alpha: 0.98),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: payload.isMention
+                      ? ChatV2Colors.danger.withValues(alpha: 0.55)
+                      : ChatV2Colors.border(isDark),
+                  width: payload.isMention ? 1.4 : 1,
                 ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: (payload.isMention ? const Color(0xFFEF4444) : AppColors.primary)
-                        .withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
                   ),
-                  child: Icon(
-                    payload.isMention ? LucideIcons.atSign : LucideIcons.messageCircle,
-                    color: payload.isMention ? const Color(0xFFEF4444) : AppColors.primary,
-                    size: 20,
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: (payload.isMention
+                              ? ChatV2Colors.danger
+                              : ChatV2Colors.accent(isDark))
+                          .withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      payload.isMention
+                          ? LucideIcons.atSign
+                          : LucideIcons.messageCircle,
+                      color: payload.isMention
+                          ? ChatV2Colors.danger
+                          : ChatV2Colors.accent(isDark),
+                      size: 20,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          if (payload.isMention) ...[
-                            Container(
-                              margin: const EdgeInsets.only(right: 6),
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEF4444),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text(
-                                '@Nhắc tên',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            if (payload.isMention) ...[
+                              Container(
+                                margin: const EdgeInsets.only(right: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
                                 ),
+                                decoration: BoxDecoration(
+                                  color: ChatV2Colors.danger,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Text(
+                                  '@Nhắc tên',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            Expanded(
+                              child: Text(
+                                payload.title,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: ChatV2Colors.textPrimary(isDark),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Text(
+                              'Vừa xong',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: ChatV2Colors.textMuted(isDark),
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ],
-                          Expanded(
-                            child: Text(
-                              payload.title,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : AppColors.midnight,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const Text(
-                            'Vừa xong',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textSecondary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        payload.body,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: isDark ? Colors.white70 : AppColors.textPrimary,
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        const SizedBox(height: 3),
+                        Text(
+                          payload.body,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: ChatV2Colors.textSecondary(isDark),
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      ref.read(inAppNotificationProvider.notifier).dismiss();
+                    },
+                    child: SizedBox(
+                      width: ChatV2Spacing.minTouchTarget,
+                      height: ChatV2Spacing.minTouchTarget,
+                      child: Center(
+                        child: Icon(
+                          LucideIcons.x,
+                          size: 18,
+                          color: ChatV2Colors.textMuted(isDark),
+                        ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () {
-                    ref.read(inAppNotificationProvider.notifier).dismiss();
-                  },
-                  child: const Icon(
-                    LucideIcons.x,
-                    size: 18,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

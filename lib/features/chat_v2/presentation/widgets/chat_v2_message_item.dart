@@ -14,6 +14,7 @@ import '../../../../core/utils/local_attachment_cache.dart';
 import '../../data/models/chat_v2_channel.dart';
 import '../../data/models/chat_v2_message.dart';
 import '../screens/chat_v2_image_viewer_screen.dart';
+import '../theme/chat_v2_theme.dart';
 import 'chat_v2_attachment_viewer.dart';
 import 'chat_v2_location_card.dart';
 import 'chat_v2_poll_card.dart';
@@ -448,16 +449,12 @@ class ChatV2MessageItem extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: isMine
-                                ? (isDark
-                                      ? const Color(0xFF005C4B)
-                                      : const Color(0xFFD9FDD3))
-                                : (isDark
-                                      ? const Color(0xFF202C33)
-                                      : Colors.white),
+                                ? ChatV2Colors.outgoingBubble(isDark)
+                                : ChatV2Colors.incomingBubble(isDark),
                             border: isMine || isDark || hasAnyImage || hasVideos
                                 ? null
                                 : Border.all(
-                                    color: const Color(0xFFE2E8F0),
+                                    color: ChatV2Colors.border(isDark),
                                     width: 0.8,
                                   ),
                             borderRadius: BorderRadius.only(
@@ -709,10 +706,10 @@ class ChatV2MessageItem extends StatelessWidget {
             const SizedBox(width: 8),
             GestureDetector(
               onTap: onRetry,
-              child: const Text(
+              child: Text(
                 'Thử lại',
                 style: TextStyle(
-                  color: Color(0xFF00C83A),
+                  color: ChatV2Colors.accent(Theme.of(context).brightness == Brightness.dark),
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   decoration: TextDecoration.underline,
@@ -2527,21 +2524,13 @@ class ChatV2MessageItem extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               decoration: BoxDecoration(
                 color: reaction.hasMe
-                    ? (isDark
-                          ? const Color(0xFF005C4B)
-                          : const Color(0xFFD9FDD3))
-                    : (isDark
-                          ? const Color(0xFF202C33)
-                          : const Color(0xFFF0F2F5)),
+                    ? ChatV2Colors.outgoingBubble(isDark)
+                    : ChatV2Colors.surfaceSubtle(isDark),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: reaction.hasMe
-                      ? (isDark
-                            ? const Color(0xFF00C83A).withValues(alpha: 0.3)
-                            : const Color(0xFF00C83A).withValues(alpha: 0.3))
-                      : (isDark
-                            ? const Color(0xFF374151)
-                            : const Color(0xFFE5E7EB)),
+                      ? ChatV2Colors.accent(isDark).withValues(alpha: 0.35)
+                      : ChatV2Colors.border(isDark),
                   width: 0.5,
                 ),
               ),
@@ -2556,13 +2545,10 @@ class ChatV2MessageItem extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                         color: reaction.hasMe
-                            ? (isDark
-                                  ? const Color(0xFFE9EDEF)
-                                  : const Color(0xFF111B21))
-                            : (isDark
-                                  ? const Color(0xFF8696A0)
-                                  : const Color(0xFF667781)),
+                            ? ChatV2Colors.textPrimary(isDark)
+                            : ChatV2Colors.textMuted(isDark),
                       ),
                     ),
                   ],
@@ -2858,7 +2844,7 @@ class FoldedPageIcon extends StatelessWidget {
             ext.length > 4 ? ext.substring(0, 4) : ext,
             style: const TextStyle(
               fontSize: 10,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               color: Colors.white,
               letterSpacing: 0.2,
             ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,14 @@ class ChatV2CallScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatV2CallScreenState extends ConsumerState<ChatV2CallScreen> {
+  Timer? _autoCloseTimer;
+
+  @override
+  void dispose() {
+    _autoCloseTimer?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(chatV2CallControllerProvider);
@@ -32,8 +41,10 @@ class _ChatV2CallScreenState extends ConsumerState<ChatV2CallScreen> {
           final closeDelay = (next.endReason == 'network_lost')
               ? const Duration(milliseconds: 2200)
               : const Duration(milliseconds: 1200);
-          Future.delayed(closeDelay, () {
-            if (mounted && nav.canPop()) {
+          _autoCloseTimer?.cancel();
+          _autoCloseTimer = Timer(closeDelay, () {
+            if (!mounted) return;
+            if (nav.canPop()) {
               nav.pop();
             }
             controller.reset();
@@ -41,8 +52,10 @@ class _ChatV2CallScreenState extends ConsumerState<ChatV2CallScreen> {
         } else if (next.state == ChatV2CallState.failed) {
           // Khi lỗi kết nối: Giữ màn hình 3.5s để người dùng đọc thông báo lỗi
           final nav = Navigator.of(context);
-          Future.delayed(const Duration(milliseconds: 3500), () {
-            if (mounted && nav.canPop()) {
+          _autoCloseTimer?.cancel();
+          _autoCloseTimer = Timer(const Duration(milliseconds: 3500), () {
+            if (!mounted) return;
+            if (nav.canPop()) {
               nav.pop();
             }
             controller.reset();
@@ -189,6 +202,7 @@ class _ChatV2CallScreenState extends ConsumerState<ChatV2CallScreen> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w500,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                             color: statusColor,
                           ),
                         ),
@@ -310,16 +324,9 @@ class _ChatV2CallScreenState extends ConsumerState<ChatV2CallScreen> {
       return _buildInitials(displayName);
     }
 
-    // Gắn session_id để tải ảnh có yêu cầu đăng nhập trên Odoo
-    final token = odooApiClient.session?.accessToken;
-    final headers = <String, String>{};
-    if (token != null && token.isNotEmpty) {
-      headers['Cookie'] = 'session_id=$token';
-    }
-
     return Image.network(
       resolvedUrl,
-      headers: headers,
+      headers: odooApiClient.headersForUrl(resolvedUrl),
       fit: BoxFit.cover,
       gaplessPlayback: true,
       errorBuilder: (_, _, _) => _buildInitials(displayName),

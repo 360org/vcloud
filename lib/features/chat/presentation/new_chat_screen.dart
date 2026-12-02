@@ -12,6 +12,7 @@ import '../../../shared/widgets/loading_view.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../chat_v2/application/chat_v2_channels_controller.dart';
 import '../../chat_v2/data/models/chat_v2_channel.dart';
+import '../../chat_v2/presentation/theme/chat_v2_theme.dart';
 import '../application/conversations_controller.dart';
 
 class NewChatScreen extends ConsumerStatefulWidget {
@@ -110,14 +111,14 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen>
 
     if (isPortalUser) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        backgroundColor: ChatV2Colors.canvas(isDark),
         appBar: AppBar(
-          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          backgroundColor: ChatV2Colors.surface(isDark),
           elevation: 0,
           leading: IconButton(
             icon: Icon(
               LucideIcons.chevronLeft,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: ChatV2Colors.textPrimary(isDark),
               size: 22,
             ),
             onPressed: () {
@@ -133,7 +134,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen>
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: ChatV2Colors.textPrimary(isDark),
             ),
           ),
         ),
@@ -146,7 +147,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen>
                 Icon(
                   LucideIcons.shieldAlert,
                   size: 48,
-                  color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                  color: ChatV2Colors.textMuted(isDark),
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -155,14 +156,14 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen>
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
-                    color: isDark ? Colors.white70 : const Color(0xFF334155),
+                    color: ChatV2Colors.textSecondary(isDark),
                   ),
                 ),
                 const SizedBox(height: 20),
                 FilledButton(
                   onPressed: () => context.go('/chat'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF00C83A),
+                    backgroundColor: ChatV2Colors.accentSolid,
                   ),
                   child: const Text('Quay lại phòng chat'),
                 ),
@@ -174,15 +175,15 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen>
     }
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor: ChatV2Colors.canvas(isDark),
       appBar: AppBar(
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        backgroundColor: ChatV2Colors.surface(isDark),
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: Icon(
             LucideIcons.chevronLeft,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+            color: ChatV2Colors.textPrimary(isDark),
             size: 22,
           ),
           onPressed: () {
@@ -198,7 +199,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen>
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+            color: ChatV2Colors.textPrimary(isDark),
             letterSpacing: -0.3,
           ),
         ),
@@ -208,21 +209,18 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen>
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : const Color(0xFFE2E8F0),
+                  color: ChatV2Colors.border(isDark),
                   width: 0.8,
                 ),
               ),
             ),
             child: TabBar(
               controller: _tab,
-              indicatorColor: const Color(0xFF00C83A),
+              indicatorColor: ChatV2Colors.accent(isDark),
               indicatorWeight: 3,
               indicatorSize: TabBarIndicatorSize.tab,
-              labelColor: const Color(0xFF00C83A),
-              unselectedLabelColor:
-                  isDark ? Colors.white60 : const Color(0xFF64748B),
+              labelColor: ChatV2Colors.accent(isDark),
+              unselectedLabelColor: ChatV2Colors.textMuted(isDark),
               labelStyle: const TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w700,
@@ -427,8 +425,8 @@ class _DirectChatListState extends State<_DirectChatList> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF00C83A),
+                    borderSide: BorderSide(
+                      color: ChatV2Colors.accent(isDark),
                       width: 1.5,
                     ),
                   ),
@@ -651,8 +649,8 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF00C83A),
+                    borderSide: BorderSide(
+                      color: ChatV2Colors.accent(isDark),
                       width: 1.5,
                     ),
                   ),
@@ -695,8 +693,8 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF00C83A),
+                    borderSide: BorderSide(
+                      color: ChatV2Colors.accent(isDark),
                       width: 1.5,
                     ),
                   ),
@@ -772,7 +770,7 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
                 final targetId = p.partnerId ?? p.id;
                 return CheckboxListTile(
                   value: _selected.contains(targetId),
-                  activeColor: const Color(0xFF00C83A),
+                  activeColor: ChatV2Colors.accentSolid,
                   checkColor: Colors.white,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -848,14 +846,14 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
                     ),
                   ),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF00C83A),
+                    backgroundColor: ChatV2Colors.accentSolid,
                     foregroundColor: Colors.white,
                     disabledBackgroundColor: isDark
                         ? Colors.white12
-                        : const Color(0xFFE2E8F0),
+                        : ChatV2Colors.borderLight,
                     disabledForegroundColor: isDark
                         ? Colors.white38
-                        : const Color(0xFF94A3B8),
+                        : ChatV2Colors.textMutedLight,
                     minimumSize: const Size.fromHeight(48),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
