@@ -1949,33 +1949,51 @@ class ChatV2MessageItem extends StatelessWidget {
     return contentColumn;
   }
 
-  /// Badge điều hướng nhanh tới Ticket tương ứng được tạo từ Odoo Discuss
+  /// Badge điều hướng nhanh tới Ticket/Task tương ứng được tạo từ Odoo Discuss
   Widget _buildTicketBadgeCard(
     BuildContext context,
     ChatV2TicketLinkInfo info,
     bool isMine,
     bool isDark,
   ) {
+    final isTicket = info.model == 'helpdesk.ticket';
+    final badgeAccent = isTicket
+        ? ChatV2Colors.accent(isDark)
+        : ChatV2Colors.info(isDark);
     final bgColor = isDark
-        ? const Color(0xFF0F172A).withValues(alpha: 0.85)
-        : const Color(0xFFF0FDF4);
+        ? ChatV2Colors.canvasDark.withValues(alpha: 0.85)
+        : badgeAccent.withValues(alpha: 0.08);
     final borderColor = isDark
-        ? const Color(0xFF334155)
-        : const Color(0xFFBBF7D0);
-    const accentColor = Color(0xFF0077CD);
-    const successColor = Color(0xFF16A34A);
+        ? ChatV2Colors.borderDark
+        : badgeAccent.withValues(alpha: 0.25);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: () {
           HapticFeedback.lightImpact();
-          context.push('/tickets/${info.ticketId}');
+          if (isTicket) {
+            context.push('/tickets/${info.ticketId}');
+            return;
+          }
+          final targetUrl =
+              '/mail/view?model=${Uri.encodeQueryComponent(info.model)}&res_id=${info.ticketId}';
+          final route = Uri(
+            path: '/webview',
+            queryParameters: {
+              'url': targetUrl,
+              'title': info.ticketName,
+            },
+          ).toString();
+          context.push(route);
         },
         borderRadius: BorderRadius.circular(10),
         child: Container(
-          margin: const EdgeInsets.only(top: 4, bottom: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          margin: const EdgeInsets.only(top: ChatV2Spacing.xs, bottom: 2),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: ChatV2Spacing.sm,
+          ),
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(10),
@@ -1988,18 +2006,16 @@ class ChatV2MessageItem extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? accentColor.withValues(alpha: 0.2)
-                      : const Color(0xFFDCFCE7),
+                  color: badgeAccent.withValues(alpha: isDark ? 0.2 : 0.14),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  LucideIcons.ticket,
-                  color: successColor,
+                child: Icon(
+                  isTicket ? LucideIcons.ticket : LucideIcons.checkSquare,
+                  color: badgeAccent,
                   size: 16,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: ChatV2Spacing.sm),
               Flexible(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2012,9 +2028,7 @@ class ChatV2MessageItem extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: isDark
-                            ? const Color(0xFFF1F5F9)
-                            : const Color(0xFF0F172A),
+                        color: ChatV2Colors.textPrimary(isDark),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -2022,22 +2036,20 @@ class ChatV2MessageItem extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Mở phiếu hỗ trợ #${info.ticketId}',
+                          isTicket
+                              ? 'Mở phiếu hỗ trợ #${info.ticketId}'
+                              : 'Mở công việc #${info.ticketId}',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
-                            color: isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B),
+                            color: ChatV2Colors.textMuted(isDark),
                           ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: ChatV2Spacing.xs),
                         Icon(
                           LucideIcons.externalLink,
                           size: 11,
-                          color: isDark
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF64748B),
+                          color: ChatV2Colors.textMuted(isDark),
                         ),
                       ],
                     ),

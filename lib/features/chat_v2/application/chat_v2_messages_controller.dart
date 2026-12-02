@@ -1805,5 +1805,22 @@ class ChatV2MessagesNotifier
       rethrow;
     }
   }
+
+  /// Tạo Ticket trực tiếp từ phòng chat qua endpoint chuyên biệt của Odoo Discuss
+  /// và kích hoạt đồng bộ tin nhắn mới để hiển thị thẻ Ticket từ hệ thống.
+  Future<Map<String, dynamic>> createTicketFromChat(String title) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('Tiêu đề ticket không được để trống');
+    }
+    final repo = ref.read(chatV2RepositoryProvider);
+    final res = await repo.createTicketFromChat(
+      channelId: arg,
+      title: trimmed,
+    );
+    _lastActiveTime = DateTime.now();
+    _scheduleNextPoll(const Duration(milliseconds: 350));
+    return res;
+  }
 }
 

@@ -42,6 +42,7 @@ class ChatV2InputBar extends StatefulWidget {
   const ChatV2InputBar({
     super.key,
     required this.onSend,
+    this.onCreateTicket,
     this.onSendImage,
     this.onSendBatchImages,
     this.onSendFile,
@@ -63,6 +64,7 @@ class ChatV2InputBar extends StatefulWidget {
     List<int>? partnerIds,
     List<Map<String, dynamic>>? mentionedPartners,
   }) onSend;
+  final Future<Map<String, dynamic>> Function(String title)? onCreateTicket;
   final Future<void> Function({
     required Uint8List bytes,
     required String filename,
@@ -128,6 +130,9 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
   int _channelQueryStartIndex = -1;
   int _selectedChannelIndex = 0;
 
+  // Slash command (/ticket)
+  bool _showTicketSlashSuggestion = false;
+
   // Voice recording state
   final AudioRecorder _audioRecorder = AudioRecorder();
   bool _isRecording = false;
@@ -177,12 +182,15 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
     final cursor = _controller.selection.baseOffset;
     if (cursor < 0) return;
     if (cursor > text.length) {
-      if (_mentionSuggestions.isNotEmpty || _channelSuggestions.isNotEmpty) {
+      if (_mentionSuggestions.isNotEmpty ||
+          _channelSuggestions.isNotEmpty ||
+          _showTicketSlashSuggestion) {
         setState(() {
           _mentionSuggestions = [];
           _mentionQueryStartIndex = -1;
           _channelSuggestions = [];
           _channelQueryStartIndex = -1;
+          _showTicketSlashSuggestion = false;
         });
       }
       return;
@@ -190,7 +198,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
 
     final textBeforeCursor = text.substring(0, cursor);
 
-    // 1. Kiểm tra trigger @ (thành viên & lệnh @ticket độc lập với channelMembers)
+    // 1. Kiểm tra trigger @ (thuần tag thành viên theo chuẩn Odoo Discuss)
     final lastAtIndex = textBeforeCursor.lastIndexOf('@');
     if (lastAtIndex != -1) {
       final isStart = lastAtIndex == 0 ||
@@ -258,24 +266,6 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
 
         final matches = scored.map((e) => e.member).toList();
 
-        // Gợi ý lệnh @ticket nếu query rỗng (vừa gõ @) hoặc query khớp với 'ticket' / 'phieu' / 'ho tro'
-        const ticketCommandMember = ChatV2Member(
-          id: '__action_ticket_command__',
-          name: 'ticket',
-          nickname: 'Tạo phiếu hỗ trợ Ticket',
-          email: 'Gõ @ticket [tiêu đề] rồi gửi để tạo ticket',
-        );
-
-        final matchesTicket = qLower.isEmpty ||
-            'ticket'.startsWith(qLower) ||
-            qLower.startsWith('tic') ||
-            'phieu'.startsWith(qNormalized) ||
-            'hotro'.startsWith(qNormalized);
-
-        if (matchesTicket) {
-          matches.insert(0, ticketCommandMember);
-        }
-
         if (matches.isNotEmpty) {
           setState(() {
             _mentionSuggestions = matches;
@@ -283,6 +273,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
             _selectedMentionIndex = 0;
             _channelSuggestions = [];
             _channelQueryStartIndex = -1;
+            _showTicketSlashSuggestion = false;
           });
           return;
         }
@@ -343,13 +334,40 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
             _selectedChannelIndex = 0;
             _mentionSuggestions = [];
             _mentionQueryStartIndex = -1;
+            _showTicketSlashSuggestion = false;
           });
           return;
         }
       }
     }
 
-    if (_mentionSuggestions.isNotEmpty || _channelSuggestions.isNotEmpty) {
+    // 3. Kiểm tra trigger / (Odoo Discuss Slash Command: /ticket)
+    if (textBeforeCursor.startsWith('/') &&
+        !textBeforeCursor.contains(' ') &&
+        !textBeforeCursor.contains('\n') &&
+        textBeforeCursor.length <= 20) {
+      final slashQuery = _removeVietnameseDiacritics(
+        textBeforeCursor.substring(1).toLowerCase().trim(),
+      );
+      final matchesSlashTicket = slashQuery.isEmpty ||
+          'ticket'.startsWith(slashQuery) ||
+          'phieu'.startsWith(slashQuery) ||
+          'hotro'.startsWith(slashQuery);
+      if (matchesSlashTicket) {
+        setState(() {
+          _showTicketSlashSuggestion = true;
+          _mentionSuggestions = [];
+          _mentionQueryStartIndex = -1;
+          _channelSuggestions = [];
+          _channelQueryStartIndex = -1;
+        });
+        return;
+      }
+    }
+
+    if (_mentionSuggestions.isNotEmpty ||
+        _channelSuggestions.isNotEmpty ||
+        _showTicketSlashSuggestion) {
       setState(() {
         _mentionSuggestions = [];
         _mentionQueryStartIndex = -1;
@@ -357,41 +375,26 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
         _channelSuggestions = [];
         _channelQueryStartIndex = -1;
         _selectedChannelIndex = 0;
+        _showTicketSlashSuggestion = false;
       });
     }
   }
 
+  void _selectSlashTicketCommand() {
+    _controller.clear();
+    setState(() {
+      _hasText = false;
+      _showTicketSlashSuggestion = false;
+      _mentionSuggestions = [];
+      _mentionQueryStartIndex = -1;
+      _channelSuggestions = [];
+      _channelQueryStartIndex = -1;
+    });
+    _handleCreateTicketAction();
+  }
+
   void _selectMention(ChatV2Member member) {
     if (_mentionQueryStartIndex < 0) return;
-
-    if (member.id == '__action_ticket_command__') {
-      final text = _controller.text;
-      final cursor = _controller.selection.baseOffset;
-      int endIdx = cursor;
-      if (endIdx < _mentionQueryStartIndex || endIdx > text.length) {
-        final spaceIdx = text.indexOf(' ', _mentionQueryStartIndex);
-        endIdx = spaceIdx != -1 ? spaceIdx : text.length;
-      }
-      final prefix = text.substring(0, _mentionQueryStartIndex);
-      final suffix = text.substring(endIdx);
-
-      const insertText = '@ticket ';
-      final newText = '$prefix$insertText$suffix';
-
-      _controller.value = TextEditingValue(
-        text: newText,
-        selection: TextSelection.collapsed(offset: prefix.length + insertText.length),
-      );
-
-      setState(() {
-        _hasText = true;
-        _mentionSuggestions = [];
-        _mentionQueryStartIndex = -1;
-        _selectedMentionIndex = 0;
-      });
-      _focusNode.requestFocus();
-      return;
-    }
 
     final text = _controller.text;
     final cursor = _controller.selection.baseOffset;
@@ -708,6 +711,30 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
 
       // Nếu chỉ có văn bản
       if (text.isEmpty) return;
+
+      // Chặn lệnh /ticket [tiêu đề] theo chuẩn Odoo Discuss (không gửi qua /messages như text thường)
+      final slashTicketMatch = RegExp(
+        r'^/ticket(?:\s+(.*))?$',
+        caseSensitive: false,
+        dotAll: true,
+      ).firstMatch(text);
+      if (slashTicketMatch != null) {
+        final ticketTitle = (slashTicketMatch.group(1) ?? '').trim();
+        _controller.clear();
+        setState(() {
+          _hasText = false;
+          _showTicketSlashSuggestion = false;
+          _mentionSuggestions = [];
+          _mentionQueryStartIndex = -1;
+          _selectedMentionIndex = 0;
+        });
+        if (ticketTitle.isEmpty) {
+          _handleCreateTicketAction();
+          return;
+        }
+        await _submitCreateTicket(ticketTitle);
+        return;
+      }
 
       final validPartnerIds = <int>[];
       final validMentionedPartners = <Map<String, dynamic>>[];
@@ -1848,11 +1875,44 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
     }
   }
 
+  Future<void> _submitCreateTicket(String title) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    if (widget.onCreateTicket != null) {
+      try {
+        await widget.onCreateTicket!(trimmed);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text('Đã tạo phiếu hỗ trợ thành công'),
+              backgroundColor: ChatV2Colors.accent(
+                Theme.of(context).brightness == Brightness.dark,
+              ),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Không thể tạo ticket: $e'),
+              backgroundColor: ChatV2Colors.danger,
+            ),
+          );
+        }
+        rethrow;
+      }
+    } else {
+      await widget.onSend('/ticket $trimmed');
+    }
+  }
+
   void _handleCreateTicketAction() {
     showDialog<void>(
       context: context,
       builder: (_) => _CreateTicketDialog(
-        onSubmit: (text) => widget.onSend('/ticket $text'),
+        onSubmit: _submitCreateTicket,
       ),
     );
   }
@@ -2018,14 +2078,15 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
   }
 
   Widget _buildMentionSuggestionsBox(BuildContext context, bool isDark, [double maxHeight = 220]) {
+    final accentColor = ChatV2Colors.accent(isDark);
     return Container(
       margin: const EdgeInsets.only(left: 4, right: 4, bottom: 8),
       constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: ChatV2Colors.surface(isDark),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+          color: ChatV2Colors.border(isDark),
           width: 1,
         ),
         boxShadow: [
@@ -2046,29 +2107,23 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
           separatorBuilder: (ctx, i) => Divider(
             height: 1,
             thickness: 0.5,
-            color: isDark ? Colors.white10 : const Color(0xFFF1F5F9),
+            color: ChatV2Colors.border(isDark).withValues(alpha: 0.5),
           ),
           itemBuilder: (ctx, index) {
             final member = _mentionSuggestions[index];
             final isSelected = index == _selectedMentionIndex;
-            final isTicketCmd = member.id == '__action_ticket_command__';
             final initial = member.name.trim().isNotEmpty
                 ? member.name.trim()[0].toUpperCase()
                 : '?';
             final avatarUrl = member.avatarUrl;
-            final accentColor = isTicketCmd ? const Color(0xFF0077CD) : const Color(0xFF00C83A);
 
             return Material(
               color: isSelected
-                  ? (isDark
-                      ? accentColor.withValues(alpha: 0.22)
-                      : accentColor.withValues(alpha: 0.12))
+                  ? accentColor.withValues(alpha: isDark ? 0.22 : 0.12)
                   : Colors.transparent,
               child: InkWell(
                 onTap: () => _selectMention(member),
-                hoverColor: isDark
-                    ? accentColor.withValues(alpha: 0.15)
-                    : accentColor.withValues(alpha: 0.08),
+                hoverColor: accentColor.withValues(alpha: isDark ? 0.15 : 0.08),
                 child: Padding(
                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                    child: Row(
@@ -2082,36 +2137,30 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                          ),
                          clipBehavior: Clip.antiAlias,
                          alignment: Alignment.center,
-                         child: isTicketCmd
-                             ? const Icon(
-                                 LucideIcons.ticket,
-                                 size: 17,
-                                 color: Color(0xFF0077CD),
+                         child: (avatarUrl != null && avatarUrl.isNotEmpty
+                             ? Image.network(
+                                 avatarUrl,
+                                 width: 34,
+                                 height: 34,
+                                 fit: BoxFit.cover,
+                                 headers: odooApiClient.headersForUrl(avatarUrl),
+                                 errorBuilder: (context, error, stackTrace) => Text(
+                                   initial,
+                                   style: TextStyle(
+                                     fontSize: 14,
+                                     fontWeight: FontWeight.w700,
+                                     color: accentColor,
+                                   ),
+                                 ),
                                )
-                             : (avatarUrl != null && avatarUrl.isNotEmpty
-                                 ? Image.network(
-                                     avatarUrl,
-                                     width: 34,
-                                     height: 34,
-                                     fit: BoxFit.cover,
-                                     headers: odooApiClient.headersForUrl(avatarUrl),
-                                     errorBuilder: (context, error, stackTrace) => Text(
-                                       initial,
-                                       style: TextStyle(
-                                         fontSize: 14,
-                                         fontWeight: FontWeight.w700,
-                                         color: accentColor,
-                                       ),
-                                     ),
-                                   )
-                                 : Text(
-                                     initial,
-                                     style: TextStyle(
-                                       fontSize: 14,
-                                       fontWeight: FontWeight.w700,
-                                       color: accentColor,
-                                     ),
-                                   )),
+                             : Text(
+                                 initial,
+                                 style: TextStyle(
+                                   fontSize: 14,
+                                   fontWeight: FontWeight.w700,
+                                   color: accentColor,
+                                 ),
+                               )),
                        ),
                        const SizedBox(width: 10),
                        Expanded(
@@ -2120,13 +2169,13 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                            mainAxisSize: MainAxisSize.min,
                            children: [
                              Text(
-                               isTicketCmd ? '@ticket (Tạo phiếu hỗ trợ)' : member.name,
+                               member.name,
                                style: TextStyle(
                                  fontSize: 14,
                                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                                  color: isSelected
                                      ? accentColor
-                                     : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                     : ChatV2Colors.textPrimary(isDark),
                                ),
                                maxLines: 1,
                                overflow: TextOverflow.ellipsis,
@@ -2137,7 +2186,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                                  member.email!,
                                  style: TextStyle(
                                    fontSize: 12,
-                                   color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                   color: ChatV2Colors.textMuted(isDark),
                                  ),
                                  maxLines: 1,
                                  overflow: TextOverflow.ellipsis,
@@ -2155,7 +2204,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                            borderRadius: BorderRadius.circular(10),
                          ),
                          child: Text(
-                           isTicketCmd ? 'LỆNH' : '@tag',
+                           '@tag',
                            style: TextStyle(
                              fontSize: 11,
                              fontWeight: FontWeight.w600,
@@ -2169,6 +2218,107 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+
+  /// Tray gợi ý lệnh Slash Command chuẩn Odoo Discuss (`/ticket`)
+  Widget _buildSlashCommandBox(BuildContext context, bool isDark) {
+    final infoColor = ChatV2Colors.info(isDark);
+    return Container(
+      margin: const EdgeInsets.only(left: 4, right: 4, bottom: 8),
+      decoration: BoxDecoration(
+        color: ChatV2Colors.surface(isDark),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: ChatV2Colors.border(isDark),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Material(
+          color: infoColor.withValues(alpha: isDark ? 0.16 : 0.08),
+          child: InkWell(
+            onTap: _selectSlashTicketCommand,
+            hoverColor: infoColor.withValues(alpha: 0.14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: ChatV2Spacing.md,
+                vertical: 10,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: infoColor.withValues(alpha: 0.16),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      LucideIcons.ticket,
+                      size: 17,
+                      color: infoColor,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '/ticket (Tạo phiếu hỗ trợ)',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: infoColor,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          'Chạm để mở hộp thoại tạo ticket hoặc gõ /ticket [tiêu đề]',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: ChatV2Colors.textMuted(isDark),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: infoColor,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'LỆNH',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -2371,6 +2521,21 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                         isDark,
                         dynamicMaxHeight,
                       ),
+                    )
+                  else if (_showTicketSlashSuggestion)
+                    TweenAnimationBuilder<double>(
+                      key: const ValueKey('slash_command_tray'),
+                      tween: Tween<double>(begin: 0.0, end: 1.0),
+                      duration: ChatV2Motion.fast,
+                      curve: ChatV2Motion.enter,
+                      builder: (context, t, child) => Transform.translate(
+                        offset: Offset(0, 8.0 * (1.0 - t)),
+                        child: Opacity(
+                          opacity: (0.2 + 0.8 * t).clamp(0.0, 1.0),
+                          child: child,
+                        ),
+                      ),
+                      child: _buildSlashCommandBox(context, isDark),
                     ),
                   // Preview tệp/ảnh trước khi gửi nếu có tệp được chọn
                   if (_hasSelectedAttachment) ...[
@@ -2651,6 +2816,16 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                                                 }
                                               }
 
+                                              if (_showTicketSlashSuggestion) {
+                                                if (event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.tab) {
+                                                  _selectSlashTicketCommand();
+                                                  return;
+                                                } else if (event.logicalKey == LogicalKeyboardKey.escape) {
+                                                  setState(() => _showTicketSlashSuggestion = false);
+                                                  return;
+                                                }
+                                              }
+
                                               // Gửi tin nhắn bằng Enter trên Web/Desktop (trừ khi nhấn Shift+Enter)
                                               if (kIsWeb &&
                                                   event.logicalKey == LogicalKeyboardKey.enter &&
@@ -2778,7 +2953,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
 class _CreateTicketDialog extends StatefulWidget {
   const _CreateTicketDialog({required this.onSubmit});
 
-  final ValueChanged<String> onSubmit;
+  final Future<void> Function(String title) onSubmit;
 
   @override
   State<_CreateTicketDialog> createState() => _CreateTicketDialogState();
@@ -2786,37 +2961,88 @@ class _CreateTicketDialog extends StatefulWidget {
 
 class _CreateTicketDialogState extends State<_CreateTicketDialog> {
   final TextEditingController _titleController = TextEditingController();
+  bool _isSubmitting = false;
+  bool _hasTitle = false;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController.addListener(_onTitleChanged);
+  }
+
+  void _onTitleChanged() {
+    final nextHasTitle = _titleController.text.trim().isNotEmpty;
+    if (nextHasTitle != _hasTitle || _errorText != null) {
+      setState(() {
+        _hasTitle = nextHasTitle;
+        if (nextHasTitle) _errorText = null;
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _titleController.removeListener(_onTitleChanged);
     _titleController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleSubmit() async {
+    final text = _titleController.text.trim();
+    if (text.isEmpty || _isSubmitting) return;
+    setState(() {
+      _isSubmitting = true;
+      _errorText = null;
+    });
+    try {
+      await widget.onSubmit(text);
+      if (mounted) {
+        Navigator.pop(context);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _errorText = 'Không thể tạo ticket. Vui lòng kiểm tra kết nối và thử lại.';
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final infoColor = ChatV2Colors.info(isDark);
+    final canSubmit = _hasTitle && !_isSubmitting;
+
     return AlertDialog(
       backgroundColor: ChatV2Colors.surface(isDark),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(ChatV2Spacing.sm),
             decoration: BoxDecoration(
-              color: ChatV2Colors.info(isDark).withValues(alpha: 0.15),
+              color: infoColor.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: Icon(
               LucideIcons.ticket,
-              color: ChatV2Colors.info(isDark),
+              color: infoColor,
               size: 20,
             ),
           ),
           const SizedBox(width: 10),
-          const Text(
-            'Tạo Ticket hỗ trợ',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          Expanded(
+            child: Text(
+              'Tạo Ticket hỗ trợ',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: ChatV2Colors.textPrimary(isDark),
+              ),
+            ),
           ),
         ],
       ),
@@ -2831,11 +3057,14 @@ class _CreateTicketDialogState extends State<_CreateTicketDialog> {
               color: ChatV2Colors.textMuted(isDark),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: ChatV2Spacing.md),
           TextField(
             controller: _titleController,
             autofocus: true,
+            enabled: !_isSubmitting,
             maxLines: 2,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _handleSubmit(),
             decoration: InputDecoration(
               hintText: 'VD: Lỗi đăng nhập, Cần hỗ trợ tài khoản...',
               hintStyle: TextStyle(
@@ -2849,34 +3078,51 @@ class _CreateTicketDialogState extends State<_CreateTicketDialog> {
                 borderSide: BorderSide.none,
               ),
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
+                horizontal: ChatV2Spacing.md,
                 vertical: 10,
               ),
             ),
           ),
+          if (_errorText != null) ...[
+            const SizedBox(height: ChatV2Spacing.sm),
+            Text(
+              _errorText!,
+              style: const TextStyle(
+                fontSize: 12,
+                color: ChatV2Colors.danger,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
         ],
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _isSubmitting ? null : () => Navigator.pop(context),
           child: Text(
             'Hủy',
             style: TextStyle(color: ChatV2Colors.textMuted(isDark)),
           ),
         ),
         ElevatedButton(
-          onPressed: () {
-            final text = _titleController.text.trim();
-            if (text.isEmpty) return;
-            Navigator.pop(context);
-            widget.onSubmit(text);
-          },
+          onPressed: canSubmit ? _handleSubmit : null,
           style: ElevatedButton.styleFrom(
-            backgroundColor: ChatV2Colors.infoLight,
+            backgroundColor: infoColor,
             foregroundColor: Colors.white,
+            disabledBackgroundColor: infoColor.withValues(alpha: 0.35),
+            disabledForegroundColor: Colors.white70,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
-          child: const Text('Tạo ngay'),
+          child: _isSubmitting
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Tạo ngay'),
         ),
       ],
     );
