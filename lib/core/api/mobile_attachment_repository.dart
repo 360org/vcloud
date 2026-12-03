@@ -129,11 +129,31 @@ class MobileAttachmentRepository {
     final query = (token != null && token.isNotEmpty) ? '?access_token=$token' : '';
     try {
       return await _client.fetchBytes('/api/v1/mobile/attachments/$attachmentId/download$query');
-    } catch (_) {
+    } catch (primaryErr) {
+      // Nếu endpoint API mobile đã xác nhận lỗi nghiệp vụ rõ ràng (403/410 hoặc 404 có thông điệp từ server),
+      // không fallback sang /web/content/ hay /web/image/ để tránh sinh thêm HTTP 500 giả từ Odoo core.
+      if (primaryErr is Failure &&
+          (primaryErr.statusCode == 403 ||
+              primaryErr.statusCode == 410 ||
+              (primaryErr.statusCode == 404 &&
+                  !primaryErr.message.contains('(404)')))) {
+        rethrow;
+      }
       try {
         return await _client.fetchBytes('/web/content/$attachmentId$query');
       } catch (_) {
-        return _client.fetchBytes('/web/image/$attachmentId$query');
+        try {
+          return await _client.fetchBytes('/web/image/$attachmentId$query');
+        } catch (fallbackErr) {
+          if (primaryErr is Failure &&
+              (primaryErr.statusCode == 403 ||
+                  primaryErr.statusCode == 404 ||
+                  primaryErr.statusCode == 410)) {
+            throw primaryErr;
+          }
+          if (fallbackErr is Failure) rethrow;
+          throw Failure('Không thể tải tệp đính kèm.', cause: fallbackErr);
+        }
       }
     }
   }
