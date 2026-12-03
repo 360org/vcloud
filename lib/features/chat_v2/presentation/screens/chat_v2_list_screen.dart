@@ -69,6 +69,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
   Timer? _searchDebounceTimer;
   bool _dismissedVMobileWarning = false;
   bool _isSearchExpanded = false;
+  bool _isPullRefreshing = false;
 
   String? _resolveFilterKey(String? filter) {
     if (filter == null || filter.isEmpty || filter == 'all' || filter == 'tatca') return null;
@@ -547,19 +548,6 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                             }
                           }
 
-                          Color? getBadgeColor(String cat) {
-                            switch (cat) {
-                              case 'zalo_oa':
-                                return const Color(0xFF0068FF);
-                              case 'zalo':
-                                return const Color(0xFF0088FF);
-                              case 'livechat':
-                                return const Color(0xFF0077CD);
-                              default:
-                                return null;
-                            }
-                          }
-
                           String defaultCategoryLabel(String cat) {
                             switch (cat) {
                               case 'chat':
@@ -604,7 +592,6 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                   count: channelsMeta?.unreadChannelsCount ?? unreadCount,
                                   isSelected: _selectedFilterKey == 'unread',
                                   isDark: isDark,
-                                  badgeColor: const Color(0xFFEF4444),
                                   onTap: () => setState(() => _selectedFilterKey = 'unread'),
                                 ),
                                 for (final cat in orderedCategories) ...[
@@ -614,7 +601,6 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                     count: countForCategory(cat),
                                     isSelected: _selectedFilterKey == cat,
                                     isDark: isDark,
-                                    badgeColor: getBadgeColor(cat),
                                     onTap: () {
                                       setState(() => _selectedFilterKey = cat);
                                       final inRamCount = channels
@@ -731,9 +717,15 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
           else
             Expanded(
               child: RefreshIndicator(
-                color: const Color(0xFF00C83A),
-                onRefresh: () async =>
-                    ref.read(chatV2ChannelsProvider.notifier).refresh(),
+                color: ChatV2Colors.accent(isDark),
+                onRefresh: () async {
+                  if (mounted) setState(() => _isPullRefreshing = true);
+                  try {
+                    await ref.read(chatV2ChannelsProvider.notifier).refresh();
+                  } finally {
+                    if (mounted) setState(() => _isPullRefreshing = false);
+                  }
+                },
                 child: Builder(
                 builder: (context) {
                   final hasCachedOrData = (channelsAsync.valueOrNull?.isNotEmpty ?? false) ||
@@ -750,22 +742,22 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                               width: 64,
                               height: 64,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEF4444).withValues(alpha: 0.1),
+                                color: ChatV2Colors.danger.withValues(alpha: 0.1),
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
                                 LucideIcons.slash,
                                 size: 32,
-                                color: Color(0xFFEF4444),
+                                color: ChatV2Colors.danger,
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: ChatV2Spacing.lg),
                             Text(
                               'Tính năng chưa khả dụng',
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: ChatV2Colors.textPrimary(isDark),
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -1067,7 +1059,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                     final entries = <_ChatListEntry>[];
                     if (showSections) {
                       entries.add(_ChatSectionHeaderEntry(
-                        title: 'ĐÃ GHIM',
+                        title: 'Đã ghim',
                         icon: LucideIcons.pin,
                         count: pinnedChannels.length,
                       ));
@@ -1077,7 +1069,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
 
                       if (regularChannels.isNotEmpty) {
                         entries.add(_ChatSectionHeaderEntry(
-                          title: 'TẤT CẢ CUỘC TRÒ CHUYỆN',
+                          title: 'Tất cả cuộc trò chuyện',
                           icon: LucideIcons.messagesSquare,
                           count: regularChannels.length,
                         ));
@@ -1132,27 +1124,27 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                         switch (entry) {
                           case _ChatSectionHeaderEntry():
                             return Container(
-                              padding: const EdgeInsets.fromLTRB(18, 12, 16, 6),
-                              color: isDark
-                                  ? const Color(0xFF1E293B)
-                                  : const Color(0xFFF8FAFC),
+                              padding: const EdgeInsets.fromLTRB(
+                                ChatV2Spacing.lg,
+                                ChatV2Spacing.md,
+                                ChatV2Spacing.lg,
+                                ChatV2Spacing.xs + 2,
+                              ),
+                              color: ChatV2Colors.canvas(isDark),
                               child: Row(
                                 children: [
                                   Icon(
                                     entry.icon,
                                     size: 13,
-                                    color: const Color(0xFF0077CD),
+                                    color: ChatV2Colors.textMuted(isDark),
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    '${entry.title} (${entry.count})',
+                                    '${entry.title} · ${entry.count}',
                                     style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.5,
-                                      color: isDark
-                                          ? Colors.white60
-                                          : const Color(0xFF64748B),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: ChatV2Colors.textMuted(isDark),
                                     ),
                                   ),
                                 ],
@@ -1198,10 +1190,14 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                     );
                   }
 
+                  final effectiveSyncStatus = (_isPullRefreshing &&
+                          syncStatus == ChatV2SyncStatus.connecting)
+                      ? ChatV2SyncStatus.synced
+                      : syncStatus;
                   return Column(
                     children: [
                       ChatV2SyncStatusBanner(
-                        status: syncStatus,
+                        status: effectiveSyncStatus,
                         isDark: isDark,
                         onRetry: () => ref
                             .read(chatV2ChannelsProvider.notifier)
@@ -1229,7 +1225,6 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
     required bool isSelected,
     required bool isDark,
     required VoidCallback onTap,
-    Color? badgeColor,
   }) {
     const activeBg = ChatV2Colors.accentSolid;
     final inactiveBg = ChatV2Colors.surfaceSubtle(isDark);
@@ -1259,10 +1254,10 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                 label,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isSelected
                       ? Colors.white
-                      : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                      : ChatV2Colors.textSecondary(isDark),
                 ),
               ),
               if (count > 0 || (countText != null && countText.isNotEmpty)) ...[
@@ -1271,23 +1266,18 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? Colors.white.withValues(alpha: 0.25)
-                        : (badgeColor ??
-                            (isDark ? Colors.white12 : const Color(0xFFE2E8F0))),
+                        ? Colors.white.withValues(alpha: 0.22)
+                        : ChatV2Colors.border(isDark).withValues(alpha: isDark ? 0.45 : 0.6),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     effectiveCountText,
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: isSelected
                           ? Colors.white
-                          : (badgeColor != null
-                              ? Colors.white
-                              : (isDark
-                                  ? Colors.white70
-                                  : const Color(0xFF64748B))),
+                          : ChatV2Colors.textMuted(isDark),
                     ),
                   ),
                 ),
@@ -1322,19 +1312,19 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
               icon: LucideIcons.messagesSquare,
               label: 'Hội thoại',
               count: unreadCount,
-              badgeColor: const Color(0xFFEF4444),
+              badgeColor: ChatV2Colors.danger,
               isSelected: _activeMainTab == 0,
               isDark: isDark,
               onTap: () => setState(() => _activeMainTab = 0),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: ChatV2Spacing.xs),
           Expanded(
             child: _buildMainTabButton(
               icon: LucideIcons.inbox,
               label: 'Hộp thư hệ thống',
               count: inboxCount,
-              badgeColor: const Color(0xFFEF4444),
+              badgeColor: ChatV2Colors.danger,
               isSelected: _activeMainTab == 1,
               isDark: isDark,
               onTap: () => setState(() => _activeMainTab = 1),
@@ -1369,14 +1359,11 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
           decoration: BoxDecoration(
             color: isSelected ? activeBg : Colors.transparent,
             borderRadius: BorderRadius.circular(9),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1.5),
-                    ),
-                  ]
+            border: isSelected
+                ? Border.all(
+                    color: ChatV2Colors.border(isDark),
+                    width: 0.8,
+                  )
                 : null,
           ),
           alignment: Alignment.center,
@@ -1516,17 +1503,8 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: isSelected ? activeBorder : inactiveBorder,
-              width: isSelected ? 1.4 : 1.0,
+              width: isSelected ? 1.2 : 0.8,
             ),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1535,8 +1513,8 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                 icon,
                 size: 13.5,
                 color: isSelected
-                    ? const Color(0xFF0077CD)
-                    : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                    ? ChatV2Colors.info(isDark)
+                    : ChatV2Colors.textMuted(isDark),
               ),
               const SizedBox(width: 4),
               Flexible(
@@ -2777,7 +2755,9 @@ class _ChannelListItem extends ConsumerWidget {
           Icon(
             LucideIcons.mic,
             size: 14,
-            color: hasUnread ? const Color(0xFF00C83A) : const Color(0xFF10B981),
+            color: hasUnread
+                ? ChatV2Colors.accent(isDark)
+                : ChatV2Colors.textMuted(isDark),
           ),
           const SizedBox(width: 4),
         ],
@@ -2792,10 +2772,10 @@ class _ChannelListItem extends ConsumerWidget {
                   ? FontWeight.w600
                   : (hasUnread ? FontWeight.w600 : FontWeight.normal),
               color: isAlertRed
-                  ? const Color(0xFFEF4444)
+                  ? ChatV2Colors.danger
                   : (hasUnread
-                      ? (isDark ? Colors.white : const Color(0xFF1E293B))
-                      : (isDark ? const Color(0xFF8696A0) : const Color(0xFF667781))),
+                      ? ChatV2Colors.textPrimary(isDark)
+                      : ChatV2Colors.textMuted(isDark)),
             ),
           ),
         ),
@@ -2864,7 +2844,7 @@ class _ChannelListItem extends ConsumerWidget {
               ListTile(
                 leading: Icon(
                   hasUnread ? LucideIcons.mailOpen : LucideIcons.mail,
-                  color: const Color(0xFF00C83A),
+                  color: ChatV2Colors.accent(isDark),
                   size: 22,
                 ),
                 title: Text(
@@ -2992,7 +2972,7 @@ class _ChannelListItem extends ConsumerWidget {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Đã rời khỏi "$cleanName"'),
-                        backgroundColor: const Color(0xFF00C83A),
+                        backgroundColor: ChatV2Colors.accentSolid,
                       ),
                     );
                   }
@@ -3001,7 +2981,7 @@ class _ChannelListItem extends ConsumerWidget {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Không thể rời: $e'),
-                        backgroundColor: const Color(0xFFEF4444),
+                        backgroundColor: ChatV2Colors.danger,
                       ),
                     );
                   }

@@ -435,7 +435,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                 controller: _searchController,
                 autofocus: true,
                 style: TextStyle(fontSize: 14, color: textColor),
-                cursorColor: const Color(0xFF00C83A),
+                cursorColor: ChatV2Colors.accent(isDark),
                 textAlignVertical: TextAlignVertical.center,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
@@ -569,30 +569,31 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
     ChatV2Message message,
     bool isDark,
   ) {
+    final accentColor = ChatV2Colors.accent(isDark);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: ChatV2Spacing.sm),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: ChatV2Colors.surface(isDark),
         border: Border(
           bottom: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+            color: ChatV2Colors.border(isDark),
             width: 1,
           ),
-          left: const BorderSide(
-            color: Color(0xFF00C83A),
+          left: BorderSide(
+            color: accentColor,
             width: 3.5,
           ),
         ),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             LucideIcons.pin,
             size: 16,
-            color: Color(0xFF00C83A),
+            color: accentColor,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: ChatV2Spacing.sm),
           Expanded(
             child: InkWell(
               onTap: () => _jumpToMessage(message.id),
@@ -602,10 +603,10 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                 children: [
                   Text(
                     'Tin nhắn đã ghim: ${message.authorName}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF00C83A),
+                      fontWeight: FontWeight.w600,
+                      color: accentColor,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -617,7 +618,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                         : (message.attachments.isNotEmpty ? '[Đính kèm]' : '...'),
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? Colors.white70 : const Color(0xFF475569),
+                      color: ChatV2Colors.textSecondary(isDark),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -628,7 +629,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
           ),
           IconButton(
             icon: const Icon(LucideIcons.pinOff, size: 16),
-            color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
+            color: ChatV2Colors.textMuted(isDark),
             tooltip: 'Bỏ ghim',
             onPressed: () async {
               final messenger = ScaffoldMessenger.of(context);
@@ -1789,12 +1790,12 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                                       width: 68,
                                       height: 68,
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF00C83A).withValues(alpha: 0.1),
+                                        color: ChatV2Colors.accent(isDark).withValues(alpha: 0.1),
                                         shape: BoxShape.circle,
                                       ),
-                                      child: const Icon(
+                                      child: Icon(
                                         LucideIcons.messageSquare,
-                                        color: Color(0xFF00C83A),
+                                        color: ChatV2Colors.accent(isDark),
                                         size: 30,
                                       ),
                                     ),
@@ -1839,12 +1840,17 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                                   final isActualGroup = currentChannel?.isGroup == true ||
                                       (currentChannel != null &&
                                           currentChannel.getActualIsGroup(currentUserName));
+                                  final showParticipantIdentity = isActualGroup ||
+                                      isLivechat ||
+                                      isCskhGroup ||
+                                      (currentChannel?.isZaloOA ?? false) ||
+                                      (currentChannel?.isZaloPersonal ?? false);
 
                                   // Tin nhắn cũ hơn (ở trên trong ListView reverse: true)
                                   final olderMsg = index < messages.length - 1
                                       ? messages[index + 1]
                                       : null;
-                                  final showSenderName = isActualGroup &&
+                                  final showSenderName = showParticipantIdentity &&
                                       !isMine &&
                                       (olderMsg == null ||
                                           olderMsg.authorId != message.authorId ||
@@ -1854,7 +1860,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                                   final newerMsg = index > 0
                                       ? messages[index - 1]
                                       : null;
-                                  final showAvatar = isActualGroup &&
+                                  final showAvatar = showParticipantIdentity &&
                                       !isMine &&
                                       (newerMsg == null ||
                                           newerMsg.authorId != message.authorId ||
@@ -1869,7 +1875,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                                     message: message,
                                     showSenderName: showSenderName,
                                     showAvatar: showAvatar,
-                                    isGroup: isActualGroup,
+                                    isGroup: showParticipantIdentity,
                                     isHighlighted: message.id == _highlightedMessageId,
                                     searchQuery: _isSearching ? _searchController.text.trim() : null,
                                     isSearchActiveMatch: _isSearching &&
@@ -1963,7 +1969,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                                                           padding: const EdgeInsets.all(8),
                                                           decoration: BoxDecoration(
                                                             color: isSelected
-                                                              ? (isDark ? const Color(0xFF00C83A).withValues(alpha: 0.2) : const Color(0xFF00C83A).withValues(alpha: 0.15))
+                                                              ? ChatV2Colors.accent(isDark).withValues(alpha: isDark ? 0.2 : 0.15)
                                                               : Colors.transparent,
                                                             borderRadius: BorderRadius.circular(12),
                                                           ),

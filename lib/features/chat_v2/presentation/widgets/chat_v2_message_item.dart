@@ -226,9 +226,7 @@ class ChatV2MessageItem extends StatelessWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w500,
-            color: isMine
-                ? (isDark ? const Color(0xFF8696A0) : const Color(0xFF667781))
-                : (isDark ? const Color(0xFF8696A0) : const Color(0xFF667781)),
+            color: ChatV2Colors.textMuted(isDark),
           ),
         ),
         if (isMine) ...[
@@ -257,16 +255,14 @@ class ChatV2MessageItem extends StatelessWidget {
     return GestureDetector(
       onLongPress: onLongPress,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeInOut,
+        duration: ChatV2Motion.slow,
+        curve: ChatV2Motion.enter,
         color: isHighlighted
-            ? (isDark
-                  ? const Color(0xFF00C83A).withValues(alpha: 0.18)
-                  : const Color(0xFF00C83A).withValues(alpha: 0.15))
+            ? ChatV2Colors.accent(isDark).withValues(alpha: isDark ? 0.18 : 0.12)
             : Colors.transparent,
         padding: EdgeInsets.symmetric(
           horizontal: 14,
-          vertical: showSenderName ? 4 : 2,
+          vertical: showSenderName ? ChatV2Spacing.xs + 2 : 2,
         ),
         child: Row(
           mainAxisAlignment: isMine
@@ -283,22 +279,8 @@ class ChatV2MessageItem extends StatelessWidget {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          authorColor.withValues(alpha: 0.85),
-                          authorColor,
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: authorColor,
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: authorColor.withValues(alpha: 0.25),
-                          blurRadius: 3,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
                     ),
                     clipBehavior: Clip.antiAlias,
                     alignment: Alignment.center,
@@ -635,9 +617,7 @@ class ChatV2MessageItem extends StatelessWidget {
                                               rawText: cleanContent,
                                               isMine: isMine,
                                               isDark: isDark,
-                                              textColor: isDark
-                                                  ? const Color(0xFFE9EDEF)
-                                                  : const Color(0xFF111B21),
+                                              textColor: ChatV2Colors.textPrimary(isDark),
                                             ),
                                             if (message.ticketLinkInfo != null) ...[
                                               const SizedBox(height: 4),
@@ -1961,11 +1941,11 @@ class ChatV2MessageItem extends StatelessWidget {
         ? ChatV2Colors.accent(isDark)
         : ChatV2Colors.info(isDark);
     final bgColor = isDark
-        ? ChatV2Colors.canvasDark.withValues(alpha: 0.85)
-        : badgeAccent.withValues(alpha: 0.08);
+        ? ChatV2Colors.canvasDark.withValues(alpha: 0.9)
+        : ChatV2Colors.surfaceLight;
     final borderColor = isDark
         ? ChatV2Colors.borderDark
-        : badgeAccent.withValues(alpha: 0.25);
+        : ChatV2Colors.borderLight;
 
     return Material(
       color: Colors.transparent,
