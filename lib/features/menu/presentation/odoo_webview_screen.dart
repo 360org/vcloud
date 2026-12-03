@@ -228,6 +228,58 @@ textarea::placeholder {
   background-color: #334155 !important;
   color: #F1F5F9 !important;
 }
+
+/* Bootstrap 5 & Odoo 19 CSS Variables + Surface Utilities */
+:root,
+.o_web_client {
+  --bs-body-bg: #0F1729 !important;
+  --bs-body-color: #F1F5F9 !important;
+  --bs-heading-color: #F1F5F9 !important;
+  --o-view-background-color: #0F1729 !important;
+  --o-control-panel-background-color: #0F1729 !important;
+  --o-webclient-background-color: #0F1729 !important;
+  --border-color: #334155 !important;
+}
+.o_web_client,
+.o_action_manager,
+.o_action,
+.bg-view,
+.bg-white,
+.bg-light,
+.bg-body,
+.bg-100 {
+  background-color: #0F1729 !important;
+  color: #F1F5F9 !important;
+  border-color: #334155 !important;
+}
+
+/* Odoo 19 Calendar Header, Filter Bar, Sidebar & Footer */
+.o_calendar_container,
+.o_calendar_header,
+.o_calendar_header h5,
+.o_other_calendar_panel,
+.o_other_calendar_panel .o_filter,
+.o_other_calendar_panel [name="filter_label"],
+.o_calendar_sidebar_container,
+.o_calendar_sidebar,
+.o_calendar_filter,
+.o_calendar_filter_item,
+.o_calendar_filter_item label,
+.o_calendar_sync,
+#header_synchronization_settings,
+#synchronize_with,
+.o_datetime_picker,
+.o_calendar_renderer .fc-toolbar,
+.o_calendar_renderer .fc-theme-standard,
+.o_calendar_renderer .fc-scrollgrid,
+.o_appointment_scheduling_box {
+  background-color: #0F1729 !important;
+  color: #F1F5F9 !important;
+  border-color: #334155 !important;
+}
+.o_other_calendar_panel {
+  border-bottom: 1px solid #334155 !important;
+}
 '''
       : '';
 
@@ -1016,8 +1068,11 @@ class _OdooWarmWebViewPool {
       },
       onWebResourceError: (WebResourceError error) {
         debugPrint('[VCLOUD_WEBVIEW] WebResourceError: ${error.errorCode} - ${error.description}');
-        if (bindToPoolCallbacks && error.isForMainFrame == true) {
+        final errUrl = (error.url ?? '').toLowerCase();
+        if (bindToPoolCallbacks &&
+            (error.isForMainFrame == true || errUrl.contains('/web/assets'))) {
           _isPrewarmLoadInFlight = false;
+          _isOwlReady = false;
         }
         final owner = bindToPoolCallbacks ? _activeOwner : standaloneOwner;
         owner?._onControllerWebResourceError(error);
@@ -1206,7 +1261,7 @@ class OdooWebViewScreen extends ConsumerStatefulWidget {
   static const Duration maxLoadTimeoutDuration = Duration(seconds: 20);
   static const Duration prewarmDebounceDuration = Duration(milliseconds: 350);
   static const Duration coldLoadHintDuration = Duration(milliseconds: 3500);
-  static const Duration owlVisualReadyFallbackDuration = Duration(milliseconds: 2500);
+  static const Duration owlVisualReadyFallbackDuration = Duration(seconds: 15);
 
   @override
   ConsumerState<OdooWebViewScreen> createState() => _OdooWebViewScreenState();
@@ -1221,6 +1276,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   bool _isLoading = true;
   bool _isVisualReady = false;
   bool _isColdHintVisible = false;
+  bool _isDomProbeInFlight = false;
   String? _pendingPrewarmTargetUrl;
   bool get _hasPendingPrewarmTarget => _pendingPrewarmTargetUrl != null;
   final ValueNotifier<double> _progressNotifier = ValueNotifier<double>(0.0);
@@ -1266,12 +1322,31 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     _owlDomPollTimer = null;
     _owlDomSafetyTimer?.cancel();
     _owlDomSafetyTimer = null;
+    _isDomProbeInFlight = false;
   }
 
   void _markVisualReady(int generation) {
     if (!mounted || generation != _navGeneration || _isVisualReady) return;
     _cancelVisualReadyWatchers();
+    final controller = _controller;
+    if (controller != null) {
+      unawaited(
+        controller
+            .runJavaScript('try { window.__vcloudSpaNav = null; } catch (_) {}')
+            .catchError((_) {}),
+      );
+      unawaited(
+        controller.currentUrl().then((cur) {
+          if (mounted && generation == _navGeneration && cur != null) {
+            _initialTargetSettled = true;
+            _settledUrl = _normalizeUrlForBackCheck(cur);
+          }
+        }).catchError((_) {}),
+      );
+    }
+    _progressNotifier.value = 1.0;
     setState(() {
+      _isLoading = false;
       _isVisualReady = true;
       _isColdHintVisible = false;
     });
@@ -1281,22 +1356,78 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     WebViewController controller,
     int generation,
   ) async {
-    if (!mounted || generation != _navGeneration || _isVisualReady) return;
+    if (!mounted ||
+        generation != _navGeneration ||
+        _isVisualReady ||
+        _isDomProbeInFlight) {
+      return;
+    }
+    _isDomProbeInFlight = true;
     try {
       final result = await controller.runJavaScriptReturningResult('''
         (function() {
-          var root = document.querySelector('.o_action_manager .o_view_controller, .o_calendar_view, .o_list_view, .o_kanban_view, .o_form_view, .o_home_menu, .o_portal_wrap, main');
+          var loading = document.querySelector('.o_loading_indicator');
+          if (loading) {
+            var st = window.getComputedStyle(loading);
+            var lRect = loading.getBoundingClientRect ? loading.getBoundingClientRect() : null;
+            var isVisible = st &&
+                st.display !== 'none' &&
+                st.visibility !== 'hidden' &&
+                parseFloat(st.opacity || '1') > 0.1 &&
+                (!lRect || (lRect.width > 0 && lRect.height > 0));
+            if (isVisible) {
+              return false;
+            }
+          }
+          var nav = window.__vcloudSpaNav;
+          var curCtrl = document.querySelector('.o_action_manager .o_view_controller');
+          if (nav) {
+            if (nav.prevCtrl) {
+              // Trong chuyển trang SPA: phải đợi OWL thay ViewController cũ bằng controller mới
+              if (!curCtrl || curCtrl === nav.prevCtrl) {
+                return false;
+              }
+            } else {
+              var urlChanged = (window.location.href || '') !== (nav.prevHref || '');
+              if (!curCtrl && !urlChanged) {
+                return false;
+              }
+            }
+          }
+          var root = curCtrl || document.querySelector('.o_calendar_view, .o_list_view, .o_kanban_view, .o_form_view, .o_home_menu, .o_portal_wrap, main');
           if (!root) return false;
+          var rect = root.getBoundingClientRect ? root.getBoundingClientRect() : null;
+          if (rect && rect.height <= 0) return false;
+          if (curCtrl) {
+            var contentEl = curCtrl.querySelector('.o_content');
+            if (contentEl) {
+              var cRect = contentEl.getBoundingClientRect ? contentEl.getBoundingClientRect() : null;
+              if (!contentEl.children || contentEl.children.length === 0 || (cRect && cRect.height <= 80)) {
+                return false;
+              }
+              var contentText = (contentEl.innerText || '').trim();
+              var hasVisualNode = !!contentEl.querySelector('.o_kanban_record, .o_data_row, .o_calendar_container .fc-view, .o_form_sheet, .o_view_nocontent, .o_nocontent_help, .o-mail-Discuss, canvas, svg');
+              if (!hasVisualNode && contentText.length === 0) {
+                return false;
+              }
+            }
+          }
           var hasBody = document.body && document.body.innerText && document.body.innerText.trim().length > 0;
           return !!(root.children && root.children.length > 0 && hasBody);
         })();
-      ''');
+      ''').timeout(const Duration(seconds: 2));
       if (result == true || result.toString() == 'true') {
         _markVisualReady(generation);
       }
-    } catch (_) {
-      // Trên FakeWebView trong test hoặc platform chưa hỗ trợ probe JS, nhả overlay ngay để không treo UI.
+    } on UnimplementedError {
+      // Trên FakeWebView trong test chưa hỗ trợ probe JS, nhả overlay ngay để không treo UI.
       _markVisualReady(generation);
+    } catch (_) {
+      // Chromium JS thread đang bận biên dịch bundle -> giữ nguyên Skeleton, không nhả xuống nền trắng.
+    } finally {
+      if (generation == _navGeneration) {
+        _isDomProbeInFlight = false;
+      }
     }
   }
 
@@ -1313,8 +1444,123 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       unawaited(_probeOwlDomReady(controller, generation));
     });
     _owlDomSafetyTimer = Timer(OdooWebViewScreen.owlVisualReadyFallbackDuration, () {
-      _markVisualReady(generation);
+      unawaited(_onOwlVisualReadyTimeout(controller, generation));
     });
+  }
+
+  Future<void> _onOwlVisualReadyTimeout(
+    WebViewController controller,
+    int generation,
+  ) async {
+    if (!mounted || generation != _navGeneration || _isVisualReady || _hasError) {
+      return;
+    }
+    try {
+      final probeStateRaw = await controller.runJavaScriptReturningResult('''
+        (function() {
+          var loading = document.querySelector('.o_loading_indicator');
+          if (loading) {
+            var st = window.getComputedStyle(loading);
+            var lRect = loading.getBoundingClientRect ? loading.getBoundingClientRect() : null;
+            var isLoadingVis = st &&
+                st.display !== 'none' &&
+                st.visibility !== 'hidden' &&
+                parseFloat(st.opacity || '1') > 0.1 &&
+                (!lRect || (lRect.width > 0 && lRect.height > 0));
+            if (isLoadingVis) return 'loading';
+          }
+          var loadingText = loading ? (loading.innerText || '').trim() : '';
+          var rawBodyText = (document.body && document.body.innerText)
+            ? document.body.innerText.trim()
+            : '';
+          if (loadingText && rawBodyText === loadingText) {
+            rawBodyText = '';
+          }
+          var viewCtrl = document.querySelector('.o_action_manager .o_view_controller');
+          if (viewCtrl) {
+            var contentEl = viewCtrl.querySelector('.o_content');
+            if (contentEl) {
+              var cRect = contentEl.getBoundingClientRect ? contentEl.getBoundingClientRect() : null;
+              if (!contentEl.children || contentEl.children.length === 0 || (cRect && cRect.height <= 80)) {
+                return 'loading';
+              }
+            }
+            return 'ready';
+          }
+          var hasApp = !!document.querySelector(
+            '.o_home_menu, .o_portal_wrap, main, form, table, canvas'
+          );
+          if (hasApp || rawBodyText.length > 0) return 'ready';
+          if (document.querySelector('.o_action_manager')) return 'loading';
+          return 'blank';
+        })();
+      ''').timeout(const Duration(seconds: 4));
+      if (!mounted || generation != _navGeneration || _isVisualReady) return;
+      final probeState = probeStateRaw.toString().replaceAll('"', '');
+      if (probeState == 'ready') {
+        _markVisualReady(generation);
+        return;
+      }
+      if (probeState == 'loading') {
+        setState(() {
+          _isSlowNetworkDetected = true;
+        });
+        _owlDomSafetyTimer?.cancel();
+        _owlDomSafetyTimer = Timer(const Duration(seconds: 5), () {
+          unawaited(_onOwlVisualReadyTimeout(controller, generation));
+        });
+        return;
+      }
+      // Trang vẫn trắng hoàn toàn (blank) sau 15s -> không nhả skeleton ra màn trắng, thử phục hồi 1 lần qua SSO/URL đích.
+      _cancelVisualReadyWatchers();
+      _OdooWarmWebViewPool.instance._isOwlReady = false;
+      if (_ssoRecoveryAttempts < 1) {
+        _ssoRecoveryAttempts++;
+        final session = odooApiClient.session;
+        final fallbackUrl = buildTargetWebViewUrl(
+          rawUrl: _activeRawUrl,
+          session: session,
+          baseUrl: odooApiClient.baseUrl,
+          colorScheme: _isDarkTheme ? 'dark' : 'light',
+          useDirectUrlIfAuthenticated: false,
+        );
+        debugPrint('[VCLOUD_WEBVIEW] 🔄 Phát hiện WebView vẫn trắng sau 15s -> tải lại sạch: ${sanitizeUrlForLog(fallbackUrl)}');
+        final uri = Uri.parse(fallbackUrl);
+        final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(
+          session,
+          targetUri: uri,
+          includeCookie: !fallbackUrl.contains('/api/v1/mobile/web/auth'),
+        );
+        _startNetworkTimeoutWatchers();
+        await controller.loadRequest(uri, headers: headers);
+        return;
+      }
+      setState(() {
+        _hasError = true;
+        _errorMessage = 'Trang chưa thể hiển thị nội dung. Vui lòng thử lại.';
+        _isLoading = false;
+        _isColdHintVisible = false;
+      });
+    } on UnimplementedError {
+      // Trên FakeWebView trong test chưa hỗ trợ probe JS, nhả overlay ngay.
+      _markVisualReady(generation);
+    } on TimeoutException {
+      // Chromium vẫn đang bận biên dịch bundle JS -> tiếp tục giữ Skeleton + hiện banner mạng chậm nhẹ nhàng.
+      if (!mounted || generation != _navGeneration || _isVisualReady) return;
+      setState(() {
+        _isSlowNetworkDetected = true;
+      });
+      _owlDomSafetyTimer?.cancel();
+      _owlDomSafetyTimer = Timer(const Duration(seconds: 6), () {
+        unawaited(_onOwlVisualReadyTimeout(controller, generation));
+      });
+    } catch (_) {
+      if (!mounted || generation != _navGeneration || _isVisualReady) return;
+      _owlDomSafetyTimer?.cancel();
+      _owlDomSafetyTimer = Timer(const Duration(seconds: 6), () {
+        unawaited(_onOwlVisualReadyTimeout(controller, generation));
+      });
+    }
   }
 
   void _startNetworkTimeoutWatchers() {
@@ -1452,10 +1698,15 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       return;
     }
     if (!mounted) return;
+    _owlDomPollTimer?.cancel();
+    _owlDomPollTimer = null;
+    _owlDomSafetyTimer?.cancel();
+    _owlDomSafetyTimer = null;
     _progressNotifier.value = 0.1;
-    if (!_isLoading || _hasError) {
+    if (!_isLoading || _hasError || _isVisualReady) {
       setState(() {
         _isLoading = true;
+        _isVisualReady = false;
         _hasError = false;
       });
     }
@@ -1698,6 +1949,11 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
               var resId = $resId;
               var menuId = $menuId;
               var actionParam = '$actionEsc';
+              var prevCtrl = document.querySelector('.o_action_manager .o_view_controller');
+              window.__vcloudSpaNav = {
+                prevHref: window.location.href || '',
+                prevCtrl: prevCtrl
+              };
 
               if (model && resId > 0) {
                 services.action.doAction({
@@ -1726,10 +1982,18 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
               }
             }
 
-            // Fallback Hash Routing cho Odoo 17 khi đang ở đường dẫn /web
+            // Fallback Hash Routing chỉ áp dụng khi WebClient đã mount thực sự (tránh /web/login hoặc trang trắng)
             var hashTarget = '$hashEsc';
             var path = window.location.pathname || '';
-            if (hashTarget && path.indexOf('/web') === 0) {
+            var webClientMounted = !!document.querySelector('.o_web_client .o_action_manager');
+            if (hashTarget &&
+                webClientMounted &&
+                path.indexOf('/web') === 0 &&
+                path.indexOf('/web/login') !== 0) {
+              window.__vcloudSpaNav = {
+                prevHref: window.location.href || '',
+                prevCtrl: document.querySelector('.o_action_manager .o_view_controller')
+              };
               if (window.location.hash !== hashTarget) {
                 window.location.hash = hashTarget;
               } else {
@@ -1738,22 +2002,27 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
               return 'hash_applied';
             }
 
+            window.__vcloudSpaNav = null;
             return 'unsupported';
           } catch (e) {
             return 'err:' + (e && e.message ? e.message : String(e));
           }
         })();
-      ''');
+      ''').timeout(const Duration(seconds: 4));
 
       final resStr = rawResult.toString().replaceAll('"', '');
       final succeeded = resStr == 'owl_record_dispatched' ||
           resStr == 'owl_menu_dispatched' ||
           resStr == 'owl_action_dispatched' ||
           resStr == 'hash_applied';
+      if (!succeeded) {
+        _OdooWarmWebViewPool.instance._isOwlReady = false;
+      }
 
       debugPrint('[VCLOUD_WEBVIEW] SPA Navigation result=$resStr cho rawUrl=${sanitizeUrlForLog(rawUrl)}');
       return succeeded;
     } catch (e) {
+      _OdooWarmWebViewPool.instance._isOwlReady = false;
       debugPrint('[VCLOUD_WEBVIEW] _tryNavigateViaOwlSpa error: $e');
       return false;
     }
@@ -1775,10 +2044,13 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       if (mounted) {
         setState(() {
           _isLoading = true;
+          _isVisualReady = false;
+          _isColdHintVisible = false;
           _hasError = false;
           _errorMessage = null;
         });
       }
+      _startColdHintWatcher();
 
       final spaOk = await _tryNavigateViaOwlSpa(controller, newRawUrl);
       if (spaOk) {
@@ -1819,23 +2091,16 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   void _scheduleFastSpaCompletion(WebViewController controller, int generation) {
     if (!mounted || generation != _navGeneration) return;
     _cancelNetworkTimeoutWatchers();
-    _cancelVisualReadyWatchers();
+    if (_progressNotifier.value < 0.75) {
+      _progressNotifier.value = 0.75;
+    }
+    if (_coldHintTimer == null && !_isVisualReady && !_hasError) {
+      _startColdHintWatcher();
+    }
     _fastSpaSettleTimer?.cancel();
-    _fastSpaSettleTimer = Timer(const Duration(milliseconds: 220), () async {
+    _fastSpaSettleTimer = Timer(const Duration(milliseconds: 220), () {
       if (!mounted || generation != _navGeneration) return;
-      _progressNotifier.value = 1.0;
-      setState(() {
-        _isLoading = false;
-        _isVisualReady = true;
-        _isColdHintVisible = false;
-      });
-      try {
-        final cur = await controller.currentUrl();
-        if (mounted && generation == _navGeneration) {
-          _initialTargetSettled = true;
-          _settledUrl = _normalizeUrlForBackCheck(cur);
-        }
-      } catch (_) {}
+      _startOwlVisualReadyProbe(controller, generation);
     });
   }
 
@@ -2388,7 +2653,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
                       if (_isColdHintVisible) ...[
                         const SizedBox(height: 4),
                         Text(
-                          'Lần đầu mở đang nạp giao diện Odoo, các lần sau sẽ mở tức thì.',
+                          'Lần đầu mở đang nạp giao diện hệ thống, các lần sau sẽ mở tức thì.',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -2471,7 +2736,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Mạng yếu, đang tải dữ liệu Odoo...',
+              'Mạng yếu, đang tải dữ liệu hệ thống...',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

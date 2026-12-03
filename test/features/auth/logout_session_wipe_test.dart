@@ -1,9 +1,13 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vcloud/core/api/auth_user.dart';
 import 'package:vcloud/core/api/odoo_api_client.dart';
 import 'package:vcloud/core/services/global_state_reset_service.dart';
+import 'package:vcloud/features/auth/application/auth_controller.dart';
+import 'package:vcloud/features/home/application/home_summary_controller.dart';
 import 'package:vcloud/features/attendance/data/attendance_repository.dart';
 import 'package:vcloud/features/attendance/domain/shift_calculator.dart';
 import 'package:vcloud/features/chat_v2/application/chat_v2_channels_controller.dart';
@@ -273,5 +277,49 @@ void main() {
         completes,
       );
     });
+
+    test('Case 13: Clear user data from AuthController Ref while summary providers watch auth does not throw CircularDependencyError', () async {
+      final logs = <String>[];
+      final oldDebugPrint = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) logs.add(message);
+      };
+
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(_TestSignOutAuthController.new),
+        ],
+      );
+      addTearDown(() {
+        debugPrint = oldDebugPrint;
+        container.dispose();
+      });
+
+      await container.read(authControllerProvider.future);
+      // Kích hoạt mobileDashboardSummaryProvider & homeSummaryProvider đang watch authControllerProvider
+      container.read(mobileDashboardSummaryProvider);
+      container.read(homeSummaryProvider);
+
+      await container.read(authControllerProvider.notifier).signOut();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        logs.any((l) => l.contains('CircularDependencyError') || l.contains('Layer 3 reset error')),
+        isFalse,
+        reason: 'Logs should not contain Layer 3 CircularDependencyError: $logs',
+      );
+      expect(logs.any((l) => l.contains('Layer 3 (State Management) reset')), isTrue);
+    });
   });
+}
+
+class _TestSignOutAuthController extends AuthController {
+  @override
+  Future<AuthUser?> build() async => const AuthUser(id: '99', email: 'test@360.org.vn');
+
+  @override
+  Future<void> signOut() async {
+    await GlobalStateResetService.clearAllUserDataOnLogout(ref: ref);
+    state = const AsyncData(null);
+  }
 }
