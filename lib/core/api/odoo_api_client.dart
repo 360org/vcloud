@@ -1568,25 +1568,40 @@ class OdooApiClient {
           if (decoded is Map) {
             final errMsg = decoded['message'] ?? decoded['error'];
             if (errMsg is String && errMsg.isNotEmpty) {
-              throw Failure(errMsg);
+              throw Failure(errMsg, statusCode: response.statusCode);
             }
           }
         } catch (e) {
           if (e is Failure) rethrow;
         }
         if (response.statusCode == 403) {
-          throw Failure('Bạn không có quyền truy cập tệp tin này (403).');
+          throw Failure(
+            'Bạn không có quyền truy cập tệp tin này (403).',
+            statusCode: 403,
+          );
         }
         if (response.statusCode == 404) {
-          throw Failure('Tệp tin rỗng hoặc không còn tồn tại trên máy chủ (404).');
+          throw Failure(
+            'Tệp tin rỗng hoặc không còn tồn tại trên máy chủ (404).',
+            statusCode: 404,
+          );
         }
         if (response.statusCode == 410) {
-          throw Failure('Tệp tin đính kèm từ Zalo OA đã hết hạn trên máy chủ.');
+          throw Failure(
+            'Tệp tin đính kèm từ Zalo OA đã hết hạn trên máy chủ.',
+            statusCode: 410,
+          );
         }
         if (response.statusCode == 504) {
-          throw Failure('Quá thời gian kết nối đến máy chủ lưu trữ tệp tin (504).');
+          throw Failure(
+            'Quá thời gian kết nối đến máy chủ lưu trữ tệp tin (504).',
+            statusCode: 504,
+          );
         }
-        throw Failure('Request failed (${response.statusCode}).');
+        throw Failure(
+          'Không thể tải tệp từ máy chủ (HTTP ${response.statusCode}).',
+          statusCode: response.statusCode,
+        );
       }
 
       final contentType = response.headers['content-type']?.toLowerCase() ?? '';
@@ -1631,8 +1646,9 @@ class OdooApiClient {
       // Fallback: Return raw binary bytes directly
       return response.bodyBytes;
     } catch (e, stackTrace) {
+      if (e is Failure) rethrow;
       dev.log('Failed to fetch or parse bytes payload: $e', name: 'OdooApi', error: e, stackTrace: stackTrace);
-      throw Failure('Lỗi tải tệp: $e');
+      throw Failure('Lỗi tải tệp: $e', cause: e);
     }
   }
 

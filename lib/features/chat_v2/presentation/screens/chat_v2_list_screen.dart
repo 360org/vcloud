@@ -69,6 +69,25 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
   Timer? _searchDebounceTimer;
   bool _dismissedVMobileWarning = false;
   bool _isSearchExpanded = false;
+  bool _isFetchingUnread = false;
+
+  Future<void> _ensureUnreadChannelsLoaded({
+    bool loadMore = false,
+    bool force = false,
+  }) async {
+    final notifier = ref.read(chatV2ChannelsProvider.notifier);
+    if (!loadMore && !force && notifier.isUnreadFetched) return;
+    if (loadMore && !notifier.hasMoreUnread) return;
+    if (!mounted) return;
+    setState(() => _isFetchingUnread = true);
+    try {
+      await notifier.fetchUnreadChannels(loadMore: loadMore, force: force);
+    } finally {
+      if (mounted) {
+        setState(() => _isFetchingUnread = false);
+      }
+    }
+  }
 
   String? _resolveFilterKey(String? filter) {
     if (filter == null || filter.isEmpty || filter == 'all' || filter == 'tatca') return null;
@@ -161,6 +180,13 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
     }
     _selectedFilterKey = _resolveFilterKey(widget.initialFilter);
     _scrollController.addListener(_onScroll);
+    if (_selectedFilterKey == 'unread') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_ensureUnreadChannelsLoaded());
+        }
+      });
+    }
     if (!ChatV2ChannelLocalCache.hasFullServerList &&
         ChatV2ChannelLocalCache.cached.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -184,7 +210,11 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
     if (!_scrollController.hasClients) return;
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 300) {
-      ref.read(chatV2ChannelsProvider.notifier).loadMore();
+      if (_selectedFilterKey == 'unread') {
+        unawaited(_ensureUnreadChannelsLoaded(loadMore: true));
+      } else {
+        ref.read(chatV2ChannelsProvider.notifier).loadMore();
+      }
     }
   }
 
@@ -203,10 +233,18 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
         setState(() => _activeMainTab = 1);
         ref.read(chatV2InboxControllerProvider.notifier).switchTab(ChatV2InboxTabType.history);
       } else {
+        final nextKey = _resolveFilterKey(widget.initialFilter);
         setState(() {
-          _selectedFilterKey = _resolveFilterKey(widget.initialFilter);
+          _selectedFilterKey = nextKey;
           _activeMainTab = 0;
         });
+        if (nextKey == 'unread') {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              unawaited(_ensureUnreadChannelsLoaded());
+            }
+          });
+        }
       }
     }
   }
@@ -584,6 +622,12 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                       channels.length >= kInitialChannelsLimit)
                                   ? '${channels.length}+'
                                   : null;
+                          final int unreadChipCount =
+                              (unreadCount > 0 || channelsMeta?.unreadChannelsCount == null)
+                                  ? unreadCount
+                                  : (channelsMeta!.unreadChannelsCount! +
+                                          ChatV2ChannelLocalCache.unreadDeltaSinceMeta)
+                                      .clamp(0, 1 << 30);
 
                           return SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
@@ -601,11 +645,14 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                 const SizedBox(width: 8),
                                 _buildChip(
                                   label: 'Chưa đọc',
-                                  count: channelsMeta?.unreadChannelsCount ?? unreadCount,
+                                  count: unreadChipCount,
                                   isSelected: _selectedFilterKey == 'unread',
                                   isDark: isDark,
                                   badgeColor: const Color(0xFFEF4444),
-                                  onTap: () => setState(() => _selectedFilterKey = 'unread'),
+                                  onTap: () {
+                                    setState(() => _selectedFilterKey = 'unread');
+                                    unawaited(_ensureUnreadChannelsLoaded());
+                                  },
                                 ),
                                 for (final cat in orderedCategories) ...[
                                   const SizedBox(width: 8),
@@ -732,8 +779,12 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
             Expanded(
               child: RefreshIndicator(
                 color: const Color(0xFF00C83A),
-                onRefresh: () async =>
-                    ref.read(chatV2ChannelsProvider.notifier).refresh(),
+                onRefresh: () async {
+                  await ref.read(chatV2ChannelsProvider.notifier).refresh();
+                  if (_selectedFilterKey == 'unread') {
+                    await _ensureUnreadChannelsLoaded(force: true);
+                  }
+                },
                 child: Builder(
                 builder: (context) {
                   final hasCachedOrData = (channelsAsync.valueOrNull?.isNotEmpty ?? false) ||
@@ -978,7 +1029,33 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                   });
 
                   final Widget listContent;
-                  if (filtered.isEmpty) {
+                  if (filtered.isEmpty &&
+                      _selectedFilterKey == 'unread' &&
+                      _isFetchingUnread &&
+                      _searchQuery.isEmpty) {
+                    listContent = ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                            height: MediaQuery.of(context).size.height * 0.22),
+                        const Center(
+                          child: CircularProgressIndicator(
+                            color: Color(0xFF00C83A),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Đang tải tin nhắn chưa đọc...',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    );
+                  } else if (filtered.isEmpty) {
                     final String emptyMessage;
                     if (_searchQuery.isNotEmpty) {
                       emptyMessage = 'Không tìm thấy cuộc trò chuyện nào';

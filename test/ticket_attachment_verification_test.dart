@@ -1,11 +1,17 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:vcloud/core/api/mobile_attachment_repository.dart';
 import 'package:vcloud/core/api/odoo_api_client.dart';
+import 'package:vcloud/core/api/odoo_session.dart';
+import 'package:vcloud/core/api/odoo_session_store.dart';
+import 'package:vcloud/core/error/failure.dart';
 import 'package:vcloud/features/chat_v2/presentation/widgets/chat_v2_attachment_viewer.dart';
 
 void main() {
@@ -172,6 +178,115 @@ void main() {
       expect(fakeClient.requestedPath, '/api/v1/mobile/attachments/9988/download?access_token=test_token_xyz');
     });
 
+    test('OdooApiClient.fetchBytes does not double-wrap Failure and preserves statusCode on 404/500', () async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path.contains('/download')) {
+          return http.Response(
+            jsonEncode({'message': 'Tệp đính kèm không có dữ liệu hoặc đã hết hạn trên máy chủ.'}),
+            404,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('Internal Server Error', 500);
+      });
+      final client = OdooApiClient(
+        baseUrl: 'https://vuahethong.net',
+        httpClient: mockHttp,
+        sessionStore: _TestMemorySessionStore(),
+      );
+      await client.restoreSession();
+
+      await expectLater(
+        client.fetchBytes('/api/v1/mobile/attachments/122417/download'),
+        throwsA(
+          isA<Failure>()
+              .having((f) => f.statusCode, 'statusCode', 404)
+              .having(
+                (f) => f.message,
+                'message',
+                'Tệp đính kèm không có dữ liệu hoặc đã hết hạn trên máy chủ.',
+              ),
+        ),
+      );
+
+      await expectLater(
+        client.fetchBytes('/web/content/122417'),
+        throwsA(
+          isA<Failure>()
+              .having((f) => f.statusCode, 'statusCode', 500)
+              .having((f) => f.message, 'message', isNot(contains('Failure('))),
+        ),
+      );
+    });
+
+    test('MobileAttachmentRepository.fetchBytes does not fallback to /web/content or /web/image on definitive mobile API 404', () async {
+      final requestedPaths = <String>[];
+      final fakeClient = _MockOdooApiClient(
+        onFetch: (path) async {
+          requestedPaths.add(path);
+          throw Failure(
+            'Tệp đính kèm không có dữ liệu hoặc đã hết hạn trên máy chủ.',
+            statusCode: 404,
+          );
+        },
+      );
+      final repo = MobileAttachmentRepository(client: fakeClient);
+
+      await expectLater(
+        repo.fetchBytes(122417),
+        throwsA(
+          isA<Failure>()
+              .having((f) => f.statusCode, 'statusCode', 404)
+              .having(
+                (f) => f.message,
+                'message',
+                'Tệp đính kèm không có dữ liệu hoặc đã hết hạn trên máy chủ.',
+              ),
+        ),
+      );
+
+      expect(requestedPaths, ['/api/v1/mobile/attachments/122417/download']);
+    });
+
+    test('MobileAttachmentRepository.fetchBytes preserves primary 404 Failure if /web fallback fails with 500', () async {
+      final requestedPaths = <String>[];
+      final fakeClient = _MockOdooApiClient(
+        onFetch: (path) async {
+          requestedPaths.add(path);
+          if (path.contains('/download')) {
+            throw Failure(
+              'Tệp tin rỗng hoặc không còn tồn tại trên máy chủ (404).',
+              statusCode: 404,
+            );
+          }
+          throw Failure(
+            'Không thể tải tệp từ máy chủ (HTTP 500).',
+            statusCode: 500,
+          );
+        },
+      );
+      final repo = MobileAttachmentRepository(client: fakeClient);
+
+      await expectLater(
+        repo.fetchBytes(122417),
+        throwsA(
+          isA<Failure>()
+              .having((f) => f.statusCode, 'statusCode', 404)
+              .having(
+                (f) => f.message,
+                'message',
+                'Tệp tin rỗng hoặc không còn tồn tại trên máy chủ (404).',
+              ),
+        ),
+      );
+
+      expect(requestedPaths, [
+        '/api/v1/mobile/attachments/122417/download',
+        '/web/content/122417',
+        '/web/image/122417',
+      ]);
+    });
+
     test('Smart name formatting resolves generic clipboard image names cleanly', () {
       final genericNames = ['image.png', 'image.jpg', 'screenshot.png', 'clipboard.png', 'untitled.png'];
       final regex = RegExp(r'^(image|screenshot|clipboard|pasted_image|untitled)(\.[a-z0-9]+)?$');
@@ -188,14 +303,39 @@ void main() {
   });
 }
 
-class _MockOdooApiClient extends OdooApiClient {
-  _MockOdooApiClient() : super(baseUrl: 'https://vuahethong.net');
+class _TestMemorySessionStore implements OdooSessionStore {
+  OdooSession? _session = OdooSession(
+    accessToken: 'test-jwt-token',
+    uid: 2,
+    partnerId: 3,
+    db: 'vuahethong',
+    login: 'tan@360.org.vn',
+    expiresAt: DateTime.utc(2099, 1, 1),
+    baseUrl: 'https://vuahethong.net',
+  );
 
+  @override
+  Future<void> clear() async => _session = null;
+
+  @override
+  Future<OdooSession?> read() async => _session;
+
+  @override
+  Future<void> write(OdooSession session) async => _session = session;
+}
+
+class _MockOdooApiClient extends OdooApiClient {
+  _MockOdooApiClient({this.onFetch}) : super(baseUrl: 'https://vuahethong.net');
+
+  final Future<Uint8List> Function(String path)? onFetch;
   String? requestedPath;
 
   @override
   Future<Uint8List> fetchBytes(String path, {bool auth = true}) async {
     requestedPath = path;
+    if (onFetch != null) {
+      return onFetch!(path);
+    }
     return Uint8List.fromList([1, 2, 3]);
   }
 }
