@@ -206,7 +206,7 @@ void main() {
 
         expect(
           find.text(
-            'Lần đầu mở đang nạp giao diện Odoo, các lần sau sẽ mở tức thì.',
+            'Lần đầu mở đang nạp giao diện hệ thống, các lần sau sẽ mở tức thì.',
           ),
           findsNothing,
         );
@@ -214,10 +214,11 @@ void main() {
         await tester.pump(OdooWebViewScreen.coldLoadHintDuration);
         expect(
           find.text(
-            'Lần đầu mở đang nạp giao diện Odoo, các lần sau sẽ mở tức thì.',
+            'Lần đầu mở đang nạp giao diện hệ thống, các lần sau sẽ mở tức thì.',
           ),
           findsOneWidget,
         );
+        expect(find.textContaining('Odoo'), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(seconds: 25));
@@ -278,6 +279,30 @@ void main() {
         expect(
           fakePlatform.createdControllers.first.lastLoadedUri?.path,
           equals('/web'),
+        );
+      },
+    );
+
+    test(
+      '6. Dark mode CSS covers Odoo 19 calendar header, filter bar, sidebar and bg-view surfaces',
+      () {
+        final darkCss = buildOdooNativeOptimizationCss(isDark: true);
+        expect(darkCss, contains('.o_calendar_container'));
+        expect(darkCss, contains('.o_calendar_header'));
+        expect(darkCss, contains('.o_other_calendar_panel'));
+        expect(darkCss, contains('.o_calendar_sidebar_container'));
+        expect(darkCss, contains('.o_appointment_scheduling_box'));
+        expect(darkCss, contains('.bg-view'));
+        expect(darkCss, contains('--o-view-background-color: #0F1729 !important'));
+      },
+    );
+
+    test(
+      '7. Visual ready fallback outlasts cold-load hint threshold to avoid mid-load white screen',
+      () {
+        expect(
+          OdooWebViewScreen.owlVisualReadyFallbackDuration,
+          greaterThan(OdooWebViewScreen.coldLoadHintDuration),
         );
       },
     );

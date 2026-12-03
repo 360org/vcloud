@@ -112,49 +112,47 @@ class GlobalStateResetService {
       resetTaskState(ref: ref, container: container);
 
       // 3.3 Invalidate KeepAlive Dashboard & Summary
-      if (ref != null) {
-        ref.invalidate(mobileDashboardSummaryProvider);
-        ref.invalidate(homeSummaryProvider);
-        ref.invalidate(chatV2ChannelsProvider);
-        ref.invalidate(chatV2InboxControllerProvider);
-        ref.invalidate(menuControllerProvider);
-        ref.invalidate(ticketsProvider);
-        ref.invalidate(todayTasksProvider);
-        ref.invalidate(attendanceTodayProvider);
-        ref.invalidate(attendanceStreamProvider);
-        ref.invalidate(openSessionProvider);
-        ref.invalidate(mobileNotificationsProvider);
+      final targetContainer = container ?? ref?.container;
+      if (targetContainer != null) {
+        void safeInvalidate(ProviderOrFamily provider) {
+          try {
+            targetContainer.invalidate(provider);
+          } catch (_) {
+            // Tránh CircularDependencyError khi invalidate từ Ref của AuthController
+            // bằng cách đẩy sang microtask ngoài chu kỳ rebuild đồng bộ.
+            Future<void>.microtask(() {
+              try {
+                targetContainer.invalidate(provider);
+              } catch (_) {}
+            });
+          }
+        }
+
+        final providersToInvalidate = <ProviderOrFamily>[
+          mobileDashboardSummaryProvider,
+          homeSummaryProvider,
+          chatV2ChannelsProvider,
+          chatV2InboxControllerProvider,
+          menuControllerProvider,
+          ticketsProvider,
+          todayTasksProvider,
+          attendanceTodayProvider,
+          attendanceStreamProvider,
+          openSessionProvider,
+          mobileNotificationsProvider,
+        ];
+        for (final provider in providersToInvalidate) {
+          safeInvalidate(provider);
+        }
         try {
-          ref.read(ticketOverrideProvider.notifier).set(null);
-          ref.read(ticketHasMoreProvider.notifier).state = true;
+          targetContainer.read(ticketOverrideProvider.notifier).set(null);
+          targetContainer.read(ticketHasMoreProvider.notifier).state = true;
         } catch (_) {}
         try {
-          ref.read(timesheetTimerControllerProvider.notifier).reset();
+          targetContainer.read(timesheetTimerControllerProvider.notifier).reset();
         } catch (_) {}
         try {
-          await ref.read(dismissedNotificationIdsProvider.notifier).clearAllDismissed();
-        } catch (_) {}
-      } else if (container != null) {
-        container.invalidate(mobileDashboardSummaryProvider);
-        container.invalidate(homeSummaryProvider);
-        container.invalidate(chatV2ChannelsProvider);
-        container.invalidate(chatV2InboxControllerProvider);
-        container.invalidate(menuControllerProvider);
-        container.invalidate(ticketsProvider);
-        container.invalidate(todayTasksProvider);
-        container.invalidate(attendanceTodayProvider);
-        container.invalidate(attendanceStreamProvider);
-        container.invalidate(openSessionProvider);
-        container.invalidate(mobileNotificationsProvider);
-        try {
-          container.read(ticketOverrideProvider.notifier).set(null);
-          container.read(ticketHasMoreProvider.notifier).state = true;
-        } catch (_) {}
-        try {
-          container.read(timesheetTimerControllerProvider.notifier).reset();
-        } catch (_) {}
-        try {
-          await container.read(dismissedNotificationIdsProvider.notifier).clearAllDismissed();
+          await targetContainer.read(dismissedNotificationIdsProvider.notifier).clearAllDismissed();
         } catch (_) {}
       }
 

@@ -211,14 +211,15 @@ void main() {
       );
 
       // Ban đầu đang loading nhưng chưa đạt 8s -> chưa có banner
-      expect(find.text('Mạng yếu, đang tải dữ liệu Odoo...'), findsNothing);
+      expect(find.text('Mạng yếu, đang tải dữ liệu hệ thống...'), findsNothing);
       expect(find.byIcon(LucideIcons.signalLow), findsNothing);
 
       // Tiến thời gian qua 8 giây (ngưỡng phát hiện mạng yếu)
       await tester.pump(const Duration(seconds: 8));
 
       // Banner cảnh báo mạng yếu xuất hiện
-      expect(find.text('Mạng yếu, đang tải dữ liệu Odoo...'), findsOneWidget);
+      expect(find.text('Mạng yếu, đang tải dữ liệu hệ thống...'), findsOneWidget);
+      expect(find.textContaining('Odoo'), findsNothing);
       expect(find.byIcon(LucideIcons.signalLow), findsOneWidget);
       expect(find.text('Thử lại'), findsOneWidget);
       expect(find.text('Mở ngoài'), findsOneWidget);
@@ -229,7 +230,7 @@ void main() {
       await tester.pump();
 
       // Banner đã bị đóng
-      expect(find.text('Mạng yếu, đang tải dữ liệu Odoo...'), findsNothing);
+      expect(find.text('Mạng yếu, đang tải dữ liệu hệ thống...'), findsNothing);
     });
 
     testWidgets('7. Tapping "Thử lại" on weak network banner triggers reload and resets watcher', (tester) async {
@@ -266,11 +267,11 @@ void main() {
       await tester.pump();
 
       // Sau khi bấm "Thử lại", watcher khởi động lại nên banner tạm thời ẩn
-      expect(find.text('Mạng yếu, đang tải dữ liệu Odoo...'), findsNothing);
+      expect(find.text('Mạng yếu, đang tải dữ liệu hệ thống...'), findsNothing);
 
       // Chờ tiếp 8s -> banner lại xuất hiện để người dùng luôn có quyền kiểm soát
       await tester.pump(const Duration(seconds: 8));
-      expect(find.text('Mạng yếu, đang tải dữ liệu Odoo...'), findsOneWidget);
+      expect(find.text('Mạng yếu, đang tải dữ liệu hệ thống...'), findsOneWidget);
     });
 
     testWidgets('8. Hard timeout after 20s displays friendly error and retry button', (tester) async {

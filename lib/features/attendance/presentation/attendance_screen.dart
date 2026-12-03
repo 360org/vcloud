@@ -921,11 +921,13 @@ class _DetailedShiftBreakdownCard extends ConsumerWidget {
                 flex: lunchMinutes,
                 child: Column(
                   children: [
-                    const Text(
-                      '🍱 Nghỉ trưa',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFD97706)),
+                    Tooltip(
+                      message: 'Nghỉ trưa (${config.lunchTimeRange})',
+                      child: const Text(
+                        '🍱',
+                        maxLines: 1,
+                        style: TextStyle(fontSize: 11),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Container(
