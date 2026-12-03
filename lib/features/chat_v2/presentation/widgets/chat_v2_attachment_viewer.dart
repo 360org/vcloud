@@ -147,8 +147,17 @@ class ChatV2AttachmentViewer {
             } catch (err) {
               debugPrint('[ChatV2AttachmentViewer] odooApiClient.fetchBytes error: $err');
               lastErrorMessage = err is Failure ? err.message : err.toString();
-              // Fallback qua MobileAttachmentRepository
-              if (attachmentId != null && attachmentId > 0) {
+              final bool isDefinitiveMobileApiFailure =
+                  targetUrl.startsWith('/api/v1/mobile/attachments/') &&
+                  err is Failure &&
+                  (err.statusCode == 403 ||
+                      err.statusCode == 410 ||
+                      (err.statusCode == 404 &&
+                          !err.message.contains('(404)')));
+              // Fallback qua MobileAttachmentRepository nếu không phải lỗi nghiệp vụ 403/404/410 dứt khoát từ API mobile
+              if (!isDefinitiveMobileApiFailure &&
+                  attachmentId != null &&
+                  attachmentId > 0) {
                 try {
                   bytes = await MobileAttachmentRepository().fetchBytes(
                     attachmentId,
@@ -156,7 +165,14 @@ class ChatV2AttachmentViewer {
                   );
                 } catch (repoErr) {
                   debugPrint('[ChatV2AttachmentViewer] MobileAttachmentRepository error: $repoErr');
-                  if (repoErr is Failure) {
+                  final bool preservePrimaryError =
+                      err is Failure &&
+                      (err.statusCode == 403 ||
+                          err.statusCode == 404 ||
+                          err.statusCode == 410) &&
+                      repoErr is Failure &&
+                      repoErr.statusCode == 500;
+                  if (repoErr is Failure && !preservePrimaryError) {
                     lastErrorMessage = repoErr.message;
                   }
                 }

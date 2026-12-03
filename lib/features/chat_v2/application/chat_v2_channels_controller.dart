@@ -112,6 +112,7 @@ class ChatV2ChannelLocalCache {
   static String get _nicknamesKey => _key('user_channel_nicknames_v1');
   static bool _initialized = false;
   static bool _hasFullServerList = false;
+  static int _unreadDeltaSinceMeta = 0;
   static List<String> _userPinnedOrder = [];
   static Set<String> _userPinnedIds = {};
   static Set<String> _userMutedIds = {};
@@ -119,6 +120,10 @@ class ChatV2ChannelLocalCache {
 
   static List<ChatV2Channel> get cached => _cached;
   static bool get hasFullServerList => _hasFullServerList;
+  static int get unreadDeltaSinceMeta => _unreadDeltaSinceMeta;
+  static void resetUnreadDeltaSinceMeta() {
+    _unreadDeltaSinceMeta = 0;
+  }
   static String? _mergeLastMessage(ChatV2Channel local, ChatV2Channel api) {
     // Nếu 1 trong 2 bên rỗng, lấy bên còn lại có dữ liệu
     if (local.lastMessage == null || local.lastMessage!.trim().isEmpty) return api.lastMessage;
@@ -189,6 +194,7 @@ class ChatV2ChannelLocalCache {
     _userMutedIds = {};
     _customNicknames = {};
     _lastKnownUnread = 0;
+    _unreadDeltaSinceMeta = 0;
 
     try {
       final nicknamesData = await _storage.read(key: _nicknamesKey);
@@ -476,25 +482,38 @@ class ChatV2ChannelLocalCache {
   }
 
   static void markChannelAsRead(String channelId) {
+    bool wasUnread = false;
     if (_pinnedDirectChannels.containsKey(channelId)) {
       final old = _pinnedDirectChannels[channelId]!;
+      if (old.unreadCount > 0) wasUnread = true;
       _pinnedDirectChannels[channelId] = old.copyWith(unreadCount: 0);
     }
     final currentCached = List<ChatV2Channel>.from(_cached);
     final idx = currentCached.indexWhere((c) => c.id == channelId);
     if (idx != -1) {
+      if (currentCached[idx].unreadCount > 0) wasUnread = true;
       currentCached[idx] = currentCached[idx].copyWith(unreadCount: 0);
+      if (wasUnread) {
+        _unreadDeltaSinceMeta--;
+      }
       set(currentCached);
-    } else if (_pinnedDirectChannels.containsKey(channelId)) {
-      set(_cached);
+    } else {
+      if (wasUnread) {
+        _unreadDeltaSinceMeta--;
+      }
+      if (_pinnedDirectChannels.containsKey(channelId)) {
+        set(_cached);
+      }
     }
     _saveToStorage();
     onCacheUpdated?.call();
   }
 
   static void markChannelAsUnread(String channelId) {
+    bool wasRead = false;
     if (_pinnedDirectChannels.containsKey(channelId)) {
       final old = _pinnedDirectChannels[channelId]!;
+      if (old.unreadCount <= 0) wasRead = true;
       _pinnedDirectChannels[channelId] = old.copyWith(
         unreadCount: old.unreadCount > 0 ? old.unreadCount : 1,
       );
@@ -503,12 +522,21 @@ class ChatV2ChannelLocalCache {
     final idx = currentCached.indexWhere((c) => c.id == channelId);
     if (idx != -1) {
       final count = currentCached[idx].unreadCount;
+      if (count <= 0) wasRead = true;
       currentCached[idx] = currentCached[idx].copyWith(
         unreadCount: count > 0 ? count : 1,
       );
+      if (wasRead) {
+        _unreadDeltaSinceMeta++;
+      }
       set(currentCached);
-    } else if (_pinnedDirectChannels.containsKey(channelId)) {
-      set(_cached);
+    } else {
+      if (wasRead) {
+        _unreadDeltaSinceMeta++;
+      }
+      if (_pinnedDirectChannels.containsKey(channelId)) {
+        set(_cached);
+      }
     }
     _saveToStorage();
     onCacheUpdated?.call();
@@ -836,6 +864,7 @@ class ChatV2ChannelLocalCache {
     _userMutedIds = {};
     _customNicknames = {};
     _lastKnownUnread = 0;
+    _unreadDeltaSinceMeta = 0;
     _initialized = false;
     _hasFullServerList = false;
     // Ghi rỗng đúng khóa của phiên cũ TRƯỚC khi xóa _activeScope để không để sót dữ liệu trên đĩa
@@ -872,12 +901,19 @@ class ChatV2ChannelsNotifier
   final Set<String> _serverLoadedIds = <String>{};
   final Set<String> _fetchedCategories = <String>{};
   ChatV2ChannelsMeta? _channelsMeta;
+  bool _isLoadingUnread = false;
+  bool _hasMoreUnread = true;
+  int _unreadLoadedOffset = 0;
+  bool _unreadFetched = false;
 
   bool get hasMore => _hasMore;
   bool get isLoadingMore => _isLoadingMore;
   int get serverLoadedCount => _serverLoadedCount;
   ChatV2ChannelsMeta? get channelsMeta => _channelsMeta;
   bool isCategoryFetched(String category) => _fetchedCategories.contains(category);
+  bool get isLoadingUnread => _isLoadingUnread;
+  bool get hasMoreUnread => _hasMoreUnread;
+  bool get isUnreadFetched => _unreadFetched;
 
   static Duration pollIntervalForBus({required bool isConnected}) =>
       isConnected ? const Duration(seconds: 25) : const Duration(seconds: 12);
@@ -887,6 +923,9 @@ class ChatV2ChannelsNotifier
       final meta = repo.lastChannelsMeta;
       if (meta != null) {
         _channelsMeta = meta.mergeFrom(_channelsMeta);
+        if (meta.unreadChannelsCount != null) {
+          ChatV2ChannelLocalCache.resetUnreadDeltaSinceMeta();
+        }
       }
     } catch (_) {}
   }
@@ -897,6 +936,10 @@ class ChatV2ChannelsNotifier
     _isDisposed = false;
     _fetchedCategories.clear();
     _channelsMeta = null;
+    _isLoadingUnread = false;
+    _hasMoreUnread = true;
+    _unreadLoadedOffset = 0;
+    _unreadFetched = false;
     ref.onDispose(() {
       ChatV2ChannelLocalCache.onCacheUpdated = null;
       _isDisposed = true;
@@ -1169,6 +1212,9 @@ class ChatV2ChannelsNotifier
       );
       if (page.meta != null) {
         _channelsMeta = page.meta!.mergeFrom(_channelsMeta);
+        if (page.meta!.unreadChannelsCount != null) {
+          ChatV2ChannelLocalCache.resetUnreadDeltaSinceMeta();
+        }
       }
       return page;
     } on UnimplementedError {
@@ -1345,6 +1391,10 @@ class ChatV2ChannelsNotifier
   Future<void> refresh() async {
     _hasMore = true;
     _fetchedCategories.clear();
+    _isLoadingUnread = false;
+    _hasMoreUnread = true;
+    _unreadLoadedOffset = 0;
+    _unreadFetched = false;
     _resumeRetryTimer?.cancel();
     _resumeRetryAttempt = 0;
     ref.read(chatV2SyncStatusProvider.notifier).state = ChatV2SyncStatus.connecting;
@@ -1419,11 +1469,58 @@ class ChatV2ChannelsNotifier
     }
   }
 
+  /// Nạp danh sách kênh có tin nhắn chưa đọc trực tiếp từ server (`filter=unread`) kèm phân trang.
+  Future<void> fetchUnreadChannels({
+    bool loadMore = false,
+    bool force = false,
+  }) async {
+    if (_isDisposed || _isLoadingUnread) return;
+    if (loadMore && !_hasMoreUnread) return;
+    if (!loadMore && !force && _unreadFetched) return;
+
+    final startScope = ChatV2ChannelLocalCache.activeScope;
+    final startToken = odooApiClient.session?.accessToken;
+    _isLoadingUnread = true;
+    final offset = loadMore ? _unreadLoadedOffset : 0;
+    try {
+      final repo = ref.read(chatV2RepositoryProvider);
+      final fetched = await repo.getChannels(
+        filter: 'unread',
+        limit: 50,
+        offset: offset,
+        compact: true,
+      );
+
+      if (_isDisposed ||
+          ChatV2ChannelLocalCache.activeScope != startScope ||
+          odooApiClient.session?.accessToken != startToken) {
+        return;
+      }
+
+      _unreadFetched = true;
+      _unreadLoadedOffset = offset + fetched.length;
+      _hasMoreUnread = fetched.length >= 50;
+
+      if (fetched.isNotEmpty) {
+        ChatV2ChannelLocalCache.set(
+          fetched,
+          mergeWithExisting: true,
+        );
+        state = AsyncData(ChatV2ChannelLocalCache.cached);
+      }
+    } catch (_) {
+    } finally {
+      _isLoadingUnread = false;
+    }
+  }
+
   /// Tải bổ sung danh sách theo danh mục khi người dùng bấm chip lọc nhưng số kênh khớp trong RAM < badge server.
   Future<void> fetchCategoryChannels(String category) async {
+    if (category == 'unread') {
+      return fetchUnreadChannels();
+    }
     if (_isDisposed ||
         category.isEmpty ||
-        category == 'unread' ||
         _fetchedCategories.contains(category)) {
       return;
     }
@@ -1784,7 +1881,7 @@ final chatV2TotalUnreadProvider = Provider<int>((ref) {
 
   return channelsState.maybeWhen(
     data: (channels) {
-      final unread = channels.where((c) {
+      final ramUnread = channels.where((c) {
         final cachedMsgs = ChatV2MessageLocalCache.get(c.id);
         final effectiveLastMsg = (c.lastMessage != null && c.lastMessage!.isNotEmpty)
             ? c.lastMessage
@@ -1819,9 +1916,23 @@ final chatV2TotalUnreadProvider = Provider<int>((ref) {
               lastMessageDate: c.lastMessageDate,
             );
       }).length;
-      _lastKnownUnread = unread;
-      ChatV2ChannelLocalCache.saveUnreadCount(unread);
-      return unread;
+
+      final serverMetaUnread =
+          ref.read(chatV2ChannelsProvider.notifier).channelsMeta?.unreadChannelsCount;
+      final int totalUnread;
+      if (serverMetaUnread != null) {
+        final adjustedServerUnread =
+            (serverMetaUnread + ChatV2ChannelLocalCache.unreadDeltaSinceMeta)
+                .clamp(0, 1 << 30);
+        totalUnread =
+            ramUnread > adjustedServerUnread ? ramUnread : adjustedServerUnread;
+      } else {
+        totalUnread = ramUnread;
+      }
+
+      _lastKnownUnread = totalUnread;
+      ChatV2ChannelLocalCache.saveUnreadCount(totalUnread);
+      return totalUnread;
     },
     orElse: () => _lastKnownUnread,
   );
