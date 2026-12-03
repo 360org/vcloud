@@ -2912,9 +2912,17 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                           duration: ChatV2Motion.fast,
                           width: 46,
                           height: 46,
-                          decoration: const BoxDecoration(
-                            color: ChatV2Colors.accentSolid,
+                          decoration: BoxDecoration(
+                            color: (canSend || _isRecording)
+                                ? ChatV2Colors.accent(isDark)
+                                : ChatV2Colors.surfaceSubtle(isDark),
                             shape: BoxShape.circle,
+                            border: (canSend || _isRecording)
+                                ? null
+                                : Border.all(
+                                    color: ChatV2Colors.border(isDark),
+                                    width: 0.8,
+                                  ),
                           ),
                           alignment: Alignment.center,
                           child: isBusy
@@ -2927,13 +2935,15 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                                   ),
                                 )
                               : AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 150),
+                                  duration: ChatV2Motion.fast,
                                   transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
                                   child: Icon(
                                     (_isRecording || canSend) ? LucideIcons.send : LucideIcons.mic,
                                     key: ValueKey('${_isRecording}_$canSend'),
                                     size: 20,
-                                    color: Colors.white,
+                                    color: (canSend || _isRecording)
+                                        ? Colors.white
+                                        : ChatV2Colors.textSecondary(isDark),
                                   ),
                                 ),
                         ),

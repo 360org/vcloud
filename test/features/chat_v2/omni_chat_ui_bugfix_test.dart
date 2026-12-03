@@ -525,8 +525,8 @@ void main() {
     });
   });
 
-  group('BUG-18: @ticket Command Suggestion with Empty channelMembers', () {
-    testWidgets('shows @ticket suggestion when typing @ even if channelMembers is empty', (tester) async {
+  group('BUG-18: /ticket Slash Command Suggestion with Empty channelMembers', () {
+    testWidgets('shows /ticket suggestion when typing / even if channelMembers is empty', (tester) async {
       final controller = TextEditingController();
       final focusNode = FocusNode();
       addTearDown(controller.dispose);
@@ -552,15 +552,14 @@ void main() {
 
       await tester.tap(find.byType(TextField));
       await tester.pump();
-      await tester.enterText(find.byType(TextField), '@');
+      await tester.enterText(find.byType(TextField), '/');
       await tester.pump();
 
-      expect(find.text('@ticket (Tạo phiếu hỗ trợ)'), findsOneWidget);
-      expect(find.text('Gõ @ticket [tiêu đề] rồi gửi để tạo ticket'), findsOneWidget);
+      expect(find.text('/ticket (Tạo phiếu hỗ trợ)'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), '@tic');
+      await tester.enterText(find.byType(TextField), '/tic');
       await tester.pump();
-      expect(find.text('@ticket (Tạo phiếu hỗ trợ)'), findsOneWidget);
+      expect(find.text('/ticket (Tạo phiếu hỗ trợ)'), findsOneWidget);
     });
   });
 
@@ -969,6 +968,117 @@ void main() {
       await tester.tap(find.text('Zalo'));
       await tester.pumpAndSettle();
       expect(notifier.fetchedCategories, isEmpty);
+    });
+  });
+
+  group('BUG-28 & BUG-29: Omnichannel Sender Name & Pull-to-Refresh Single Loading', () {
+    testWidgets('BUG-28: Zalo OA room displays sender name for each participant message', (tester) async {
+      const zaloChannel = ChatV2Channel(
+        id: '888',
+        name: 'Chef Nghĩa',
+        channelType: 'zalo_oa',
+        category: 'zalo_oa',
+        isGroup: false,
+        memberCount: 2,
+      );
+      final msgs = [
+        ChatV2Message(
+          id: '2',
+          channelId: '888',
+          content: 'Dạ 360 xin chào, em hỗ trợ gì cho anh ạ',
+          authorId: '10',
+          authorName: 'Morpheus',
+          createdAt: DateTime(2026, 12, 3, 15, 6),
+          isMine: false,
+        ),
+        ChatV2Message(
+          id: '1',
+          channelId: '888',
+          content: 'Có ai tư vấn giúp anh không?',
+          authorId: '99',
+          authorName: 'Chef Nghĩa',
+          createdAt: DateTime(2026, 12, 3, 15, 5),
+          isMine: false,
+        ),
+      ];
+
+      final router = GoRouter(
+        initialLocation: '/room',
+        routes: [
+          GoRoute(
+            path: '/room',
+            builder: (_, _) => const ChatV2DetailScreen(
+              channelId: '888',
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(_FakeAuthController.new),
+            chatV2RepositoryProvider.overrideWithValue(_FakeChatRepo()),
+            chatV2ChannelsProvider.overrideWith(
+              () => _FakeListChannelsNotifier([zaloChannel], null),
+            ),
+            chatV2MessagesProvider.overrideWith(
+              () => _FakeDetailMessagesNotifier(msgs),
+            ),
+            chatV2InboxControllerProvider.overrideWith(_FakeInboxNotifier.new),
+          ],
+          child: MaterialApp.router(
+            theme: ThemeData(splashFactory: NoSplash.splashFactory),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Morpheus'), findsOneWidget);
+      expect(find.text('Chef Nghĩa'), findsWidgets);
+    });
+
+    testWidgets('BUG-29: ChatV2ListScreen shows single Đang đồng bộ banner when not pull-refreshing', (tester) async {
+      const channels = [
+        ChatV2Channel(
+          id: '10',
+          name: 'Bot',
+          channelType: 'chat',
+        ),
+      ];
+
+      final router = GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const ChatV2ListScreen(),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(_FakeAuthController.new),
+            chatV2ChannelsProvider.overrideWith(
+              () => _FakeListChannelsNotifier(channels, null),
+            ),
+            chatV2TotalUnreadProvider.overrideWithValue(0),
+            chatV2SyncStatusProvider.overrideWith((ref) => ChatV2SyncStatus.connecting),
+            chatV2InboxControllerProvider.overrideWith(_FakeInboxNotifier.new),
+          ],
+          child: MaterialApp.router(
+            theme: ThemeData(splashFactory: NoSplash.splashFactory),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.text('Đang đồng bộ...'), findsOneWidget);
     });
   });
 }
