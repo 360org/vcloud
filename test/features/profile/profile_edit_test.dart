@@ -309,7 +309,7 @@ void main() {
       for (final el in containers.evaluate()) {
         final widget = el.widget as Container;
         final decoration = widget.decoration;
-        if (decoration is BoxDecoration && decoration.color == const Color(0xFF1E293B)) {
+        if (decoration is BoxDecoration && decoration.color == AppColors.darkSurface) {
           foundDarkAppBarSpace = true;
           break;
         }
@@ -317,7 +317,7 @@ void main() {
       expect(foundDarkAppBarSpace, isTrue);
     });
 
-    testWidgets('11. Light Mode: AppScaffold AppBar hiển thị dải gradient thương hiệu', (tester) async {
+    testWidgets('11. Light Mode: AppScaffold AppBar hiển thị màu thương hiệu phẳng', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -334,16 +334,18 @@ void main() {
       expect(appBarFinder, findsOneWidget);
 
       final containers = find.descendant(of: appBarFinder, matching: find.byType(Container));
-      bool foundGradientAppBarSpace = false;
+      bool foundFlatBrandAppBarSpace = false;
       for (final el in containers.evaluate()) {
         final widget = el.widget as Container;
         final decoration = widget.decoration;
-        if (decoration is BoxDecoration && decoration.gradient == AppColors.brand) {
-          foundGradientAppBarSpace = true;
+        if (decoration is BoxDecoration &&
+            decoration.color == AppColors.primary &&
+            decoration.gradient == null) {
+          foundFlatBrandAppBarSpace = true;
           break;
         }
       }
-      expect(foundGradientAppBarSpace, isTrue);
+      expect(foundFlatBrandAppBarSpace, isTrue);
     });
 
     testWidgets('12. Portal user: Hiển thị chức vụ Khách hàng và công ty Khách hàng cá nhân khi rỗng', (tester) async {

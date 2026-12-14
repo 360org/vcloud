@@ -131,7 +131,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               if (dialogContext.mounted) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   const SnackBar(
-                    content: Text('Đã sao chép chi tiết lỗi vào Clipboard!'),
+                    content: Text('Đã sao chép chi tiết lỗi vào Clipboard'),
                     duration: Duration(seconds: 2),
                   ),
                 );
@@ -350,7 +350,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 onNotificationsTap: () => _openNotifications(context),
                 onOpenAttendance: () => context.push('/attendance'),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               _QuickNavGrid(
                 ticketCount: openTickets,
                 chatCount: fallbackChatCount,
@@ -681,17 +681,17 @@ class _GreetingHeader extends ConsumerWidget {
                             Flexible(
                               child: Text(
                                 !hasAttendance
-                                    ? 'Chấm công (Đã khóa 🔒)'
+                                    ? 'Chấm công (Đã khóa)'
                                     : (shiftProgress != null
                                         ? shiftProgress.badgeLabel
                                         : (displayMinutes >= targetMinutes
-                                            ? 'Đã hoàn thành ca 🎉'
+                                            ? 'Đã hoàn thành ca'
                                             : (isOnline ? 'Đã vào ca' : 'Chưa vào ca làm'))),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   color: !hasAttendance
                                       ? AppColors.textMuted
                                       : (isOnline || displayMinutes >= targetMinutes)
@@ -736,7 +736,7 @@ class _GreetingHeader extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
 
                   // Main Metric Headline Row: 7h 23m / 8h  |  92%
                   Row(
@@ -752,17 +752,18 @@ class _GreetingHeader extends ConsumerWidget {
                             _durationVi(Duration(minutes: displayMinutes)),
                             style: TextStyle(
                               fontSize: 24,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: AppTextStyles.tabularFigures,
                               color: Theme.of(context).colorScheme.onSurface,
-                              letterSpacing: -0.5,
+                              letterSpacing: -0.3,
                             ),
                           ),
-                          const SizedBox(width: 5),
+                          const SizedBox(width: 4),
                           Text(
                             '/ ${shiftConfig.targetHoursFormatted} ca làm',
                             style: const TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w500,
                               color: AppColors.textMuted,
                             ),
                           ),
@@ -772,7 +773,8 @@ class _GreetingHeader extends ConsumerWidget {
                         '$percent%',
                         style: TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: AppTextStyles.tabularFigures,
                           color: (isOnline || isCompleted) ? AppColors.success : AppColors.primary,
                         ),
                       ),
@@ -780,35 +782,28 @@ class _GreetingHeader extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
 
-                  // Sleek Progress Bar with 50% Lunch Break Divider
+                  // Clean Progress Bar with 50% Lunch Break Divider
                   Stack(
                     alignment: Alignment.centerLeft,
                     children: [
                       Container(
-                        height: 7,
+                        height: 8,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: AppColors.border.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(99),
+                          color: (isDark ? AppColors.darkBorder : AppColors.border)
+                              .withValues(alpha: 0.7),
+                          borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                       FractionallySizedBox(
                         widthFactor: progress,
                         child: Container(
-                          height: 7,
+                          height: 8,
                           decoration: BoxDecoration(
-                            gradient: AppColors.featureGrad(
-                              (isOnline || isCompleted) ? AppColors.success : AppColors.primary,
-                              (isOnline || isCompleted) ? const Color(0xFF10B981) : AppColors.success,
-                            ),
-                            borderRadius: BorderRadius.circular(99),
-                            boxShadow: [
-                              BoxShadow(
-                                color: ((isOnline || isCompleted) ? AppColors.success : AppColors.primary).withValues(alpha: 0.35),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
+                            color: (isOnline || isCompleted)
+                                ? AppColors.success
+                                : AppColors.primary,
+                            borderRadius: BorderRadius.circular(4),
                           ),
                         ),
                       ),
@@ -861,9 +856,9 @@ class _GreetingHeader extends ConsumerWidget {
                               : (shiftProgress != null
                                   ? (shiftProgress.remainingMinutes > 0
                                       ? 'Còn ${_durationVi(Duration(minutes: shiftProgress.remainingMinutes))} đến mốc ${shiftConfig.shiftEndHour.toString().padLeft(2, '0')}:${shiftConfig.shiftEndMinute.toString().padLeft(2, '0')}'
-                                      : '🎉 Đã hoàn thành xuất sắc ${shiftConfig.targetHoursFormatted} làm việc!')
+                                      : 'Đã hoàn thành ${shiftConfig.targetHoursFormatted} làm việc')
                                   : (displayMinutes >= targetMinutes
-                                      ? '🎉 Đã hoàn thành xuất sắc ca làm việc hôm nay (${_durationVi(Duration(minutes: displayMinutes))})'
+                                      ? 'Đã hoàn thành ca làm việc hôm nay (${_durationVi(Duration(minutes: displayMinutes))})'
                                       : (displayMinutes > 0
                                           ? 'Đã tích lũy ${_durationVi(Duration(minutes: displayMinutes))} • Chưa vào ca mới'
                                           : 'Chưa bắt đầu ca làm việc'))),
@@ -884,7 +879,7 @@ class _GreetingHeader extends ConsumerWidget {
                     ],
                   ),
                   if (hasAttendance && (shiftProgress?.isCompleted ?? (displayMinutes >= 480))) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     InkWell(
                       onTap: () {
                         HapticFeedback.heavyImpact();
@@ -892,56 +887,45 @@ class _GreetingHeader extends ConsumerWidget {
                       },
                       borderRadius: BorderRadius.circular(12),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          gradient: AppColors.featureGrad(
-                            const Color(0xFFFFD700),
-                            AppColors.success,
-                          ),
+                          color: AppColors.soft(AppColors.success, isDark: isDark),
                           borderRadius: BorderRadius.circular(12),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x33FFD700),
-                              blurRadius: 8,
-                              offset: Offset(0, 3),
-                            ),
-                          ],
+                          border: Border.all(
+                            color: AppColors.success.withValues(alpha: 0.28),
+                          ),
                         ),
                         child: Row(
                           children: [
-                            const Text('🎉', style: TextStyle(fontSize: 14)),
-                            const SizedBox(width: 6),
+                            const Icon(
+                              LucideIcons.circleCheck,
+                              size: 16,
+                              color: AppColors.success,
+                            ),
+                            const SizedBox(width: 8),
                             const Expanded(
                               child: Text(
-                                'CHÚC MỪNG! ĐÃ HOÀN THÀNH 8H LÀM VIỆC XUẤT SẮC!',
+                                'Hoàn thành đủ 8 giờ làm việc hôm nay',
                                 style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 10,
-                                  letterSpacing: 0.2,
+                                  color: AppColors.success,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
                                 ),
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.25),
+                                color: AppColors.success.withValues(alpha: isDark ? 0.24 : 0.14),
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(LucideIcons.sparkles, color: Colors.white, size: 11),
-                                  SizedBox(width: 3),
-                                  Text(
-                                    'Bắn pháo',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 10,
-                                    ),
-                                  ),
-                                ],
+                              child: const Text(
+                                'Bắn pháo',
+                                style: TextStyle(
+                                  color: AppColors.success,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11,
+                                ),
                               ),
                             ),
                           ],
@@ -1257,7 +1241,7 @@ class _QuickNavGrid extends ConsumerWidget {
                 value: availableLivechatCount > 0
                     ? availableLivechatCount.toString()
                     : (livechatChannels.isNotEmpty ? livechatChannels.length.toString() : '24/7'),
-                caption: 'Trực ca 🟢',
+                caption: 'Trực ca',
                 gradient: const LinearGradient(
                   colors: [Color(0xFF00C83A), Color(0xFF059669)],
                   begin: Alignment.topLeft,
@@ -1306,7 +1290,7 @@ class _QuickNavGrid extends ConsumerWidget {
             ),
             _MetricPill(
               icon: LucideIcons.messagesSquare,
-              label: 'Chats',
+              label: 'Hội thoại',
               value: liveChatCount.toString(),
               caption: 'Cuộc trò chuyện',
               gradient: AppColors.brandWide,
@@ -1338,6 +1322,7 @@ class _PortalSupportBannerPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1345,23 +1330,24 @@ class _PortalSupportBannerPill extends StatelessWidget {
           HapticFeedback.lightImpact();
           onTap();
         },
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF0077CD), Color(0xFF00CE2C)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+            color: isDark ? AppColors.darkSurface : AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : AppColors.border,
             ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x220077CD),
-                blurRadius: 18,
-                offset: Offset(0, 8),
-              ),
-            ],
+            boxShadow: isDark
+                ? null
+                : const [
+                    BoxShadow(
+                      color: Color(0x0A0F172A),
+                      blurRadius: 10,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
           ),
           child: Row(
             children: [
@@ -1369,16 +1355,13 @@ class _PortalSupportBannerPill extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.3),
-                  ),
+                  color: AppColors.soft(AppColors.primary, isDark: isDark),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   LucideIcons.headphones,
-                  color: Colors.white,
-                  size: 22,
+                  color: AppColors.primary,
+                  size: 20,
                 ),
               ),
               const SizedBox(width: 12),
@@ -1388,37 +1371,45 @@ class _PortalSupportBannerPill extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Flexible(
+                        Flexible(
                           child: Text(
-                            'Hỗ Trợ Trực Tuyến',
+                            'Hỗ trợ trực tuyến',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 15,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: -0.2,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? AppColors.darkTextPrimary
+                                  : AppColors.textPrimary,
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(8),
+                            color: AppColors.soft(AppColors.success, isDark: isDark),
+                            borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.circle, color: Color(0xFF86EFAC), size: 6),
-                              SizedBox(width: 3),
-                              Text(
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.success,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Text(
                                 'Online',
                                 style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.success,
                                 ),
                               ),
                             ],
@@ -1426,7 +1417,7 @@ class _PortalSupportBannerPill extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
                       onlineCount > 0
                           ? '$onlineCount kênh trực tuyến · CSKH & Kỹ thuật'
@@ -1435,18 +1426,20 @@ class _PortalSupportBannerPill extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.92),
-                        fontWeight: FontWeight.w500,
+                        color: isDark
+                            ? AppColors.darkTextSecondary
+                            : AppColors.textSecondary,
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(
+              Icon(
                 LucideIcons.chevronRight,
-                color: Colors.white70,
-                size: 20,
+                color: isDark ? AppColors.darkTextMuted : AppColors.textMuted,
+                size: 18,
               ),
             ],
           ),
@@ -1844,6 +1837,12 @@ class _MetricPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accentColor = gradient is LinearGradient &&
+            (gradient as LinearGradient).colors.isNotEmpty
+        ? (gradient as LinearGradient).colors.first
+        : AppColors.primary;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1851,103 +1850,102 @@ class _MetricPill extends StatelessWidget {
           HapticFeedback.lightImpact();
           onTap();
         },
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         child: Ink(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            gradient: gradient,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x1A0F172A),
-                blurRadius: 22,
-                offset: Offset(0, 12),
-              ),
-            ],
-          ),
-          child: Stack(
-          children: [
-            Positioned(
-              right: -18,
-              bottom: -22,
-              child: Icon(
-                icon,
-                color: Colors.white.withValues(alpha: 0.12),
-                size: 92,
-              ),
+            color: isDark ? AppColors.darkSurface : AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : AppColors.border,
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Icon(icon, color: Colors.white, size: 20),
+            boxShadow: isDark
+                ? null
+                : const [
+                    BoxShadow(
+                      color: Color(0x0A0F172A),
+                      blurRadius: 10,
+                      offset: Offset(0, 2),
                     ),
-                    const Spacer(),
-                    const Icon(
-                      LucideIcons.chevronRight,
-                      color: Colors.white70,
-                      size: 18,
+                  ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: isDark ? 0.16 : 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, color: accentColor, size: 18),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    color: isDark ? AppColors.darkTextMuted : AppColors.textMuted,
+                    size: 16,
+                  ),
+                ],
+              ),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      value,
+                      style: TextStyle(
+                        color: isDark
+                            ? AppColors.darkTextPrimary
+                            : AppColors.textPrimary,
+                        fontSize: 22,
+                        height: 1.15,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: AppTextStyles.tabularFigures,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isDark
+                            ? AppColors.darkTextPrimary
+                            : AppColors.textPrimary,
+                        fontSize: 13,
+                        height: 1.2,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isDark
+                            ? AppColors.darkTextMuted
+                            : AppColors.textMuted,
+                        fontSize: 11,
+                        height: 1.2,
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                   ],
                 ),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        value,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        caption,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 class _CheckInStatusButton extends StatelessWidget {
@@ -1990,13 +1988,13 @@ class _CheckInStatusButton extends StatelessWidget {
                 color: AppColors.textMuted,
                 size: 15,
               ),
-              SizedBox(width: 7),
+              SizedBox(width: 6),
               Text(
-                'Khóa 🔒',
+                'Khóa',
                 style: TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],

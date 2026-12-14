@@ -79,9 +79,9 @@ class _ActivityCenterScreenState extends ConsumerState<ActivityCenterScreen> {
   static const _tabFilters = <String>['all', 'overdue', 'today', 'planned'];
   static const _tabLabels = <String>[
     'Tất cả',
-    '🔴 Quá hạn',
-    '🟢 Hôm nay',
-    '🟡 Sắp tới',
+    'Quá hạn',
+    'Hôm nay',
+    'Sắp tới',
   ];
 
   int _selectedTabIndex = 0;
@@ -444,11 +444,11 @@ class _ActivityCenterScreenState extends ConsumerState<ActivityCenterScreen> {
                           _loadActivities();
                         }
                       },
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(12),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
+                          horizontal: 12,
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
@@ -457,42 +457,52 @@ class _ActivityCenterScreenState extends ConsumerState<ActivityCenterScreen> {
                                   ? const Color(0xFF0077D9)
                                   : AppColors.primary)
                               : (isDark
-                                  ? const Color(0xFF1E293B)
-                                  : Colors.white),
-                          borderRadius: BorderRadius.circular(20),
+                                  ? AppColors.darkSurface
+                                  : AppColors.surface),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSelected
                                 ? Colors.transparent
                                 : (isDark
-                                    ? const Color(0xFF334155)
-                                    : const Color(0xFFE2E8F0)),
+                                    ? AppColors.darkBorder
+                                    : AppColors.border),
                           ),
-                          boxShadow: isSelected
-                              ? [
-                                  BoxShadow(
-                                    color: (isDark
-                                            ? const Color(0xFF0077D9)
-                                            : AppColors.primary)
-                                        .withValues(alpha: 0.25),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ]
-                              : null,
                         ),
-                        child: Text(
-                          _tabLabels[index],
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: isSelected
-                                ? Colors.white
-                                : (isDark
-                                    ? const Color(0xFF94A3B8)
-                                    : AppColors.textSecondary),
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_tabFilters[index] != 'all') ...[
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? Colors.white
+                                      : switch (_tabFilters[index]) {
+                                          'overdue' => AppColors.danger,
+                                          'today' => AppColors.success,
+                                          _ => AppColors.warning,
+                                        },
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(
+                              _tabLabels[index],
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: isSelected
+                                    ? Colors.white
+                                    : (isDark
+                                        ? AppColors.darkTextSecondary
+                                        : AppColors.textSecondary),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

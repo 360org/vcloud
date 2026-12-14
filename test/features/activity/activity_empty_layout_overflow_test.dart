@@ -136,9 +136,9 @@ void main() {
 
       // Kiểm chứng 3: Header tab vẫn hoạt động bình thường
       expect(find.text('Tất cả'), findsOneWidget);
-      expect(find.text('🔴 Quá hạn'), findsOneWidget);
-      expect(find.text('🟢 Hôm nay'), findsOneWidget);
-      expect(find.text('🟡 Sắp tới'), findsOneWidget);
+      expect(find.text('Quá hạn'), findsOneWidget);
+      expect(find.text('Hôm nay'), findsOneWidget);
+      expect(find.text('Sắp tới'), findsOneWidget);
     });
 
     testWidgets('4. ActivityCenterScreen cho phép kéo vuốt làm mới (Pull-to-Refresh) khi danh sách trống', (tester) async {
@@ -222,20 +222,20 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Chuyển sang tab 🔴 Quá hạn
-      await tester.tap(find.text('🔴 Quá hạn'));
+      // Chuyển sang tab Quá hạn
+      await tester.tap(find.text('Quá hạn'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Không có việc cần làm nào'), findsOneWidget);
 
-      // Chuyển sang tab 🟢 Hôm nay
-      await tester.tap(find.text('🟢 Hôm nay'));
+      // Chuyển sang tab Hôm nay
+      await tester.tap(find.text('Hôm nay'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Không có việc cần làm nào'), findsOneWidget);
 
-      // Chuyển sang tab 🟡 Sắp tới
-      await tester.tap(find.text('🟡 Sắp tới'));
+      // Chuyển sang tab Sắp tới
+      await tester.tap(find.text('Sắp tới'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Không có việc cần làm nào'), findsOneWidget);

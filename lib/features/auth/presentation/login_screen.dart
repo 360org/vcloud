@@ -14,6 +14,7 @@ import '../../../core/api/odoo_session.dart';
 import '../../../core/config/env.dart';
 import '../../../core/error/failure.dart';
 import '../../../core/services/biometric_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/brand_logo.dart';
 import '../../chat_v2/application/chat_v2_channels_controller.dart';
@@ -768,27 +769,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF059669), Color(0xFF10B981)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF10B981).withValues(alpha: 0.25),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
+                              color: AppColors.primarySoft,
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Icon(
                               LucideIcons.building2,
-                              color: Colors.white,
-                              size: 22,
+                              color: AppColors.primaryDeep,
+                              size: 20,
                             ),
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 12),
                           const Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -796,10 +786,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 Text(
                                   'Chọn tổ chức / cơ sở dữ liệu',
                                   style: TextStyle(
-                                    fontSize: 16.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
                                     color: Color(0xFF0F172A),
-                                    letterSpacing: -0.2,
                                   ),
                                 ),
                                 SizedBox(height: 3),
@@ -1265,51 +1254,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         rawMsg == 'invalid_credentials' ||
         rawMsg.contains('invalid_credentials') ||
         rawMsg.contains('Access Denied')) {
-      return 'Mật khẩu không chính xác. Vui lòng kiểm tra lại!';
+      return 'Mật khẩu không chính xác. Vui lòng kiểm tra lại';
     }
     return rawMsg;
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
+      backgroundColor: isDark ? AppColors.darkBg : AppColors.bg,
       body: Stack(
         children: [
-          // Gradient Background
-          Container(
-            width: double.infinity,
-            height: double.infinity,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0xFFE8F5E9),
-                  Color(0xFFF1F8E9),
-                  Color(0xFFF8FAFC),
-                ],
-              ),
-            ),
-          ),
-
-          // Ambient Glow
-          Positioned(
-            top: -80,
-            left: MediaQuery.of(context).size.width / 2 - 140,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF10B981).withValues(alpha: 0.18),
-              ),
-            )
-                .animate()
-                .scale(duration: 2.seconds, curve: Curves.easeInOut)
-                .then()
-                .scale(begin: const Offset(1, 1), end: const Offset(0.85, 0.85)),
-          ),
-
           // Main Responsive Content
           SafeArea(
             child: Center(
@@ -1328,10 +1284,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         // Brand Logo
                         const Center(
                           child: BrandLogo(height: 105),
-                        )
-                            .animate()
-                            .fade(duration: 600.ms)
-                            .slideY(begin: -0.2, end: 0),
+                        ),
 
                         const SizedBox(height: 32),
 
@@ -1339,17 +1292,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Container(
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(28),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF0F172A)
-                                    .withValues(alpha: 0.08),
-                                blurRadius: 24,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
+                            color: isDark ? AppColors.darkSurface : AppColors.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isDark ? AppColors.darkBorder : AppColors.border,
+                            ),
+                            boxShadow: isDark
+                                ? null
+                                : const [
+                                    BoxShadow(
+                                      color: Color(0x0A0F172A),
+                                      blurRadius: 16,
+                                      offset: Offset(0, 4),
+                                    ),
+                                  ],
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1357,12 +1313,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Text(
-                                    'Chào mừng trở lại 👋',
+                                  Text(
+                                    'Đăng nhập',
                                     style: TextStyle(
                                       fontSize: 22,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0F172A),
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark
+                                          ? AppColors.darkTextPrimary
+                                          : AppColors.textPrimary,
                                     ),
                                   ),
                                   IconButton(
@@ -1753,13 +1711,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 child: ElevatedButton(
                                   key: const ValueKey('login_submit_btn'),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF10B981),
+                                    backgroundColor: AppColors.primary,
                                     foregroundColor: Colors.white,
-                                    elevation: 3,
-                                    shadowColor: const Color(0xFF10B981)
-                                        .withValues(alpha: 0.35),
+                                    elevation: 0,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
                                   onPressed: _submitting ? null : _submit,
@@ -1779,14 +1735,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                             Text(
                                               'Đăng nhập',
                                               style: TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: 0.3,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w600,
                                               ),
                                             ),
                                             SizedBox(width: 8),
                                             Icon(LucideIcons.arrowRight,
-                                                size: 20),
+                                                size: 18),
                                           ],
                                         ),
                                 ),
@@ -1996,16 +1951,15 @@ class _WhatsAppSuccessOverlayState extends State<_WhatsAppSuccessOverlay> {
                 .animate()
                 .scale(duration: 500.ms, curve: Curves.elasticOut)
                 .fade(duration: 300.ms),
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
             const Text(
-              'Đăng nhập thành công!',
+              'Đăng nhập thành công',
               style: TextStyle(
                 color: Color(0xFF0F172A),
                 fontSize: 20,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.2,
+                fontWeight: FontWeight.w600,
               ),
-            ).animate().fade(duration: 400.ms).slideY(begin: 0.2, end: 0),
+            ).animate().fade(duration: 300.ms).slideY(begin: 0.1, end: 0),
             const SizedBox(height: 10),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
@@ -2129,9 +2083,8 @@ class _GoogleSsoLoadingOverlay extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: Color(0xFF0F172A),
-                  letterSpacing: -0.2,
                 ),
               ),
               const SizedBox(height: 8),

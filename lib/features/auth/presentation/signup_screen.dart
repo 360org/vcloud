@@ -7,6 +7,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api/odoo_api_client.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/brand_logo.dart';
 import '../../profile/presentation/about_screen.dart' show privacyPolicyUrl;
@@ -111,7 +112,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       AppToast.success(
         context,
         title: 'Đăng ký thành công',
-        message: 'Chào mừng bạn đến với Vcloud!',
+        message: 'Chào mừng bạn đến với Vcloud',
       );
       final destination = (user?.isPortal == true) ? '/home' : '/chat';
       context.go(destination);
@@ -138,45 +139,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
+      backgroundColor: isDark ? AppColors.darkBg : AppColors.bg,
       body: Stack(
         children: [
-          // 1. Soft Mint to Slate Gradient Background (đồng bộ chuẩn LoginScreen)
-          Container(
-            width: double.infinity,
-            height: double.infinity,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0xFFE8F5E9),
-                  Color(0xFFF1F8E9),
-                  Color(0xFFF8FAFC),
-                ],
-              ),
-            ),
-          ),
-
-          // 2. Ambient Pulsing Glow Circle
-          Positioned(
-            top: -80,
-            left: MediaQuery.of(context).size.width / 2 - 140,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF10B981).withValues(alpha: 0.18),
-              ),
-            )
-                .animate()
-                .scale(duration: 2.seconds, curve: Curves.easeInOut)
-                .then()
-                .scale(begin: const Offset(1, 1), end: const Offset(0.85, 0.85)),
-          ),
-
-          // 3. Main Responsive Form Content
+          // Main Responsive Form Content
           SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -190,13 +158,10 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       children: [
                         const SizedBox(height: 12),
 
-                        // Brand Logo (nằm nổi bật trực tiếp trên nền gradient, không bọc hộp trắng)
+                        // Brand Logo
                         const Center(
                           child: BrandLogo(height: 96),
-                        )
-                            .animate()
-                            .fade(duration: 600.ms)
-                            .slideY(begin: -0.2, end: 0),
+                        ),
 
                         const SizedBox(height: 24),
 
@@ -204,26 +169,32 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                         Container(
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(28),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF0F172A).withValues(alpha: 0.08),
-                                blurRadius: 24,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
+                            color: isDark ? AppColors.darkSurface : AppColors.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isDark ? AppColors.darkBorder : AppColors.border,
+                            ),
+                            boxShadow: isDark
+                                ? null
+                                : const [
+                                    BoxShadow(
+                                      color: Color(0x0A0F172A),
+                                      blurRadius: 16,
+                                      offset: Offset(0, 4),
+                                    ),
+                                  ],
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Đăng ký tài khoản',
                                 style: TextStyle(
                                   fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF0F172A),
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? AppColors.darkTextPrimary
+                                      : AppColors.textPrimary,
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -667,13 +638,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                             Text(
                                               'Đăng ký',
                                               style: TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: 0.3,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w600,
                                               ),
                                             ),
                                             SizedBox(width: 8),
-                                            Icon(LucideIcons.arrowRight, size: 20),
+                                            Icon(LucideIcons.arrowRight, size: 18),
                                           ],
                                         ),
                                 ),
