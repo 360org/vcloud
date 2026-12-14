@@ -703,7 +703,10 @@ class _OdooWarmWebViewPool {
         session: session,
         baseUrl: odooApiClient.baseUrl,
         colorScheme: isDark ? 'dark' : 'light',
-        useDirectUrlIfAuthenticated: OdooWebViewScreen.hasSsoAuthenticated,
+        useDirectUrlIfAuthenticated: OdooWebViewScreen.isSsoAuthenticatedFor(
+          session,
+          baseUrl: odooApiClient.baseUrl,
+        ),
       );
       final uri = Uri.parse(warmUrl);
       debugPrint('[VCLOUD_WEBVIEW] 🔥 Prewarming WebView Engine ngầm: ${sanitizeUrlForLog(uri.toString())}');
@@ -726,8 +729,7 @@ class _OdooWarmWebViewPool {
       _isLeased = false;
       _isPrewarmLoadInFlight = true;
 
-      final isSsoUrl = warmUrl.contains('/api/v1/mobile/web/auth');
-      final headers = _buildAuthHeaders(session, targetUri: uri, includeCookie: !isSsoUrl);
+      final headers = _buildAuthHeaders(session, targetUri: uri, includeCookie: false);
       await ctrl.loadRequest(uri, headers: headers);
     } catch (e) {
       _isPrewarmLoadInFlight = false;
@@ -904,7 +906,7 @@ class _OdooWarmWebViewPool {
   Map<String, String> _buildAuthHeaders(
     OdooSession? session, {
     required Uri targetUri,
-    bool includeCookie = true,
+    bool includeCookie = false,
   }) {
     final baseUrl = odooApiClient.baseUrl.isNotEmpty
         ? odooApiClient.baseUrl
@@ -912,7 +914,7 @@ class _OdooWarmWebViewPool {
     if (!isStrictSameOdooOrigin(targetUri, baseUrl)) {
       return <String, String>{};
     }
-    final headers = Map<String, String>.from(odooApiClient.authHeaders ?? <String, String>{});
+    final headers = buildWebViewAuthHeaders(session);
     if (includeCookie && session?.sessionId != null && session!.sessionId!.isNotEmpty) {
       headers['Cookie'] = 'session_id=${session.sessionId}';
     }
@@ -1000,8 +1002,11 @@ class _OdooWarmWebViewPool {
         if (bindToPoolCallbacks) {
           _isPrewarmLoadInFlight = false;
         }
-        if (_isMainOdooClientUrl(url)) {
-          OdooWebViewScreen.hasSsoAuthenticated = true;
+        if (_isMainOdooClientUrl(url) && !isOdooLoginRedirectUrl(url)) {
+          OdooWebViewScreen.markSsoAuthenticated(
+            odooApiClient.session,
+            baseUrl: odooApiClient.baseUrl,
+          );
           if (bindToPoolCallbacks) {
             _poolSsoRecoveryAttempts = 0;
             if (url.contains('/web') || url.contains('/odoo')) {
@@ -1024,7 +1029,7 @@ class _OdooWarmWebViewPool {
           return;
         }
 
-        owner?._onControllerPageFinished(url);
+        await owner?._onControllerPageFinished(url);
 
         final dark = owner != null ? owner._isDarkTheme : _lastIsDark;
         await _injectOptimizationCssIntoController(controller, isDark: dark);
@@ -1079,7 +1084,8 @@ class _OdooWarmWebViewPool {
       },
     );
 
-    // Chạy song song toàn bộ cấu hình Platform Channel & đồng bộ Cookie nhằm triệt tiêu độ trễ tuần tự ~90ms
+    // Chạy song song toàn bộ cấu hình Platform Channel; xóa cookie cũ trước lần SSO đầu tiên
+    // để ngăn WKHTTPCookieStore giữ session_id cũ gây lỗi 400 Invalid CSRF token.
     final setupTasks = <Future<void>>[
       controller.setJavaScriptMode(JavaScriptMode.unrestricted),
       controller.setBackgroundColor(themeBgColor),
@@ -1090,22 +1096,15 @@ class _OdooWarmWebViewPool {
     final effectiveBaseUrl = odooApiClient.baseUrl.isNotEmpty
         ? odooApiClient.baseUrl
         : (session?.baseUrl ?? '');
-    if (session?.sessionId != null &&
-        session!.sessionId!.isNotEmpty &&
-        uriForCookie.host.isNotEmpty &&
-        isStrictSameOdooOrigin(uriForCookie, effectiveBaseUrl)) {
+    if (uriForCookie.path.contains('/api/v1/mobile/web/auth') ||
+        !OdooWebViewScreen.isSsoAuthenticatedFor(
+          session,
+          baseUrl: effectiveBaseUrl,
+        )) {
       setupTasks.add(
-        WebViewCookieManager()
-            .setCookie(
-              WebViewCookie(
-                name: 'session_id',
-                value: session.sessionId!,
-                domain: uriForCookie.host,
-                path: '/',
-              ),
-            )
-            .catchError((Object cookieErr) {
-          debugPrint('[VCLOUD_WEBVIEW] Lỗi đồng bộ cookie: $cookieErr');
+        WebViewCookieManager().clearCookies().catchError((Object cookieErr) {
+          debugPrint('[VCLOUD_WEBVIEW] Lỗi xóa cookie cũ: $cookieErr');
+          return false;
         }),
       );
     }
@@ -1143,8 +1142,34 @@ class OdooWebViewScreen extends ConsumerStatefulWidget {
   final String title;
 
   /// Biến cờ tĩnh ghi nhận WebView đã được xác thực SSO thành công trong phiên làm việc.
-  /// Khi đã có session cookie, các lần tải trang sau không cần redirect qua SSO bridge, giúp tiết kiệm round-trip mạng.
-  static bool hasSsoAuthenticated = false;
+  /// Gắn theo khóa `baseUrl|db|uid` để đổi tài khoản/server không dùng nhầm cookie cũ.
+  static bool _hasSsoAuthenticated = false;
+  static String? _ssoSessionKey;
+
+  static bool get hasSsoAuthenticated => _hasSsoAuthenticated;
+  static set hasSsoAuthenticated(bool value) {
+    _hasSsoAuthenticated = value;
+    if (!value) {
+      _ssoSessionKey = null;
+    }
+  }
+
+  static String? sessionKeyFor(OdooSession? session, {String baseUrl = ''}) {
+    if (session == null) return null;
+    final effectiveBase = baseUrl.isNotEmpty ? baseUrl.trim() : session.baseUrl.trim();
+    return '$effectiveBase|${session.db.trim()}|${session.uid}';
+  }
+
+  static void markSsoAuthenticated(OdooSession? session, {String baseUrl = ''}) {
+    _hasSsoAuthenticated = true;
+    _ssoSessionKey = sessionKeyFor(session, baseUrl: baseUrl);
+  }
+
+  static bool isSsoAuthenticatedFor(OdooSession? session, {String baseUrl = ''}) {
+    if (!_hasSsoAuthenticated) return false;
+    if (_ssoSessionKey == null) return true;
+    return _ssoSessionKey == sessionKeyFor(session, baseUrl: baseUrl);
+  }
 
   /// Biến cờ tĩnh cho phép can thiệp loại mạng trong unit/widget test
   @visibleForTesting
@@ -1529,7 +1554,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
         final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(
           session,
           targetUri: uri,
-          includeCookie: !fallbackUrl.contains('/api/v1/mobile/web/auth'),
+          includeCookie: false,
         );
         _startNetworkTimeoutWatchers();
         await controller.loadRequest(uri, headers: headers);
@@ -1741,7 +1766,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     }
   }
 
-  void _onControllerPageFinished(String url) {
+  Future<void> _onControllerPageFinished(String url) async {
     _cancelNetworkTimeoutWatchers();
     final elapsed = _loadStopwatch?.elapsedMilliseconds;
     _loadStopwatch?.stop();
@@ -1786,6 +1811,36 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       _OdooWarmWebViewPool.instance._isOwlReady = false;
       unawaited(_recoverFromLoginRedirect(session));
       return;
+    }
+    if (!url.contains('/api/v1/mobile/web/auth') &&
+        !_isPoppingRoute &&
+        !_isSteppingBackInWebView &&
+        _ssoRecoveryAttempts < 2 &&
+        session != null &&
+        session.accessToken.isNotEmpty &&
+        _controller != null) {
+      try {
+        final rawText = await _controller!.runJavaScriptReturningResult('''
+          (function() {
+            try {
+              if (document.querySelector('.o_web_client')) return '';
+              return (document.body && document.body.innerText) ? document.body.innerText.slice(0, 600) : '';
+            } catch (e) {
+              return '';
+            }
+          })()
+        ''');
+        if (!mounted || _isPoppingRoute) return;
+        if (isOdooCsrfOrSessionErrorPage(rawText.toString())) {
+          debugPrint('[VCLOUD_WEBVIEW] 🔄 Phát hiện lỗi 400 Invalid CSRF/Session -> Tự động SSO lại');
+          _pendingPrewarmTargetUrl = null;
+          _ssoRecoveryAttempts++;
+          OdooWebViewScreen.hasSsoAuthenticated = false;
+          _OdooWarmWebViewPool.instance._isOwlReady = false;
+          unawaited(_recoverFromLoginRedirect(session));
+          return;
+        }
+      } catch (_) {}
     }
     if (!isOdooTechnicalRedirectForPop(url)) {
       _ssoRecoveryAttempts = 0;
@@ -1840,11 +1895,10 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     }
     final fallbackUrl = _buildTargetUrl();
     final fallbackUri = Uri.parse(fallbackUrl);
-    final isSsoUrl = fallbackUrl.contains('/api/v1/mobile/web/auth');
     final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(
       odooApiClient.session,
       targetUri: fallbackUri,
-      includeCookie: !isSsoUrl,
+      includeCookie: false,
     );
     _startNetworkTimeoutWatchers();
     await controller.loadRequest(fallbackUri, headers: headers);
@@ -2079,11 +2133,10 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     }
     final newUrl = _buildTargetUrl();
     final newUri = Uri.parse(newUrl);
-    final isSsoUrl = newUrl.contains('/api/v1/mobile/web/auth');
     final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(
       odooApiClient.session,
       targetUri: newUri,
-      includeCookie: !isSsoUrl,
+      includeCookie: false,
     );
     await controller.loadRequest(newUri, headers: headers);
   }
@@ -2230,11 +2283,10 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       }
 
       debugPrint('[VCLOUD_WEBVIEW] Nạp trang qua loadRequest: uri=${sanitizeUrlForLog(uri.toString())}');
-      final isSsoUrl = fullUrl.contains('/api/v1/mobile/web/auth');
       final headers = _OdooWarmWebViewPool.instance._buildAuthHeaders(
         currentSession,
         targetUri: uri,
-        includeCookie: !isSsoUrl,
+        includeCookie: false,
       );
       await controller.loadRequest(uri, headers: headers);
     } catch (e, stack) {
@@ -2346,6 +2398,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
           }
         });
       } else {
+        final hadError = _hasError;
         _progressNotifier.value = 0.15;
         setState(() {
           _isLoading = true;
@@ -2354,9 +2407,22 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
           _hasError = false;
           _errorMessage = null;
         });
+        final ctrl = _controller;
+        final session = odooApiClient.session;
+        final currentUrl = await ctrl?.currentUrl();
+        if (ctrl != null &&
+            session != null &&
+            session.accessToken.isNotEmpty &&
+            (hadError || (currentUrl != null && isOdooLoginRedirectUrl(currentUrl)))) {
+          _ssoRecoveryAttempts = 0;
+          OdooWebViewScreen.hasSsoAuthenticated = false;
+          _OdooWarmWebViewPool.instance._isOwlReady = false;
+          await _recoverFromLoginRedirect(session);
+          return;
+        }
         // Giữ nguyên HTTP Disk Cache của gói 10MB JS/CSS immutable để tải lại nhanh (~1s thay vì ~8.8s).
         // Nếu có lỗi CSS hỏng, cơ chế Self-Healing trong onPageFinished vẫn tự động clearCache() riêng.
-        await _controller?.reload();
+        await ctrl?.reload();
       }
     } catch (e) {
       debugPrint('[VCLOUD_WEBVIEW] _handleReload error: $e');
@@ -2941,6 +3007,35 @@ String? normalizeWebViewUrlForComparison(String? raw) {
   return s;
 }
 
+/// Xây dựng headers xác thực cho WebView `loadRequest`.
+/// Tuyệt đối không gắn `Cookie: session_id=...` thủ công vì trên iOS WKWebView
+/// header `Cookie` ghi đè `WKHTTPCookieStore` qua cả 303 redirect, gây lỗi 400 Invalid CSRF token.
+@visibleForTesting
+Map<String, String> buildWebViewAuthHeaders(OdooSession? session) {
+  final headers = Map<String, String>.from(
+    odooApiClient.authHeaders ?? <String, String>{},
+  );
+  if (session != null && session.accessToken.isNotEmpty) {
+    headers.putIfAbsent('Authorization', () => 'Bearer ${session.accessToken}');
+    if (session.db.isNotEmpty) {
+      headers.putIfAbsent('X-Odoo-Database', () => session.db);
+    }
+  }
+  headers.remove('Cookie');
+  headers.remove('cookie');
+  return headers;
+}
+
+/// Nhận diện trang lỗi 400 Session expired / Invalid CSRF token của Odoo để tự động SSO lại.
+@visibleForTesting
+bool isOdooCsrfOrSessionErrorPage(String pageText) {
+  final lower = pageText.toLowerCase();
+  if (lower.isEmpty) return false;
+  return lower.contains('invalid csrf token') ||
+      lower.contains('session expired (invalid csrf') ||
+      (lower.contains('400:') && lower.contains('csrf'));
+}
+
 /// Nhận diện URL trang đăng nhập / chọn DB của hệ thống (không tính cầu SSO /api/v1/mobile/web/auth)
 bool isOdooLoginRedirectUrl(String url) {
   if (url.isEmpty) return false;
@@ -3046,14 +3141,11 @@ String buildTargetWebViewUrl({
       }
     }
 
-    // Tối ưu Cache Fast-Path (Đặc biệt cho mạng 3G/4G): Nếu WebView đã xác thực SSO
-    // HOẶC đã có sẵn Odoo session_id cookie hợp lệ từ phiên đăng nhập,
-    // đi thẳng tới URL đích (đã có ?db=...), triệt tiêu hoàn toàn round-trip 303 Redirect qua SSO bridge.
-    final hasValidSessionCookie = session != null &&
-        session.sessionId != null &&
-        session.sessionId!.isNotEmpty;
+    // Tối ưu Cache Fast-Path: Chỉ bỏ qua SSO bridge khi chính WebView hiện tại đã xác thực SSO
+    // cho đúng (baseUrl, db, uid). Tuyệt đối không dùng session.sessionId để bỏ qua SSO vì
+    // web session có thể đã hết hạn trên server hoặc chưa đồng bộ vào WKHTTPCookieStore, dẫn tới lỗi CSRF 400.
     if (useDirectUrlIfAuthenticated &&
-        (OdooWebViewScreen.hasSsoAuthenticated || hasValidSessionCookie) &&
+        OdooWebViewScreen.isSsoAuthenticatedFor(session, baseUrl: base) &&
         session != null &&
         !session.isExpired) {
       return resolveAbsolute(target);

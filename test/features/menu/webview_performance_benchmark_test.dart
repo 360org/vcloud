@@ -92,6 +92,12 @@ void main() {
 
     // Case 6: Direct Fast-Path (SWR/Cookie Bypass) không qua SSO Bridge
     test('Case 6: buildTargetWebViewUrl Direct Cookie Fast-Path Latency', () {
+      OdooWebViewScreen.markSsoAuthenticated(
+        session,
+        baseUrl: 'http://192.168.1.100:1900',
+      );
+      addTearDown(OdooWebViewScreen.resetSso);
+
       const iterations = 1000;
       final sw = Stopwatch()..start();
       for (int i = 0; i < iterations; i++) {
@@ -223,6 +229,12 @@ void main() {
 
     // Case 13: Direct Fast-Path (SWR/Cookie Bypass) on Mobile Cellular Networks
     test('Case 13: Direct Cookie Fast-Path eliminates 303 SSO Redirect round-trip', () {
+      OdooWebViewScreen.markSsoAuthenticated(
+        session,
+        baseUrl: 'http://192.168.1.100:1900',
+      );
+      addTearDown(OdooWebViewScreen.resetSso);
+
       final sw = Stopwatch()..start();
       const iterations = 5000;
       for (int i = 0; i < iterations; i++) {
@@ -256,6 +268,12 @@ void main() {
 
     // Case 15: Weak Network Fallback Target & Offline URL Construction
     test('Case 15: Weak Network Fallback Target & Offline URL Construction', () {
+      OdooWebViewScreen.markSsoAuthenticated(
+        session,
+        baseUrl: 'http://192.168.1.100:1900',
+      );
+      addTearDown(OdooWebViewScreen.resetSso);
+
       const rawTarget = '/web#action=320&cids=1';
       final formattedUrl = buildTargetWebViewUrl(
         rawUrl: rawTarget,
