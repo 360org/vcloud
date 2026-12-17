@@ -2882,7 +2882,7 @@ class _ChatV2AttachmentImageState extends State<ChatV2AttachmentImage> {
     }
 
     if (_loading) {
-      return Container(
+      final loadingBox = Container(
         height: widget.height ?? 160,
         width: widget.width ?? 220,
         decoration: BoxDecoration(
@@ -2899,6 +2899,16 @@ class _ChatV2AttachmentImageState extends State<ChatV2AttachmentImage> {
           ),
         ),
       );
+      if (widget.imageOverlay != null) {
+        return Stack(
+          alignment: Alignment.bottomRight,
+          children: [
+            loadingBox,
+            widget.imageOverlay!,
+          ],
+        );
+      }
+      return loadingBox;
     }
 
     return widget.fallback;

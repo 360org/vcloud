@@ -124,42 +124,49 @@ class ChatV2ChannelLocalCache {
   static void resetUnreadDeltaSinceMeta() {
     _unreadDeltaSinceMeta = 0;
   }
-  static bool _hasPendingLocalMessage(String channelId) {
-    final cachedMsgs = ChatV2MessageLocalCache.get(channelId);
-    if (cachedMsgs == null || cachedMsgs.isEmpty) return false;
-    return cachedMsgs.any((m) => m.status == 'pending');
+  static final Set<String> _recentlyDeletedChannelIds = {};
+
+  static void markMessageDeleted(String channelId) {
+    if (channelId.isNotEmpty) {
+      _recentlyDeletedChannelIds.add(channelId);
+    }
+  }
+
+  static bool _shouldPreferLocalPreview(ChatV2Channel local, ChatV2Channel api) {
+    if (_recentlyDeletedChannelIds.contains(local.id)) return false;
+    if (local.lastMessage == null || local.lastMessage!.trim().isEmpty) return false;
+    if (local.lastMessageDate == null) return false;
+    if (api.lastMessageDate == null) return true;
+    return local.lastMessageDate!.toUtc().isAfter(api.lastMessageDate!.toUtc());
   }
 
   static String? _mergeLastMessage(ChatV2Channel local, ChatV2Channel api) {
-    // Chỉ giữ preview local khi đang có tin nhắn pending (chưa lên server) mới hơn.
-    // Mọi trường hợp khác (kể cả vừa xóa/gỡ tin mới nhất làm thời gian lùi về tin cũ),
-    // dữ liệu từ Server (api) luôn là Source of Truth.
     if (api.lastMessage == null || api.lastMessage!.trim().isEmpty) {
-      if (_hasPendingLocalMessage(local.id)) return local.lastMessage;
-      return api.lastMessage;
+      if (_recentlyDeletedChannelIds.contains(local.id)) return api.lastMessage;
+      return local.lastMessage;
     }
     if (local.lastMessage == null || local.lastMessage!.trim().isEmpty) {
       return api.lastMessage;
     }
-    if (_hasPendingLocalMessage(local.id) &&
-        local.lastMessageDate != null &&
-        api.lastMessageDate != null &&
-        local.lastMessageDate!.toUtc().isAfter(api.lastMessageDate!.toUtc())) {
+    if (_shouldPreferLocalPreview(local, api)) {
       return local.lastMessage;
     }
     return api.lastMessage;
   }
 
   static DateTime? _mergeLastMessageDate(ChatV2Channel local, ChatV2Channel api) {
+    final isDeleted = _recentlyDeletedChannelIds.contains(local.id);
     final cachedMsgs = ChatV2MessageLocalCache.get(local.id);
-    final hasPending = _hasPendingLocalMessage(local.id);
-    final cachedDate = (hasPending && cachedMsgs != null && cachedMsgs.isNotEmpty)
+    final cachedDate = (!isDeleted && cachedMsgs != null && cachedMsgs.isNotEmpty)
         ? cachedMsgs.first.createdAt
         : null;
 
     final localDate = cachedDate ?? local.lastMessageDate;
-    if (api.lastMessageDate == null) return localDate;
-    if (hasPending &&
+    if (api.lastMessageDate == null) return isDeleted ? null : localDate;
+    if (local.lastMessage == null || local.lastMessage!.trim().isEmpty) {
+      return api.lastMessageDate ?? localDate;
+    }
+    if (!isDeleted &&
         localDate != null &&
         localDate.toUtc().isAfter(api.lastMessageDate!.toUtc())) {
       return localDate;
@@ -714,7 +721,7 @@ class ChatV2ChannelLocalCache {
         }
         final localDate = localExisting.lastMessageDate;
         final apiDate = resolvedChannel.lastMessageDate;
-        if (_hasPendingLocalMessage(c.id) &&
+        if (!_recentlyDeletedChannelIds.contains(c.id) &&
             localDate != null &&
             (apiDate == null || localDate.toUtc().isAfter(apiDate.toUtc()))) {
           resolvedChannel = resolvedChannel.copyWith(
@@ -725,6 +732,16 @@ class ChatV2ChannelLocalCache {
             unreadCount: (localExisting.unreadCount > resolvedChannel.unreadCount)
                 ? localExisting.unreadCount
                 : resolvedChannel.unreadCount,
+          );
+        } else if (!_recentlyDeletedChannelIds.contains(c.id) &&
+            (resolvedChannel.lastMessage == null ||
+                resolvedChannel.lastMessage!.trim().isEmpty) &&
+            localExisting.lastMessage != null &&
+            localExisting.lastMessage!.trim().isNotEmpty) {
+          resolvedChannel = resolvedChannel.copyWith(
+            lastMessage: localExisting.lastMessage,
+            lastMessageAuthorId: localExisting.lastMessageAuthorId ?? resolvedChannel.lastMessageAuthorId,
+            lastMessageAuthorName: localExisting.lastMessageAuthorName ?? resolvedChannel.lastMessageAuthorName,
           );
         }
       }
