@@ -460,10 +460,10 @@ class _GreetingHeader extends ConsumerWidget {
     final percent = isCompleted ? 100 : (rawProgress * 100).floor().clamp(0, 99);
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : AppColors.surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark
               ? Colors.white.withValues(alpha: 0.12)
@@ -471,9 +471,9 @@ class _GreetingHeader extends ConsumerWidget {
         ),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x0A0F172A),
-            blurRadius: 24,
-            offset: Offset(0, 12),
+            color: Color(0x080F172A),
+            blurRadius: 16,
+            offset: Offset(0, 6),
           ),
         ],
       ),
@@ -490,23 +490,34 @@ class _GreetingHeader extends ConsumerWidget {
                   displayName: displayName,
                   email: email,
                   avatarUrl: avatarUrl,
-                  size: 48,
+                  size: 46,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${greetingForHour()}, $displayName',
+                      greetingForHour(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.caption.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: isDark ? AppColors.darkTextMuted : AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      displayName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface,
-                        fontSize: 19,
+                        fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        height: 1.12,
+                        height: 1.18,
                       ),
                     ),
                     if (jobAndCompany != null) ...[
@@ -522,10 +533,10 @@ class _GreetingHeader extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
                       today,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.caption.copyWith(
                         color: isDark ? AppColors.darkTextMuted : AppColors.textSecondary,
@@ -535,7 +546,7 @@ class _GreetingHeader extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               if (!isPortal) ...[
                 PressableScale(
                   onTap: () {
@@ -557,7 +568,7 @@ class _GreetingHeader extends ConsumerWidget {
                     hasAttendance: hasAttendance,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
               ],
               PressableScale(
                 onTap: onNotificationsTap,
@@ -565,17 +576,17 @@ class _GreetingHeader extends ConsumerWidget {
                   clipBehavior: Clip.none,
                   children: [
                     Container(
-                      width: 42,
-                      height: 42,
+                      width: 36,
+                      height: 36,
                       decoration: BoxDecoration(
                         color: AppColors.soft(AppColors.primary),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(11),
                       ),
                       child: notificationsLoading
                           ? const Center(
                               child: SizedBox(
-                                width: 16,
-                                height: 16,
+                                width: 15,
+                                height: 15,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                   color: AppColors.primary,
@@ -585,13 +596,13 @@ class _GreetingHeader extends ConsumerWidget {
                           : Icon(
                               isPortal ? LucideIcons.bell : LucideIcons.clock,
                               color: AppColors.primary,
-                              size: 20,
+                              size: 18,
                             ),
                     ),
                     if (notificationCount > 0)
                       Positioned(
                         top: -5,
-                        right: -6,
+                        right: -5,
                         child: UnreadBadge(
                           count: notificationCount,
                           compact: true,
@@ -2056,31 +2067,31 @@ class _PresenceIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!hasAttendance) {
       return Container(
-        width: 42,
-        height: 42,
-        padding: const EdgeInsets.all(12),
+        width: 36,
+        height: 36,
+        padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: AppColors.soft(AppColors.textMuted),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(11),
           border: Border.all(color: AppColors.textMuted.withValues(alpha: 0.2)),
         ),
         child: const Center(
           child: Icon(
             LucideIcons.lock,
             color: AppColors.textMuted,
-            size: 16,
+            size: 15,
           ),
         ),
       );
     }
     final color = isOnline ? AppColors.success : AppColors.danger;
     return Container(
-      width: 42,
-      height: 42,
-      padding: const EdgeInsets.all(12),
+      width: 36,
+      height: 36,
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppColors.soft(color),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(11),
         border: Border.all(color: color.withValues(alpha: 0.16)),
       ),
       child: Center(
