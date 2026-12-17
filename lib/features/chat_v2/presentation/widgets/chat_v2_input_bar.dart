@@ -1923,28 +1923,41 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
     ChatV2Motion.showChatV2ModalSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
+        top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Drag handle pill
-              Container(
-                width: 38,
-                height: 4.5,
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(3),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildAttachmentActionButton(
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 10),
+                child: Text(
+                  'Phương tiện & tệp',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: ChatV2Colors.textMuted(isDark),
+                  ),
+                ),
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _buildAttachmentActionButton(
                       icon: LucideIcons.image,
                       accentColor: ChatV2Colors.accent(isDark),
                       label: 'Thư viện',
@@ -1954,7 +1967,9 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                       },
                       isDark: isDark,
                     ),
-                    _buildAttachmentActionButton(
+                  ),
+                  Expanded(
+                    child: _buildAttachmentActionButton(
                       icon: LucideIcons.camera,
                       accentColor: ChatV2Colors.info(isDark),
                       label: 'Máy ảnh',
@@ -1964,7 +1979,9 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                       },
                       isDark: isDark,
                     ),
-                    _buildAttachmentActionButton(
+                  ),
+                  Expanded(
+                    child: _buildAttachmentActionButton(
                       icon: LucideIcons.video,
                       accentColor: ChatV2Colors.info(isDark),
                       label: 'Video',
@@ -1974,7 +1991,9 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                       },
                       isDark: isDark,
                     ),
-                    _buildAttachmentActionButton(
+                  ),
+                  Expanded(
+                    child: _buildAttachmentActionButton(
                       icon: LucideIcons.fileText,
                       accentColor: ChatV2Colors.info(isDark),
                       label: 'Tài liệu',
@@ -1984,7 +2003,33 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                       },
                       isDark: isDark,
                     ),
-                    _buildAttachmentActionButton(
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: ChatV2Colors.border(isDark),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 10),
+                child: Text(
+                  'Tiện ích',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: ChatV2Colors.textMuted(isDark),
+                  ),
+                ),
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _buildAttachmentActionButton(
                       icon: LucideIcons.barChart2,
                       accentColor: ChatV2Colors.accent(isDark),
                       label: 'Bình chọn',
@@ -1998,7 +2043,9 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                       },
                       isDark: isDark,
                     ),
-                    _buildAttachmentActionButton(
+                  ),
+                  Expanded(
+                    child: _buildAttachmentActionButton(
                       icon: LucideIcons.mapPin,
                       accentColor: ChatV2Colors.warningAmber,
                       label: 'Vị trí',
@@ -2008,7 +2055,9 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                       },
                       isDark: isDark,
                     ),
-                    _buildAttachmentActionButton(
+                  ),
+                  Expanded(
+                    child: _buildAttachmentActionButton(
                       icon: LucideIcons.ticket,
                       accentColor: ChatV2Colors.info(isDark),
                       label: 'Tạo Ticket',
@@ -2018,10 +2067,10 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                       },
                       isDark: isDark,
                     ),
-                  ],
-                ),
+                  ),
+                  const Expanded(child: SizedBox.shrink()),
+                ],
               ),
-              const SizedBox(height: 10),
             ],
           ),
         ),
@@ -2041,9 +2090,9 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
         HapticFeedback.lightImpact();
         onTap();
       },
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2052,9 +2101,9 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
               height: 52,
               decoration: BoxDecoration(
                 color: accentColor.withValues(alpha: isDark ? 0.16 : 0.10),
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: accentColor.withValues(alpha: isDark ? 0.28 : 0.18),
+                  color: accentColor.withValues(alpha: isDark ? 0.24 : 0.16),
                   width: 1,
                 ),
               ),
@@ -2064,11 +2113,13 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
             const SizedBox(height: 8),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: ChatV2Colors.textSecondary(isDark),
+                color: ChatV2Colors.textPrimary(isDark),
               ),
             ),
           ],
