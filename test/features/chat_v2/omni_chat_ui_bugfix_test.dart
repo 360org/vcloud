@@ -1120,4 +1120,39 @@ void main() {
       );
     });
   });
+
+  group('BUG-31: Deleted Latest Message Preview Sync', () {
+    test('Server lastMessage overwrites newer stale local preview after deleting latest message', () {
+      ChatV2ChannelLocalCache.clear();
+      ChatV2MessageLocalCache.clear();
+
+      final staleLocal = ChatV2Channel(
+        id: '739226',
+        name: 'Ma Nguyễn Nhật Tân',
+        channelType: 'group',
+        isGroup: true,
+        lastMessage: '⚠️ Chưa gửi được ra Zalo: Không kết nối',
+        lastMessageDate: DateTime.utc(2026, 12, 17, 7, 2, 39),
+        lastMessageAuthorId: '6713',
+        lastMessageAuthorName: 'Ma Nguyễn Nhật Tân',
+      );
+      ChatV2ChannelLocalCache.set([staleLocal]);
+
+      final serverAfterDelete = ChatV2Channel(
+        id: '739226',
+        name: 'Ma Nguyễn Nhật Tân',
+        channelType: 'group',
+        isGroup: true,
+        lastMessage: '[Hình ảnh]',
+        lastMessageDate: DateTime.utc(2026, 12, 12, 3, 34, 2),
+        lastMessageAuthorId: '7735',
+        lastMessageAuthorName: 'Khách hàng',
+      );
+      ChatV2ChannelLocalCache.set([serverAfterDelete], mergeWithExisting: true);
+
+      final merged = ChatV2ChannelLocalCache.cached.firstWhere((c) => c.id == '739226');
+      expect(merged.lastMessage, '[Hình ảnh]');
+      expect(merged.lastMessageDate, DateTime.utc(2026, 12, 12, 3, 34, 2));
+    });
+  });
 }
