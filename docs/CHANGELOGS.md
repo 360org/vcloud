@@ -2,6 +2,20 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
+## [v2.9.41+209] — 2026-12-17 (Camera Hợp Nhất Chụp/Quay Kiểu Zalo, Bảng Đính Kèm 3×2, Đồng Bộ Xóa Tin & Tinh Chỉnh Unslop)
+
+- **[FEAT/CHAT-CAMERA] Màn Hình Camera Hợp Nhất Chạm Chụp / Nhấn Giữ Quay Video (`chat_v2_camera_screen.dart`, `chat_v2_input_bar.dart`, `pubspec.yaml`)**:
+  * Bổ sung package chính chủ `camera: ^0.11.1`; xây dựng `ChatV2CameraScreen` cho phép chạm để chụp ảnh và nhấn giữ nút chụp để quay video (tối đa 60 giây) kèm vòng tiến độ đỏ, bộ đếm `mm:ss`, bật/tắt/auto đèn flash, đổi camera trước/sau, chạm lấy nét và màn xem trước hỗ trợ bật/tắt tiếng trước khi gửi.
+  * Gộp `Máy ảnh` & `Video` thành 1 nút `Máy ảnh` duy nhất; thiết kế lại Bottom Sheet đính kèm thành lưới 3×2 (6 nút) phân 2 nhóm rõ ràng: *Phương tiện & tệp* (`Thư viện`, `Máy ảnh`, `Tài liệu`) và *Tiện ích* (`Bình chọn`, `Vị trí`, `Tạo Ticket`).
+  * Bổ sung `test/features/chat_v2/chat_v2_camera_and_attachment_sheet_test.dart`.
+- **[FIX/CHAT-SYNC-UI] Sửa Kẹt Preview Sau Khi Xóa/Gỡ Tin Nhắn & Tinh Chỉnh Unslop (`chat_v2_channels_controller.dart`, `chat_v2_messages_controller.dart`, `chat_v2_detail_screen.dart`, `chat_v2_list_screen.dart`, `chat_v2_message_item.dart`, `chat_v2_image_viewer_screen.dart`, `home_screen.dart`, `app_scaffold.dart`)**:
+  * Khắc phục lỗi preview danh sách giữ lại tin nhắn mới nhất đã xóa/thu hồi (`markMessageDeleted`, `BUG-31`), chuẩn hóa snippet ảnh `[Hình ảnh]` và hiển thị thông báo `"Bạn đã gỡ tin nhắn"`.
+  * Bảo toàn overlay timestamp khi ảnh đang loading (`chat_v2_empty_html_bubble_test.dart` Test 11), ẩn pill đen đè icon tải xuống trên thẻ ảnh fallback 404 kèm viền hairline 1px, đồng bộ hình học nút Tìm kiếm/Đóng trên AppBar Chat.
+  * Nâng cấp URL avatar lên `image_1024` + `FilterQuality.high` trong `ChatV2ImageViewerScreen` (`BUG-30`), khắc phục độ tương phản Status bar trên Home (`AnnotatedRegion`), tách lời chào để hiển thị trọn tên người dùng và dịch badge `99+` ở Bottom Bar không che icon Chat.
+- **[TEST/VERIFIED] Kiểm Định Toàn Bộ Bộ Test CI**:
+  * `flutter analyze --no-fatal-infos`: 0 errors, 0 warnings.
+  * `flutter test --exclude-tags=live-server`: **1.468/1.468 PASS**.
+
 ## [v2.9.41+208] — 2026-11-29 (Tối Ưu Hoá SSO WebView, Khắc Phục Mất Phiên & Tinh Chỉnh Giao Diện Theo Chuẩn Unslop & Codex Review)
 
 - **[UI/UNSLOP-POLISH] Tinh Chỉnh Toàn Diện Giao Diện 3 Đợt Theo Chuẩn Unslop (`app_theme.dart`, `ui_kit.dart`, `login_screen.dart`, `signup_screen.dart`, `home_screen.dart`, `attendance_screen.dart`, `timesheet_list_screen.dart`, `ticket_list_screen.dart`, `activity_center_screen.dart`, `profile_screen.dart`, `app_scaffold.dart`)**:
