@@ -732,7 +732,6 @@ class ChatV2MessageItem extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(
         minWidth: 140.0,
-        minHeight: 120.0,
         maxWidth: maxBubbleWidth,
         maxHeight: 380.0,
       ),
@@ -1143,7 +1142,23 @@ class ChatV2MessageItem extends StatelessWidget {
     int initialIndex = 0,
   }) {
     final fullUrl = att.resolveFullUrl(odooApiClient.absoluteUrl(''));
+    final cleanText = ChatV2Message.cleanHtml(message.content).trim();
+    final rawText = message.rawBody != null ? ChatV2Message.cleanHtml(message.rawBody!).trim() : '';
+    final hasCaption = cleanText.isNotEmpty || rawText.isNotEmpty;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final fallbackCard = _buildSimpleFilenameCard(context, isMine, att.name, attachment: att);
+    final Widget resolvedFallback = hasCaption
+        ? fallbackCard
+        : Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 32),
+            decoration: BoxDecoration(
+              color: isMine
+                  ? ChatV2Colors.outgoingBubble(isDark)
+                  : ChatV2Colors.incomingBubble(isDark),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: fallbackCard,
+          );
     final uniqueAttKey = att.id.isNotEmpty
         ? att.id
         : (att.url?.isNotEmpty == true ? att.url! : 'idx_$initialIndex');
@@ -1152,7 +1167,7 @@ class ChatV2MessageItem extends StatelessWidget {
     final imageWidget = ChatV2AttachmentImage(
       attachment: att,
       heroTag: heroTag,
-      fallback: fallbackCard,
+      fallback: resolvedFallback,
       width: width,
       height: height,
       fit: fit,
@@ -1191,10 +1206,6 @@ class ChatV2MessageItem extends StatelessWidget {
         );
       },
     );
-
-    final cleanText = ChatV2Message.cleanHtml(message.content).trim();
-    final rawText = message.rawBody != null ? ChatV2Message.cleanHtml(message.rawBody!).trim() : '';
-    final hasCaption = cleanText.isNotEmpty || rawText.isNotEmpty;
 
     if (hasCaption) {
       return Container(
