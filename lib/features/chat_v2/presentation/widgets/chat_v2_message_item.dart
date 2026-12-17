@@ -765,7 +765,63 @@ class ChatV2MessageItem extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (imageAttachments.isNotEmpty)
-                  _buildImageGalleryGrid(context, imageAttachments, isMine)
+                  _buildImageGalleryGrid(
+                    context,
+                    imageAttachments,
+                    isMine,
+                    singleImageOverlay: imageAttachments.length == 1
+                        ? Positioned(
+                            right: 8,
+                            bottom: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7.5,
+                                vertical: 3.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.6),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    timeStr,
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  if (isMine) ...[
+                                    const SizedBox(width: 4),
+                                    _buildStatusIcon(message.status, iconSize: 11),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          )
+                        : null,
+                    fallbackTimeRow: imageAttachments.length == 1
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                timeStr,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: ChatV2Colors.textMuted(isDark),
+                                ),
+                              ),
+                              if (isMine) ...[
+                                const SizedBox(width: 4),
+                                _buildStatusIcon(message.status),
+                              ],
+                            ],
+                          )
+                        : null,
+                  )
                 else if (message.isImageFilename)
                   _buildImageFilenameCard(context, isMine),
               ],
@@ -954,37 +1010,38 @@ class ChatV2MessageItem extends StatelessWidget {
                   ),
                 ),
               ),
-            Positioned(
-              right: 8,
-              bottom: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 7.5,
-                  vertical: 3.5,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      timeStr,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+            if (imageAttachments.length != 1)
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7.5,
+                    vertical: 3.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        timeStr,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
-                    if (isMine) ...[
-                      const SizedBox(width: 4),
-                      _buildStatusIcon(message.status, iconSize: 11),
+                      if (isMine) ...[
+                        const SizedBox(width: 4),
+                        _buildStatusIcon(message.status, iconSize: 11),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -1140,6 +1197,8 @@ class ChatV2MessageItem extends StatelessWidget {
     BoxFit fit = BoxFit.contain,
     List<ChatV2Attachment>? allImages,
     int initialIndex = 0,
+    Widget? imageOverlay,
+    Widget? fallbackTimeRow,
   }) {
     final fullUrl = att.resolveFullUrl(odooApiClient.absoluteUrl(''));
     final cleanText = ChatV2Message.cleanHtml(message.content).trim();
@@ -1150,14 +1209,27 @@ class ChatV2MessageItem extends StatelessWidget {
     final Widget resolvedFallback = hasCaption
         ? fallbackCard
         : Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 32),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
             decoration: BoxDecoration(
               color: isMine
                   ? ChatV2Colors.outgoingBubble(isDark)
                   : ChatV2Colors.incomingBubble(isDark),
               borderRadius: BorderRadius.circular(14),
+              border: isMine
+                  ? null
+                  : Border.all(color: ChatV2Colors.border(isDark)),
             ),
-            child: fallbackCard,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                fallbackCard,
+                if (fallbackTimeRow != null) ...[
+                  const SizedBox(height: 4),
+                  fallbackTimeRow,
+                ],
+              ],
+            ),
           );
     final uniqueAttKey = att.id.isNotEmpty
         ? att.id
@@ -1171,6 +1243,7 @@ class ChatV2MessageItem extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
+      imageOverlay: imageOverlay,
       onTap: () {
         if (onImageTap != null) {
           final cb = onImageTap!;
@@ -1226,8 +1299,10 @@ class ChatV2MessageItem extends StatelessWidget {
   Widget _buildImageGalleryGrid(
     BuildContext context,
     List<ChatV2Attachment> attachments,
-    bool isMine,
-  ) {
+    bool isMine, {
+    Widget? singleImageOverlay,
+    Widget? fallbackTimeRow,
+  }) {
     if (attachments.isEmpty) return const SizedBox.shrink();
     if (attachments.length == 1) {
       return _buildImageAttachment(
@@ -1237,6 +1312,8 @@ class ChatV2MessageItem extends StatelessWidget {
         fit: BoxFit.contain,
         allImages: attachments,
         initialIndex: 0,
+        imageOverlay: singleImageOverlay,
+        fallbackTimeRow: fallbackTimeRow,
       );
     }
 
@@ -2575,6 +2652,7 @@ class ChatV2AttachmentImage extends StatefulWidget {
     this.width,
     this.height,
     this.fit = BoxFit.contain,
+    this.imageOverlay,
   });
 
   final ChatV2Attachment attachment;
@@ -2584,6 +2662,7 @@ class ChatV2AttachmentImage extends StatefulWidget {
   final double? width;
   final double? height;
   final BoxFit fit;
+  final Widget? imageOverlay;
 
   static final Map<String, Uint8List> imageCache = {};
 
@@ -2789,7 +2868,15 @@ class _ChatV2AttachmentImageState extends State<ChatV2AttachmentImage> {
             borderRadius: BorderRadius.circular(hasCustomDimension ? 8 : 16),
           ),
           clipBehavior: Clip.antiAlias,
-          child: imageContent,
+          child: widget.imageOverlay != null
+              ? Stack(
+                  alignment: Alignment.bottomRight,
+                  children: [
+                    imageContent,
+                    widget.imageOverlay!,
+                  ],
+                )
+              : imageContent,
         ),
       );
     }
