@@ -2159,7 +2159,7 @@ class _ChannelListItem extends ConsumerWidget {
                         ),
                       ),
                     )
-                  else if (channel.isZaloOA)
+                  else if (channel.isAnyZalo)
                     Positioned(
                       right: -1,
                       bottom: -1,
