@@ -98,6 +98,35 @@ class ChatV2ImageViewerScreen extends StatefulWidget {
     );
   }
 
+  static final RegExp _thumbFieldRegex = RegExp(
+    r'\b(avatar|image)_(128|256|512)\b',
+  );
+  static final RegExp _thumbDimRegex = RegExp(
+    r'\b(128x128|256x256|512x512)\b',
+  );
+
+  /// Nâng cấp URL ảnh đại diện / thumbnail Odoo lên độ phân giải cao (`image_1024`)
+  /// để tránh bị vỡ hạt khi phóng to toàn màn hình.
+  static String upgradeToFullResUrl(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return url;
+
+    final upgradedText = trimmed
+        .replaceAll(_thumbFieldRegex, 'image_1024')
+        .replaceAll(_thumbDimRegex, '1024x1024');
+
+    final uri = Uri.tryParse(upgradedText);
+    if (uri != null && uri.path.contains('/api/v1/mobile/avatar/')) {
+      final params = Map<String, String>.from(uri.queryParameters);
+      final currentField = params['field'] ?? '';
+      if (currentField.isEmpty || _thumbFieldRegex.hasMatch(currentField)) {
+        params['field'] = 'image_1024';
+        return uri.replace(queryParameters: params).toString();
+      }
+    }
+    return upgradedText;
+  }
+
   @override
   State<ChatV2ImageViewerScreen> createState() => _ChatV2ImageViewerScreenState();
 }
@@ -241,9 +270,10 @@ class _ChatV2ImageViewerScreenState extends State<ChatV2ImageViewerScreen>
 
     _loadingIndices.add(index);
 
+    final upgradedUrl = ChatV2ImageViewerScreen.upgradeToFullResUrl(item.imageUrl);
     final key = (item.attachmentId != null && item.attachmentId!.isNotEmpty)
         ? 'att_${item.attachmentId!}'
-        : (item.imageUrl.isNotEmpty ? 'url_${item.imageUrl}' : null);
+        : (upgradedUrl.isNotEmpty ? 'url_$upgradedUrl' : null);
 
     final cached = key != null
         ? (LocalAttachmentCache.get(key) ??
@@ -852,6 +882,7 @@ class _ChatV2ImageViewerScreenState extends State<ChatV2ImageViewerScreen>
         width: double.infinity,
         height: double.infinity,
         fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
         gaplessPlayback: true,
         errorBuilder: (context, error, stackTrace) => _buildNetworkOrError(item),
       );
@@ -873,7 +904,7 @@ class _ChatV2ImageViewerScreenState extends State<ChatV2ImageViewerScreen>
   }
 
   Widget _buildNetworkOrError(ChatV2ImageItem item) {
-    final cleanUrl = _upgradeToFullRes(item.imageUrl.trim());
+    final cleanUrl = ChatV2ImageViewerScreen.upgradeToFullResUrl(item.imageUrl.trim());
     if (cleanUrl.isNotEmpty && (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://'))) {
       if (kIsWeb) {
         final htmlImg = buildHtmlNetworkImage(url: cleanUrl, fit: BoxFit.contain);
@@ -884,20 +915,13 @@ class _ChatV2ImageViewerScreenState extends State<ChatV2ImageViewerScreen>
         width: double.infinity,
         height: double.infinity,
         fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
         headers: odooApiClient.authHeaders,
         gaplessPlayback: true,
         errorBuilder: (context, error, stackTrace) => _buildError(),
       );
     }
     return _buildError();
-  }
-
-  static String _upgradeToFullRes(String url) {
-    if (url.isEmpty) return url;
-    return url
-        .replaceAll('avatar_128', 'image_1024')
-        .replaceAll('field=avatar_128', 'field=image_1024')
-        .replaceAll('128x128', '1024x1024');
   }
 
   Widget _buildError() {

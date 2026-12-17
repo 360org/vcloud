@@ -1836,10 +1836,6 @@ BoxDecoration _cardDecoration(BuildContext context, {double radius = 22}) {
 
 /// Chuyển đổi avatar URL thumbnail (avatar_128, 128x128) thành độ phân giải cao (image_1024) khi xem phóng to
 String _toHighResAvatarUrl(String url) {
-  if (url.isEmpty) return url;
-  return url
-      .replaceAll('avatar_128', 'image_1024')
-      .replaceAll('field=avatar_128', 'field=image_1024')
-      .replaceAll('128x128', '1024x1024');
+  return ChatV2ImageViewerScreen.upgradeToFullResUrl(url);
 }
 
