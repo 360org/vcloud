@@ -16,6 +16,7 @@ import 'package:record/record.dart';
 import '../../../../core/api/odoo_api_client.dart';
 import '../../application/chat_v2_channels_controller.dart';
 import '../../data/models/chat_v2_channel.dart';
+import '../screens/chat_v2_camera_screen.dart';
 import '../theme/chat_v2_theme.dart';
 import 'chat_v2_create_poll_sheet.dart';
 
@@ -1468,109 +1469,26 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
     }
   }
 
-  Future<void> _handlePickVideo(ImageSource source) async {
+  /// Mở màn hình Camera hợp nhất kiểu Messenger / Zalo:
+  /// - Chạm nút chụp: chụp ảnh
+  /// - Nhấn giữ nút chụp: quay video
+  Future<void> _handleOpenUnifiedCamera() async {
+    if (widget.isSending || _isUploading) return;
+
+    if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) {
+      await _handlePickImage(ImageSource.camera);
+      return;
+    }
+
     try {
-      Uint8List? bytes;
-      String? filePath;
-      int? fileSize;
-      String? filename;
-      String? mime;
-      final maxLimit = _maxDocumentSizeBytes;
+      final result = await ChatV2CameraScreen.open(context);
+      if (result == null || !mounted) return;
 
-      if (source == ImageSource.gallery) {
-        // ponytail: FilePicker an toàn hơn image_picker trên Android khi chọn video từ bộ nhớ
-        FilePickerResult? res;
-        try {
-          res = await FilePicker.platform.pickFiles(
-            type: FileType.video,
-            allowMultiple: false,
-            withData: kIsWeb,
-          );
-        } on PlatformException catch (pe) {
-          debugPrint('[ChatInputBar] FilePicker pick video primary failed: $pe');
-          try {
-            res = await FilePicker.platform.pickFiles(
-              type: FileType.video,
-              allowMultiple: false,
-              withData: true,
-            );
-          } catch (pe2) {
-            debugPrint('[ChatInputBar] FilePicker pick video fallback failed: $pe2');
-          }
-        } catch (e) {
-          debugPrint('[ChatInputBar] FilePicker pick video error: $e');
-        }
+      final file = result.file;
+      final sizeInBytes = await file.length();
 
-        if (res == null || res.files.isEmpty) return;
-
-        final f = res.files.single;
-        if (f.size > maxLimit) {
-          if (mounted) {
-            _showFileSizeExceededDialog(
-              context: context,
-              filename: f.name,
-              fileSizeBytes: f.size,
-              maxSizeBytes: maxLimit,
-            );
-          }
-          return;
-        }
-
-        final hasDiskPath = !kIsWeb && f.path != null && f.path!.isNotEmpty;
-        bytes = f.bytes;
-        if (hasDiskPath) {
-          filePath = f.path;
-          fileSize = f.size;
-        } else if (bytes == null && f.path != null && f.path!.isNotEmpty && !kIsWeb) {
-          try {
-            bytes = await File(f.path!).readAsBytes();
-          } catch (ioErr) {
-            debugPrint('[ChatInputBar] readAsBytes video failed: $ioErr');
-          }
-        }
-
-        if (hasDiskPath || bytes != null) {
-          final ext = f.extension?.toLowerCase() ?? 'mp4';
-          filename = f.name.isNotEmpty
-              ? f.name
-              : 'video_${DateTime.now().millisecondsSinceEpoch}.$ext';
-          mime = _guessMimeType(ext);
-          if (mime == 'application/octet-stream') {
-            mime = ext == 'mov' ? 'video/quicktime' : 'video/mp4';
-          }
-          fileSize ??= bytes?.length;
-        }
-      } else {
-        // source == ImageSource.camera: dùng máy ảnh quay video
-        XFile? file;
-        try {
-          file = await _picker.pickVideo(
-            source: ImageSource.camera,
-            maxDuration: const Duration(minutes: 10),
-          );
-        } on PlatformException catch (e) {
-          debugPrint('[ChatInputBar] pickVideo camera error: ${e.code} - ${e.message}');
-          if (mounted) {
-            final isNoActivity = e.code.toLowerCase().contains('activity') ||
-                (e.message?.toLowerCase().contains('activity') ?? false) ||
-                e.code == 'no_available_camera';
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  isNoActivity
-                      ? 'Không tìm thấy ứng dụng Máy ảnh trên thiết bị này'
-                      : 'Không thể mở trình quay video: ${e.message ?? e.code}',
-                ),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          }
-          return;
-        }
-
-        if (file == null) return;
-
-        final sizeInBytes = await file.length();
+      if (result.isVideo) {
+        final maxLimit = _maxDocumentSizeBytes;
         if (sizeInBytes > maxLimit) {
           if (mounted) {
             _showFileSizeExceededDialog(
@@ -1582,136 +1500,88 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
           }
           return;
         }
-
-        if (!kIsWeb && file.path.isNotEmpty) {
-          filePath = file.path;
-          fileSize = sizeInBytes;
-        } else {
-          bytes = await file.readAsBytes();
-          fileSize = bytes.length;
-        }
-        final ext = file.name.contains('.') ? file.name.split('.').last.toLowerCase() : 'mp4';
-        filename = file.name.isNotEmpty
+        final ext = file.name.contains('.')
+            ? file.name.split('.').last.toLowerCase()
+            : 'mp4';
+        final filename = file.name.isNotEmpty
             ? file.name
             : 'video_${DateTime.now().millisecondsSinceEpoch}.$ext';
-        mime = file.mimeType ?? (ext == 'mov' ? 'video/quicktime' : 'video/mp4');
-      }
+        final mime = file.mimeType ??
+            (ext == 'mov' ? 'video/quicktime' : 'video/mp4');
 
-      if ((bytes == null && filePath == null) || filename == null) return;
+        if (widget.onSendFile != null) {
+          setState(() => _isUploading = true);
+          try {
+            await widget.onSendFile!(
+              bytes: Uint8List(0),
+              filePath: file.path,
+              fileSize: sizeInBytes,
+              filename: filename,
+              mimetype: mime,
+            );
+          } finally {
+            if (mounted) setState(() => _isUploading = false);
+          }
+        }
+      } else {
+        if (sizeInBytes > maxImageSizeBytes) {
+          if (mounted) {
+            _showFileSizeExceededDialog(
+              context: context,
+              filename: file.name.isNotEmpty ? file.name : 'image.jpg',
+              fileSizeBytes: sizeInBytes,
+              maxSizeBytes: maxImageSizeBytes,
+            );
+          }
+          return;
+        }
 
-      if (mounted) {
-        setState(() {
-          _selectedBytes = bytes;
-          _selectedFilePath = filePath;
-          _selectedFileSize = fileSize;
-          _selectedFilename = filename;
-          _selectedMimetype = mime;
-          _isSelectedImage = false;
-          _isSelectedVideo = true;
-        });
+        Uint8List bytes = await file.readAsBytes();
+        if (bytes.length > 600 * 1024) {
+          try {
+            final compressed = await FlutterImageCompress.compressWithList(
+              bytes,
+              minWidth: 1600,
+              minHeight: 1600,
+              quality: 80,
+            );
+            if (compressed.isNotEmpty && compressed.length < bytes.length) {
+              bytes = compressed;
+            }
+          } catch (_) {}
+        }
+
+        final filename = file.name.isNotEmpty
+            ? file.name
+            : 'image_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        final mime = file.mimeType ?? 'image/jpeg';
+        final sendCallback = widget.onSendImage ?? widget.onSendFile;
+
+        if (sendCallback != null) {
+          setState(() => _isUploading = true);
+          try {
+            await sendCallback(
+              bytes: bytes,
+              filename: filename,
+              fileSize: bytes.length,
+              mimetype: mime,
+            );
+          } finally {
+            if (mounted) setState(() => _isUploading = false);
+          }
+        }
       }
     } catch (e, stack) {
-      debugPrint('[ChatInputBar] _handlePickVideo error: $e\n$stack');
+      debugPrint('[ChatInputBar] _handleOpenUnifiedCamera error: $e\n$stack');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Lỗi chọn video: $e'),
+            content: Text('Không thể xử lý ảnh/video từ máy ảnh: $e'),
             behavior: SnackBarBehavior.floating,
           ),
         );
       }
     }
-  }
-
-  void _showVideoSourcePickerSheet() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: ChatV2Colors.surface(isDark),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Gửi Video',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: ChatV2Colors.textPrimary(isDark),
-                ),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: const Icon(LucideIcons.camera, color: Color(0xFF6366F1), size: 20),
-                ),
-                title: Text(
-                  'Quay video mới',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
-                  ),
-                ),
-                subtitle: Text(
-                  'Sử dụng máy ảnh để quay video trực tiếp',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _handlePickVideo(ImageSource.camera);
-                },
-              ),
-              ListTile(
-                leading: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: const Icon(LucideIcons.video, color: Color(0xFF8B5CF6), size: 20),
-                ),
-                title: Text(
-                  'Chọn video từ thư viện',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
-                  ),
-                ),
-                subtitle: Text(
-                  'Tải lên video có sẵn trong bộ sưu tập',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _handlePickVideo(ImageSource.gallery);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   String _guessMimeType(String? ext) {
@@ -1975,19 +1845,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                       label: 'Máy ảnh',
                       onTap: () {
                         Navigator.pop(ctx);
-                        _handlePickImage(ImageSource.camera);
-                      },
-                      isDark: isDark,
-                    ),
-                  ),
-                  Expanded(
-                    child: _buildAttachmentActionButton(
-                      icon: LucideIcons.video,
-                      accentColor: ChatV2Colors.info(isDark),
-                      label: 'Video',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _showVideoSourcePickerSheet();
+                        _handleOpenUnifiedCamera();
                       },
                       isDark: isDark,
                     ),
@@ -2068,7 +1926,6 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                       isDark: isDark,
                     ),
                   ),
-                  const Expanded(child: SizedBox.shrink()),
                 ],
               ),
             ],
