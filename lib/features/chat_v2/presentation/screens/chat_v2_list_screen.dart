@@ -340,25 +340,12 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        // Action 1: Search [🔍]
+                        // Action 1: Search [🔍] — matched 36x36 rounded-square geometry with Action 2
                         Material(
-                          color: _isSearchExpanded
-                              ? (isDark ? Colors.white12 : ChatV2Colors.borderLight)
-                              : Colors.transparent,
-                          shape: const CircleBorder(),
-                          clipBehavior: Clip.antiAlias,
-                          child: IconButton(
-                            constraints: const BoxConstraints(
-                              minWidth: ChatV2Spacing.minTouchTarget,
-                              minHeight: ChatV2Spacing.minTouchTarget,
-                            ),
-                            icon: Icon(
-                              _isSearchExpanded ? LucideIcons.x : LucideIcons.search,
-                              size: isTablet ? 21 : 19,
-                              color: ChatV2Colors.textSecondary(isDark),
-                            ),
-                            tooltip: _isSearchExpanded ? 'Đóng tìm kiếm' : 'Tìm kiếm',
-                            onPressed: () {
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(isTablet ? 12 : 10),
+                            onTap: () {
                               setState(() {
                                 if (_isSearchExpanded) {
                                   _isSearchExpanded = false;
@@ -370,6 +357,33 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                 }
                               });
                             },
+                            child: SizedBox(
+                              width: ChatV2Spacing.minTouchTarget,
+                              height: ChatV2Spacing.minTouchTarget,
+                              child: Center(
+                                child: Tooltip(
+                                  message: _isSearchExpanded ? 'Đóng tìm kiếm' : 'Tìm kiếm',
+                                  child: Container(
+                                    width: isTablet ? 38 : 36,
+                                    height: isTablet ? 38 : 36,
+                                    decoration: BoxDecoration(
+                                      color: _isSearchExpanded
+                                          ? (isDark ? Colors.white12 : ChatV2Colors.surfaceSubtle(false))
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(isTablet ? 12 : 10),
+                                      border: _isSearchExpanded
+                                          ? Border.all(color: ChatV2Colors.border(isDark))
+                                          : null,
+                                    ),
+                                    child: Icon(
+                                      _isSearchExpanded ? LucideIcons.x : LucideIcons.search,
+                                      size: isTablet ? 20 : 18,
+                                      color: ChatV2Colors.textSecondary(isDark),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -2159,7 +2173,7 @@ class _ChannelListItem extends ConsumerWidget {
                         ),
                       ),
                     )
-                  else if (channel.isZaloOA)
+                  else if (channel.isAnyZalo)
                     Positioned(
                       right: -1,
                       bottom: -1,

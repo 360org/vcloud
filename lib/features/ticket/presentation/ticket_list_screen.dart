@@ -227,44 +227,29 @@ class _TicketHeader extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              border: isDark
-                  ? Border.all(color: Colors.white.withValues(alpha: 0.08))
-                  : null,
-              boxShadow: isDark
-                  ? [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ]
-                  : const [
-                      BoxShadow(
-                        color: Color(0x0D0F172A),
-                        blurRadius: 14,
-                        offset: Offset(0, 6),
-                      ),
-                    ],
+              color: isDark ? AppColors.darkSurface : AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isDark ? AppColors.darkBorder : AppColors.border,
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
                   LucideIcons.ticket,
-                  color: Color(0xFF00C83A),
+                  color: AppColors.primary,
                   size: 18,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   'Ticket',
                   style: TextStyle(
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
                     fontSize: 16,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -469,24 +454,8 @@ class _TicketTabButton extends StatelessWidget {
           height: 40,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            gradient: selected
-                ? LinearGradient(
-                    colors: [activeColor, activeColorDeep],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-            color: selected ? null : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: activeColor.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
+            color: selected ? activeColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             '$label · $count',
@@ -496,9 +465,10 @@ class _TicketTabButton extends StatelessWidget {
             style: TextStyle(
               color: selected
                   ? Colors.white
-                  : (isDark ? Colors.white70 : AppColors.textSecondary),
+                  : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
               fontSize: 13,
-              fontWeight: FontWeight.w900,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              fontFeatures: AppTextStyles.tabularFigures,
             ),
           ),
         ),
@@ -704,8 +674,8 @@ class _TicketCard extends StatelessWidget {
                               : AppColors.textSecondary)
                           : Theme.of(context).colorScheme.onSurface,
                       fontSize: 15,
-                      height: 1.2,
-                      fontWeight: FontWeight.w900,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
 
@@ -879,7 +849,7 @@ class _ReopenTicketButtonState extends ConsumerState<_ReopenTicketButton> {
               style: const TextStyle(
                 color: Color(0xFFD97706),
                 fontSize: 12,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -903,10 +873,10 @@ class _TicketPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.soft(color),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -920,7 +890,8 @@ class _TicketPill extends StatelessWidget {
             style: TextStyle(
               color: color,
               fontSize: 11,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
+              fontFeatures: AppTextStyles.tabularFigures,
             ),
           ),
         ],

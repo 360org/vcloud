@@ -124,37 +124,47 @@ class ChatV2ChannelLocalCache {
   static void resetUnreadDeltaSinceMeta() {
     _unreadDeltaSinceMeta = 0;
   }
-  static String? _mergeLastMessage(ChatV2Channel local, ChatV2Channel api) {
-    // Nếu 1 trong 2 bên rỗng, lấy bên còn lại có dữ liệu
-    if (local.lastMessage == null || local.lastMessage!.trim().isEmpty) return api.lastMessage;
-    if (api.lastMessage == null || api.lastMessage!.trim().isEmpty) return local.lastMessage;
-    if (local.lastMessageDate == null) return api.lastMessage;
-    if (api.lastMessageDate == null) return local.lastMessage;
+  static bool _hasPendingLocalMessage(String channelId) {
+    final cachedMsgs = ChatV2MessageLocalCache.get(channelId);
+    if (cachedMsgs == null || cachedMsgs.isEmpty) return false;
+    return cachedMsgs.any((m) => m.status == 'pending');
+  }
 
-    final localUtc = local.lastMessageDate!.toUtc();
-    final apiUtc = api.lastMessageDate!.toUtc();
-    if (apiUtc.isAfter(localUtc)) {
+  static String? _mergeLastMessage(ChatV2Channel local, ChatV2Channel api) {
+    // Chỉ giữ preview local khi đang có tin nhắn pending (chưa lên server) mới hơn.
+    // Mọi trường hợp khác (kể cả vừa xóa/gỡ tin mới nhất làm thời gian lùi về tin cũ),
+    // dữ liệu từ Server (api) luôn là Source of Truth.
+    if (api.lastMessage == null || api.lastMessage!.trim().isEmpty) {
+      if (_hasPendingLocalMessage(local.id)) return local.lastMessage;
       return api.lastMessage;
     }
-    return local.lastMessage;
+    if (local.lastMessage == null || local.lastMessage!.trim().isEmpty) {
+      return api.lastMessage;
+    }
+    if (_hasPendingLocalMessage(local.id) &&
+        local.lastMessageDate != null &&
+        api.lastMessageDate != null &&
+        local.lastMessageDate!.toUtc().isAfter(api.lastMessageDate!.toUtc())) {
+      return local.lastMessage;
+    }
+    return api.lastMessage;
   }
 
   static DateTime? _mergeLastMessageDate(ChatV2Channel local, ChatV2Channel api) {
-    // Nếu channel local có tin nhắn từ cache tin nhắn, lấy thời gian tin nhắn mới nhất
     final cachedMsgs = ChatV2MessageLocalCache.get(local.id);
-    final cachedDate = (cachedMsgs != null && cachedMsgs.isNotEmpty) ? cachedMsgs.first.createdAt : null;
+    final hasPending = _hasPendingLocalMessage(local.id);
+    final cachedDate = (hasPending && cachedMsgs != null && cachedMsgs.isNotEmpty)
+        ? cachedMsgs.first.createdAt
+        : null;
 
     final localDate = cachedDate ?? local.lastMessageDate;
-    if (local.lastMessage == null || local.lastMessage!.trim().isEmpty) return api.lastMessageDate ?? localDate;
-    if (api.lastMessage == null || api.lastMessage!.trim().isEmpty) return localDate ?? api.lastMessageDate;
-    if (localDate == null) return api.lastMessageDate;
     if (api.lastMessageDate == null) return localDate;
-
-    final localUtc = localDate.toUtc();
-    final apiUtc = api.lastMessageDate!.toUtc();
-    return apiUtc.isAfter(localUtc)
-        ? api.lastMessageDate
-        : localDate;
+    if (hasPending &&
+        localDate != null &&
+        localDate.toUtc().isAfter(api.lastMessageDate!.toUtc())) {
+      return localDate;
+    }
+    return api.lastMessageDate;
   }
 
   static ChatV2Channel? getPinnedDirectChannel(String id) => _pinnedDirectChannels[id];
@@ -704,7 +714,9 @@ class ChatV2ChannelLocalCache {
         }
         final localDate = localExisting.lastMessageDate;
         final apiDate = resolvedChannel.lastMessageDate;
-        if (localDate != null && (apiDate == null || localDate.toUtc().isAfter(apiDate.toUtc()))) {
+        if (_hasPendingLocalMessage(c.id) &&
+            localDate != null &&
+            (apiDate == null || localDate.toUtc().isAfter(apiDate.toUtc()))) {
           resolvedChannel = resolvedChannel.copyWith(
             lastMessage: localExisting.lastMessage ?? resolvedChannel.lastMessage,
             lastMessageDate: localDate,

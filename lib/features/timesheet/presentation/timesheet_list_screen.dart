@@ -712,10 +712,10 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
                           : 'Task cần làm hôm nay',
                       count: openTasks.length,
                       emptyText: hasFilterOrSearch
-                          ? 'Không tìm thấy task nào phù hợp bộ lọc.'
+                          ? 'Không tìm thấy công việc phù hợp bộ lọc.'
                           : (doneTasks.isNotEmpty
-                              ? 'Bạn đã hoàn thành ${doneTasks.length} task hôm nay 🎉'
-                              : 'Tuyệt vời! Bạn đã hoàn thành hết task hôm nay 🎉'),
+                              ? 'Bạn đã hoàn thành ${doneTasks.length} công việc hôm nay'
+                              : 'Bạn đã hoàn thành hết công việc hôm nay'),
                       tasks: openTasks,
                       done: false,
                       onTap: _showTaskDetail,
@@ -865,17 +865,13 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? (isDark ? const Color(0xFF0F172A) : Colors.white)
+              ? (isDark ? AppColors.darkSurfaceElevated : Colors.white)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
+          border: isSelected
+              ? Border.all(
+                  color: isDark ? AppColors.darkBorder : AppColors.border,
+                )
               : null,
         ),
         child: Row(
@@ -886,7 +882,7 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
               size: 16,
               color: isSelected
                   ? activeColor
-                  : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -896,10 +892,10 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13.5,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isSelected
-                      ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      ? (isDark ? Colors.white : AppColors.textPrimary)
+                      : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
                 ),
               ),
             ),
@@ -908,17 +904,18 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? activeColor.withValues(alpha: 0.15)
+                    ? activeColor.withValues(alpha: 0.14)
                     : (isDark
                         ? Colors.white.withValues(alpha: 0.08)
-                        : const Color(0xFFE2E8F0)),
+                        : AppColors.border),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
                 '$count',
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AppTextStyles.tabularFigures,
                   color: isSelected
                       ? activeColor
                       : (isDark
@@ -1113,44 +1110,29 @@ class _TimesheetHeader extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: isDark
-                ? Border.all(color: Colors.white.withValues(alpha: 0.08))
-                : null,
-            boxShadow: isDark
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.25),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : const [
-                    BoxShadow(
-                      color: Color(0x0D0F172A),
-                      blurRadius: 14,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
+            color: isDark ? AppColors.darkSurface : AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : AppColors.border,
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
                 LucideIcons.clock,
-                color: Color(0xFF00C83A),
+                color: AppColors.primary,
                 size: 18,
               ),
               const SizedBox(width: 8),
               Text(
                 'Timesheet',
                 style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
                   fontSize: 16,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -1160,21 +1142,10 @@ class _TimesheetHeader extends StatelessWidget {
           PressableScale(
             onTap: onAddTask,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF00C83A), Color(0xFF009D2E)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF00C83A).withValues(alpha: 0.35),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1185,7 +1156,7 @@ class _TimesheetHeader extends StatelessWidget {
                     'Tạo việc',
                     style: TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       fontSize: 13,
                     ),
                   ),
@@ -1316,8 +1287,7 @@ class _StopwatchCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final canSave = elapsed.inSeconds > 0;
     return GlassCard(
-      radius: 22,
-      glowColor: running ? const Color(0xFF00C83A) : null,
+      radius: 16,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1325,18 +1295,16 @@ class _StopwatchCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF00C83A).withValues(alpha: 0.15)
-                      : AppColors.soft(const Color(0xFF00C83A)),
-                  borderRadius: BorderRadius.circular(16),
+                  color: AppColors.soft(AppColors.primary, isDark: isDark),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   LucideIcons.timer,
-                  color: Color(0xFF00C83A),
-                  size: 22,
+                  color: AppColors.primary,
+                  size: 20,
                 ),
               ),
               const SizedBox(width: 12),
@@ -1344,26 +1312,29 @@ class _StopwatchCard extends StatelessWidget {
                 child: Text(
                   'Bộ đếm công việc',
                   style: TextStyle(
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
+                    color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               StatusPill(
                 label: running ? 'Đang chạy' : 'Sẵn sàng',
-                color: running ? AppColors.success : (isDark ? Colors.white60 : AppColors.textMuted),
+                color: running
+                    ? AppColors.success
+                    : (isDark ? AppColors.darkTextMuted : AppColors.textMuted),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Center(
             child: Text(
               Dates.hms(elapsed),
               style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
                 fontSize: 36,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
+                fontFeatures: AppTextStyles.tabularFigures,
                 height: 1,
               ),
             ),
@@ -1439,25 +1410,20 @@ class _TimesheetSummaryCard extends ConsumerWidget {
         final hoursText = hoursInt > 0 ? '${hoursInt}h ${minutesInt}m' : '${minutesInt}m';
 
         return GlassCard(
-          glowColor: const Color(0xFF00C83A),
-          radius: 18,
+          radius: 16,
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
               Container(
-                width: 50,
-                height: 50,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF00C83A), Color(0xFF009D2E)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
+                  color: AppColors.soft(AppColors.primary, isDark: isDark),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(LucideIcons.clock, color: Colors.white, size: 24),
+                child: const Icon(LucideIcons.clock, color: AppColors.primary, size: 22),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1469,31 +1435,39 @@ class _TimesheetSummaryCard extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: isDark ? Colors.white70 : AppColors.textSecondary,
+                        color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
                         fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       hoursText,
                       style: TextStyle(
-                        color: isDark ? Colors.white : AppColors.textPrimary,
+                        color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
                         fontSize: 22,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: AppTextStyles.tabularFigures,
                       ),
                     ),
                   ],
                 ),
               ),
-              GradientBadge(
-                label: '${summary.count} việc',
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF00C83A), Color(0xFF009D2E)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.soft(AppColors.primary, isDark: isDark),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                fontSize: 12,
+                child: Text(
+                  '${summary.count} việc',
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppTextStyles.tabularFigures,
+                  ),
+                ),
               ),
             ],
           ),
@@ -1619,19 +1593,8 @@ class _TaskSectionState extends State<_TaskSection> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF00C83A), Color(0xFF009D2E)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
+                          color: AppColors.primary,
                           borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF00C83A).withValues(alpha: 0.25),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1643,7 +1606,7 @@ class _TaskSectionState extends State<_TaskSection> {
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 13,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -1773,19 +1736,8 @@ class _TimesheetEntriesSection extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF00C83A), Color(0xFF009D2E)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF00C83A).withValues(alpha: 0.25),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1797,7 +1749,7 @@ class _TimesheetEntriesSection extends StatelessWidget {
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
@@ -4352,7 +4304,7 @@ class _TaskChatterSectionState extends ConsumerState<_TaskChatterSection> {
         setState(() {
           _localMessages = [newMsg, ...(_localMessages ?? const [])];
         });
-        showTopNotification(context, message: 'Đã gửi bình luận thành công!');
+        showTopNotification(context, message: 'Đã gửi bình luận thành công');
       }
     } catch (e) {
       if (mounted) {

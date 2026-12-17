@@ -1,8 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-/// VCloud design tokens — World360 green refresh with glassmorphism cards,
-/// per-feature gradient accents, and a clean mobile-first palette.
+/// VCloud design tokens — World360 brand green accent on calm neutral surfaces.
 /// Use these everywhere so the look stays consistent and is easy to retheme.
 class AppColors {
   AppColors._();
@@ -45,12 +44,12 @@ class AppColors {
   static const attendanceSoft = Color(0xFFEFFCF3);
 
   // ── Neutrals ───────────────────────────────────────────────────────────
-  static const bg = Color(0xFFF1F8F2);
+  static const bg = Color(0xFFF6F7F8);
   static const surface = Color(0xFFFFFFFF);
-  static const border = Color(0xFFE9EDF5);
-  static const textPrimary = Color(0xFF0F172A);
-  static const textSecondary = Color(0xFF64748B);
-  static const textMuted = Color(0xFF94A3B8);
+  static const border = Color(0xFFE5E7EB);
+  static const textPrimary = Color(0xFF111827);
+  static const textSecondary = Color(0xFF4B5563);
+  static const textMuted = Color(0xFF6B7280);
 
   // ── Glass effect ───────────────────────────────────────────────────────
   static const glassBg = Color(0x0FFFFFFF); // white 6%
@@ -58,13 +57,13 @@ class AppColors {
   static const glassBgDark = Color(0x0A000000); // black 4%
 
   // ── Dark mode tokens ───────────────────────────────────────────────────
-  static const darkBg = Color(0xFF0F1729);
-  static const darkSurface = Color(0xFF1A2340);
-  static const darkSurfaceElevated = Color(0xFF222E52);
-  static const darkBorder = Color(0xFF2A3A5C);
-  static const darkTextPrimary = Color(0xFFF1F5F9);
-  static const darkTextSecondary = Color(0xFF94A3B8);
-  static const darkTextMuted = Color(0xFF64748B);
+  static const darkBg = Color(0xFF111315);
+  static const darkSurface = Color(0xFF181A1D);
+  static const darkSurfaceElevated = Color(0xFF22252A);
+  static const darkBorder = Color(0xFF2A2E35);
+  static const darkTextPrimary = Color(0xFFEDEDED);
+  static const darkTextSecondary = Color(0xFFA1A1A6);
+  static const darkTextMuted = Color(0xFF85858B);
   static const darkGlassBg = Color(0x15FFFFFF); // white 8%
   static const darkGlassBorder = Color(0x20FFFFFF); // white 12%
 
@@ -135,40 +134,30 @@ class AppColors {
   static Color soft(Color c, {bool isDark = false}) =>
       Color.alphaBlend(c.withValues(alpha: isDark ? 0.18 : 0.12), isDark ? darkSurface : surface);
 
-  /// Colored glow shadow for elevated/branded elements.
-  static List<BoxShadow> glow(Color c, {double opacity = 0.35}) => [
-    BoxShadow(
-      color: c.withValues(alpha: opacity),
-      blurRadius: 22,
-      offset: const Offset(0, 10),
+  /// Neutral soft shadow for primary controls (replaces colored glow).
+  static List<BoxShadow> glow(Color c, {double opacity = 0.08}) => [
+    const BoxShadow(
+      color: Color(0x0D0F172A),
+      blurRadius: 10,
+      offset: Offset(0, 3),
     ),
   ];
 
-  /// Subtle glow for glass cards.
-  static List<BoxShadow> glassGlow(Color c, {double opacity = 0.15}) => [
-    BoxShadow(
-      color: c.withValues(alpha: opacity),
-      blurRadius: 24,
-      offset: const Offset(0, 8),
-    ),
+  /// Subtle neutral elevation for raised cards.
+  static List<BoxShadow> glassGlow(Color c, {double opacity = 0.06}) => [
     const BoxShadow(
-      color: Color(0x080F172A),
-      blurRadius: 8,
+      color: Color(0x0A0F172A),
+      blurRadius: 10,
       offset: Offset(0, 2),
     ),
   ];
 
-  /// Enhanced glow for premium elements
-  static List<BoxShadow> premiumGlow(Color c, {double opacity = 0.25}) => [
-    BoxShadow(
-      color: c.withValues(alpha: opacity),
-      blurRadius: 28,
-      offset: const Offset(0, 12),
-    ),
-    BoxShadow(
-      color: c.withValues(alpha: opacity * 0.6),
-      blurRadius: 40,
-      offset: const Offset(0, 20),
+  /// Subtle neutral elevation for modal/featured cards.
+  static List<BoxShadow> premiumGlow(Color c, {double opacity = 0.08}) => [
+    const BoxShadow(
+      color: Color(0x120F172A),
+      blurRadius: 16,
+      offset: Offset(0, 4),
     ),
   ];
 
@@ -257,94 +246,89 @@ extension AppThemeContextExtension on BuildContext {
   Color softColor(Color color) => AppColors.soft(color, isDark: isDarkMode);
 }
 
-/// Glass card decoration — frosted glass effect with subtle border.
+/// Raised surface card decoration — clean opaque background + hairline border.
 BoxDecoration glassDecoration({
   Color? color,
-  double radius = 20,
+  double radius = 16,
   double opacity = 0.06,
   bool isDark = false,
 }) => BoxDecoration(
-  color: (color ?? (isDark ? AppColors.darkSurface : AppColors.surface)).withValues(alpha: opacity + 0.88),
+  color: color ?? (isDark ? AppColors.darkSurface : AppColors.surface),
   borderRadius: BorderRadius.circular(radius),
   border: Border.all(
-    color: (isDark ? AppColors.darkBorder : AppColors.border).withValues(alpha: 0.6),
-    width: 0.5,
+    color: isDark ? AppColors.darkBorder : AppColors.border,
+    width: 1,
   ),
-  boxShadow: [
-    BoxShadow(
-      color: isDark ? const Color(0x20000000) : const Color(0x060F172A),
-      blurRadius: 8,
-      offset: const Offset(0, 2),
-    ),
-    BoxShadow(
-      color: isDark ? const Color(0x30000000) : const Color(0x10101828),
-      blurRadius: 24,
-      offset: const Offset(0, 12),
-    ),
-  ],
+  boxShadow: isDark
+      ? const []
+      : const [
+          BoxShadow(
+            color: Color(0x0A0F172A),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
 );
 
 /// Legacy card decoration — kept for backward compatibility.
-BoxDecoration cardDecoration({Color? color, double radius = 18, bool isDark = false}) =>
+BoxDecoration cardDecoration({Color? color, double radius = 16, bool isDark = false}) =>
     glassDecoration(color: color, radius: radius, isDark: isDark);
 
-/// Enhanced glass card decoration for premium visual depth
+/// Raised modal/spotlight surface decoration with clean hairline border.
 BoxDecoration premiumGlassDecoration({
   Color? color,
-  double radius = 28,
+  double radius = 20,
   double opacity = 0.12,
   bool isDark = false,
 }) => BoxDecoration(
-  color: (color ?? (isDark ? AppColors.darkSurface : AppColors.surface)).withValues(alpha: opacity + 0.9),
-
+  color: color ?? (isDark ? AppColors.darkSurface : AppColors.surface),
   borderRadius: BorderRadius.circular(radius),
   border: Border.all(
-    color: (isDark ? AppColors.darkBorder : AppColors.border).withValues(alpha: 0.8),
+    color: isDark ? AppColors.darkBorder : AppColors.border,
     width: 1,
   ),
-  boxShadow: [
-    BoxShadow(
-      color: AppColors.primary.withValues(alpha: 0.15),
-      blurRadius: 20,
-      offset: const Offset(0, 6),
-    ),
-    BoxShadow(
-      color: (isDark ? Colors.black : AppColors.midnight).withValues(alpha: 0.25),
-      blurRadius: 40,
-      offset: const Offset(0, 20),
-    ),
-  ],
+  boxShadow: isDark
+      ? const []
+      : const [
+          BoxShadow(
+            color: Color(0x120F172A),
+            blurRadius: 16,
+            offset: Offset(0, 4),
+          ),
+        ],
 );
 
 /// Shared text styles for consistent typography across the app.
 class AppTextStyles {
   AppTextStyles._();
 
+  static const tabularFigures = <FontFeature>[FontFeature.tabularFigures()];
+
   static const display = TextStyle(
     fontSize: 28,
-    fontWeight: FontWeight.w800,
-    letterSpacing: -0.5,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.3,
     height: 1.2,
   );
 
   static const headline = TextStyle(
     fontSize: 20,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.3,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
     height: 1.3,
   );
 
   static const title = TextStyle(
     fontSize: 16,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.1,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
     height: 1.4,
   );
 
   static const subtitle = TextStyle(
     fontSize: 14,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.1,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0,
     height: 1.4,
   );
 
@@ -362,22 +346,22 @@ class AppTextStyles {
 
   static const label = TextStyle(
     fontSize: 12,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.3,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0,
     height: 1.3,
   );
 
   static const caption = TextStyle(
     fontSize: 12,
-    fontWeight: FontWeight.w500,
-    letterSpacing: 0.2,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
     height: 1.3,
   );
 
   static const overline = TextStyle(
     fontSize: 11,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 1.0,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.2,
     height: 1.2,
   );
 }
@@ -410,9 +394,9 @@ ThemeData buildLightTheme() {
       centerTitle: false,
       titleTextStyle: TextStyle(
         color: Colors.white,
-        fontSize: 19,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.2,
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
       ),
       iconTheme: IconThemeData(color: Colors.white),
     ),
@@ -420,33 +404,33 @@ ThemeData buildLightTheme() {
       color: AppColors.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFFF1F4FA),
+      fillColor: const Color(0xFFF3F4F6),
       hintStyle: const TextStyle(color: AppColors.textMuted),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(52),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        minimumSize: const Size.fromHeight(48),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     ),
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
@@ -455,7 +439,7 @@ ThemeData buildLightTheme() {
       unselectedItemColor: AppColors.textMuted,
       type: BottomNavigationBarType.fixed,
       elevation: 0,
-      selectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+      selectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
       unselectedLabelStyle: TextStyle(fontSize: 11),
     ),
     dividerTheme: const DividerThemeData(
@@ -463,7 +447,7 @@ ThemeData buildLightTheme() {
       space: 1,
       thickness: 1,
     ),
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: InkRipple.splashFactory,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: ZoomPageTransitionsBuilder(),
@@ -508,9 +492,9 @@ ThemeData buildDarkTheme() {
       centerTitle: false,
       titleTextStyle: TextStyle(
         color: Colors.white,
-        fontSize: 19,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.2,
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
       ),
       iconTheme: IconThemeData(color: Colors.white),
     ),
@@ -518,19 +502,19 @@ ThemeData buildDarkTheme() {
       color: AppColors.darkSurface,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: AppColors.darkSurface,
-      elevation: 8,
+      elevation: 4,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: AppColors.darkBorder, width: 0.8),
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: AppColors.darkBorder, width: 1),
       ),
       titleTextStyle: const TextStyle(
         color: AppColors.darkTextPrimary,
         fontSize: 18,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
       ),
       contentTextStyle: const TextStyle(
         color: AppColors.darkTextSecondary,
@@ -540,17 +524,17 @@ ThemeData buildDarkTheme() {
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: AppColors.darkSurface,
       modalBackgroundColor: AppColors.darkSurface,
-      elevation: 12,
+      elevation: 8,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: AppColors.darkSurface,
-      elevation: 8,
+      elevation: 4,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.darkBorder, width: 0.8),
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.darkBorder, width: 1),
       ),
       textStyle: const TextStyle(
         color: AppColors.darkTextPrimary,
@@ -563,37 +547,37 @@ ThemeData buildDarkTheme() {
       disabledColor: AppColors.darkBg,
       selectedColor: AppColors.primary.withValues(alpha: 0.2),
       secondarySelectedColor: AppColors.primary,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       labelStyle: const TextStyle(color: AppColors.darkTextPrimary, fontSize: 12),
       secondaryLabelStyle: const TextStyle(color: Colors.white, fontSize: 12),
       brightness: Brightness.dark,
-      side: const BorderSide(color: AppColors.darkBorder, width: 0.6),
+      side: const BorderSide(color: AppColors.darkBorder, width: 1),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.darkSurface,
       hintStyle: const TextStyle(color: AppColors.darkTextMuted),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.darkBorder),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.darkBorder),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(52),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        minimumSize: const Size.fromHeight(48),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     ),
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
@@ -602,7 +586,7 @@ ThemeData buildDarkTheme() {
       unselectedItemColor: AppColors.darkTextMuted,
       type: BottomNavigationBarType.fixed,
       elevation: 0,
-      selectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+      selectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
       unselectedLabelStyle: TextStyle(fontSize: 11),
     ),
     dividerTheme: const DividerThemeData(
@@ -610,7 +594,7 @@ ThemeData buildDarkTheme() {
       space: 1,
       thickness: 1,
     ),
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: InkRipple.splashFactory,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: ZoomPageTransitionsBuilder(),

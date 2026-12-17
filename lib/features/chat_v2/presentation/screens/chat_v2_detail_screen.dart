@@ -2186,6 +2186,16 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
 
                                                     try {
                                                       await ref.read(chatV2MessagesProvider(widget.channelId).notifier).deleteMessage(message.id);
+                                                      if (mounted) {
+                                                        messenger.hideCurrentSnackBar();
+                                                        messenger.showSnackBar(
+                                                          const SnackBar(
+                                                            content: Text('Bạn đã gỡ tin nhắn'),
+                                                            behavior: SnackBarBehavior.floating,
+                                                            duration: Duration(seconds: 2),
+                                                          ),
+                                                        );
+                                                      }
                                                     } catch (e) {
                                                       if (mounted) {
                                                         messenger.showSnackBar(

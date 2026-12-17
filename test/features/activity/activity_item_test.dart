@@ -628,9 +628,9 @@ void main() {
 
         // 2. Hiển thị đủ 4 tab hạn chót và thẻ công việc
         expect(find.text('Tất cả'), findsOneWidget);
-        expect(find.text('🔴 Quá hạn'), findsOneWidget);
-        expect(find.text('🟢 Hôm nay'), findsOneWidget);
-        expect(find.text('🟡 Sắp tới'), findsOneWidget);
+        expect(find.text('Quá hạn'), findsWidgets);
+        expect(find.text('Hôm nay'), findsOneWidget);
+        expect(find.text('Sắp tới'), findsOneWidget);
         expect(find.text('Upsell'), findsOneWidget);
         expect(find.text('SO837'), findsOneWidget);
         expect(find.text('Xem chi tiết'), findsOneWidget);

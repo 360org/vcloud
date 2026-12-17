@@ -552,10 +552,10 @@ class _ProfileHero extends StatelessWidget {
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 20,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
                 Text(
                   role,
                   maxLines: 1,
@@ -563,7 +563,7 @@ class _ProfileHero extends StatelessWidget {
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
                 if (email.isNotEmpty) ...[
@@ -924,8 +924,9 @@ class _MetricTile extends StatelessWidget {
                     count.toString(),
                     style: TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: count > 0 ? color : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppTextStyles.tabularFigures,
+                      color: count > 0 ? color : (isDark ? AppColors.darkTextMuted : AppColors.textSecondary),
                     ),
                   ),
                 ],
@@ -1449,7 +1450,7 @@ class _ThemeRow extends ConsumerWidget {
                 style: TextStyle(
                   color: textColor,
                   fontSize: 18,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 12),
@@ -1461,11 +1462,11 @@ class _ThemeRow extends ConsumerWidget {
                       mode.displayName,
                       style: TextStyle(
                         color: textColor,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     trailing: mode == current
-                        ? const Icon(Icons.check_circle, color: AppColors.primary)
+                        ? const Icon(LucideIcons.circleCheck, color: AppColors.primary, size: 18)
                         : null,
                     onTap: () {
                       ref.read(themeControllerProvider.notifier).setTheme(mode);
@@ -1553,7 +1554,7 @@ class _CacheRowState extends State<_CacheRow> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Đã dọn dẹp bộ nhớ đệm thành công!'),
+          content: Text('Đã dọn dẹp bộ nhớ đệm'),
         ),
       );
     } catch (e) {
@@ -1757,7 +1758,7 @@ class _BiometricSettingRowState extends ConsumerState<_BiometricSettingRow> {
       if (mounted) {
         setState(() => _enabled = true);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đã kích hoạt khóa sinh trắc học thành công!')),
+          const SnackBar(content: Text('Đã kích hoạt khóa sinh trắc học')),
         );
       }
     }

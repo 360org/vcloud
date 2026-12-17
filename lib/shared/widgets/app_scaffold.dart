@@ -147,8 +147,14 @@ class AppScaffold extends ConsumerWidget {
             : null);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final overlayStyle = showAppBar
+        ? SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent)
+        : (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent);
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
       appBar: showAppBar
           ? AppBar(
               toolbarHeight: toolbarHeight,
@@ -160,20 +166,18 @@ class AppScaffold extends ConsumerWidget {
                 title,
                 style: TextStyle(
                   fontSize: titleFontSize,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: Colors.white,
-                  letterSpacing: -0.2,
                 ),
               ),
               actions: actions,
               flexibleSpace: Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : null,
-                  gradient: isDark ? null : AppColors.brand,
+                  color: isDark ? AppColors.darkSurface : AppColors.primary,
                   border: isDark
-                      ? Border(
+                      ? const Border(
                           bottom: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.08),
+                            color: AppColors.darkBorder,
                             width: 1,
                           ),
                         )
@@ -187,6 +191,7 @@ class AppScaffold extends ConsumerWidget {
       bottomNavigationBar: bottom,
       floatingActionButton: floatingActionButton,
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
+      ),
     );
   }
 }
@@ -212,30 +217,30 @@ class _FloatingTabBar extends ConsumerWidget {
 
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(24),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             decoration: BoxDecoration(
               color: isDark
-                  ? AppColors.darkSurface.withValues(alpha: 0.88)
-                  : Colors.white.withValues(alpha: 0.82),
-              borderRadius: BorderRadius.circular(30),
+                  ? AppColors.darkSurface.withValues(alpha: 0.94)
+                  : Colors.white.withValues(alpha: 0.94),
+              borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.14)
-                    : Colors.white.withValues(alpha: 0.78),
+                color: isDark ? AppColors.darkBorder : AppColors.border,
               ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x120F172A),
-                  blurRadius: 18,
-                  offset: Offset(0, 8),
-                ),
-              ],
+              boxShadow: isDark
+                  ? null
+                  : const [
+                      BoxShadow(
+                        color: Color(0x0D0F172A),
+                        blurRadius: 14,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
             ),
             child: Row(
               children: [
@@ -398,43 +403,31 @@ class _NavItem extends StatelessWidget {
                   ),
                   if (badgeCount > 0)
                     Positioned(
-                      top: -4,
-                      right: -6,
+                      top: -6,
+                      right: badgeCount > 9 ? -14 : -10,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 5, vertical: 1.5),
+                            horizontal: 4.5, vertical: 1),
                         constraints: const BoxConstraints(
-                          minWidth: 18,
-                          minHeight: 18,
+                          minWidth: 16,
+                          minHeight: 16,
                         ),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFEF4444), Color(0xFFDC2626)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(10),
+                          color: const Color(0xFFEF4444),
+                          borderRadius: BorderRadius.circular(9),
                           border: Border.all(
                             color: isDark
                                 ? const Color(0xFF1E293B)
                                 : Colors.white,
-                            width: 1.8,
+                            width: 1.5,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFEF4444)
-                                  .withValues(alpha: 0.4),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1.5),
-                            ),
-                          ],
                         ),
                         alignment: Alignment.center,
                         child: Text(
                           badgeCount > 99 ? '99+' : badgeCount.toString(),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 10,
+                            fontSize: 9.5,
                             fontWeight: FontWeight.w800,
                             height: 1.1,
                           ),

@@ -132,7 +132,7 @@ void main() {
                   child: const Row(
                     children: [
                       Icon(LucideIcons.lock),
-                      Text('Khóa 🔒'),
+                      Text('Khóa'),
                     ],
                   ),
                 );
@@ -142,10 +142,10 @@ void main() {
         ),
       );
 
-      expect(find.text('Khóa 🔒'), findsOneWidget);
+      expect(find.text('Khóa'), findsOneWidget);
       expect(find.byIcon(LucideIcons.lock), findsOneWidget);
 
-      await tester.tap(find.text('Khóa 🔒'));
+      await tester.tap(find.text('Khóa'));
       await tester.pump();
 
       expect(snackBarShown, isTrue);

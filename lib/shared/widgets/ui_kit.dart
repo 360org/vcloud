@@ -81,6 +81,11 @@ class GradientButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !loading;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final solidColor = gradient is LinearGradient &&
+            (gradient as LinearGradient).colors.isNotEmpty
+        ? (gradient as LinearGradient).colors.first
+        : AppColors.primary;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -93,13 +98,18 @@ class GradientButton extends StatelessWidget {
             height: height,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: enabled ? gradient : null,
               color: enabled
-                  ? null
+                  ? solidColor
                   : AppColors.textMuted.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: enabled
-                  ? AppColors.glow(glowColor, opacity: 0.4)
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: enabled && !isDark
+                  ? const [
+                      BoxShadow(
+                        color: Color(0x0D0F172A),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
+                    ]
                   : null,
             ),
             child: loading
@@ -115,7 +125,7 @@ class GradientButton extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (icon != null) ...[
-                        Icon(icon, color: Colors.white, size: 20),
+                        Icon(icon, color: Colors.white, size: 18),
                         const SizedBox(width: 8),
                       ],
                       Text(
@@ -123,8 +133,8 @@ class GradientButton extends StatelessWidget {
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.3,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
                         ),
                       ),
                     ],
@@ -187,17 +197,18 @@ class GlassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF1E293B) : AppColors.surface;
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : AppColors.border.withValues(alpha: 0.6);
+    final cardBg = isDark ? AppColors.darkSurface : AppColors.surface;
+    final resolvedBorder = isDark ? AppColors.darkBorder : AppColors.border;
     return Container(
       padding: padding,
-      decoration: glassDecoration(color: cardBg, radius: radius).copyWith(
-        border: Border.all(color: borderColor, width: 0.5),
-        boxShadow: glowColor != null
-            ? AppColors.glassGlow(glowColor!)
-            : glassDecoration(color: cardBg, radius: radius).boxShadow,
+      decoration: glassDecoration(color: cardBg, radius: radius, isDark: isDark)
+          .copyWith(
+        border: Border.all(
+          color: borderOpacity != null
+              ? resolvedBorder.withValues(alpha: borderOpacity!)
+              : resolvedBorder,
+          width: 1,
+        ),
       ),
       child: child,
     );
@@ -249,19 +260,23 @@ class GradientBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final baseColor = gradient is LinearGradient &&
+            (gradient as LinearGradient).colors.isNotEmpty
+        ? (gradient as LinearGradient).colors.first
+        : AppColors.primary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        gradient: gradient,
-        borderRadius: BorderRadius.circular(20),
+        color: baseColor,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         label,
         style: TextStyle(
           color: textColor,
           fontSize: fontSize,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.3,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0,
         ),
       ),
     );

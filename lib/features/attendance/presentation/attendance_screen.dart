@@ -74,7 +74,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               if (dialogContext.mounted) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   const SnackBar(
-                    content: Text('Đã sao chép chi tiết lỗi vào Clipboard!'),
+                    content: Text('Đã sao chép chi tiết lỗi vào Clipboard'),
                     duration: Duration(seconds: 2),
                   ),
                 );
@@ -321,18 +321,17 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 child: Column(
                   children: [
                     const Icon(
-                      Icons.check_circle_outline,
+                      LucideIcons.circleCheck,
                       color: AppColors.success,
-                      size: 40,
+                      size: 36,
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'ĐÃ CHECK-IN',
+                      'Đã vào ca',
                       style: TextStyle(
                         color: AppColors.success,
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -364,28 +363,28 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           // Check-out button
           GlassCard(
             padding: EdgeInsets.zero,
+            radius: 12,
             child: SizedBox(
-              height: 54,
+              height: 48,
               child: OutlinedButton.icon(
                 onPressed: isCheckedIn && !_busy ? () => _handle(false) : null,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.danger,
-                  side: const BorderSide(color: AppColors.danger, width: 1.5),
+                  side: const BorderSide(color: AppColors.danger, width: 1),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                icon: const Icon(Icons.cancel_outlined, size: 20),
+                icon: const Icon(LucideIcons.logOut, size: 18),
                 label: const Text(
-                  'CHECK-OUT',
+                  'Kết thúc ca',
                   style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ),
-          ).animate().fadeIn(duration: 380.ms, delay: 120.ms),
+          ).animate().fadeIn(duration: 300.ms, delay: 80.ms),
           const SizedBox(height: 16),
 
           // 3-Segment Shift Progress & Time Breakdown Card
@@ -424,32 +423,30 @@ class _BigCircleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gradient = enabled
-        ? AppColors.featureGrad(AppColors.attendance, AppColors.attendanceDeep)
-        : const LinearGradient(
-            colors: [AppColors.textMuted, AppColors.textMuted],
-          );
-    final glow = enabled ? AppColors.attendance : AppColors.textMuted;
-    final circle = GestureDetector(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final buttonColor = enabled ? AppColors.primary : AppColors.textMuted;
+    return PressableScale(
       onTap: enabled ? onTap : null,
       child: Container(
-        width: 160,
-        height: 160,
+        width: 152,
+        height: 152,
         decoration: BoxDecoration(
-          gradient: gradient,
+          color: buttonColor,
           shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: glow.withValues(alpha: enabled ? 0.4 : 0.15),
-              blurRadius: 32,
-              offset: const Offset(0, 12),
-            ),
-            BoxShadow(
-              color: glow.withValues(alpha: enabled ? 0.2 : 0.05),
-              blurRadius: 64,
-              offset: const Offset(0, 24),
-            ),
-          ],
+          border: Border.all(
+            color: (enabled ? AppColors.primaryDeep : AppColors.border)
+                .withValues(alpha: 0.25),
+            width: 3,
+          ),
+          boxShadow: isDark
+              ? null
+              : const [
+                  BoxShadow(
+                    color: Color(0x140F172A),
+                    blurRadius: 16,
+                    offset: Offset(0, 6),
+                  ),
+                ],
         ),
         child: busy
             ? const Center(
@@ -464,31 +461,21 @@ class _BigCircleButton extends StatelessWidget {
                   Icon(
                     LucideIcons.mapPin,
                     color: Colors.white,
-                    size: enabled ? 34 : 28,
+                    size: enabled ? 30 : 26,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'CHECK-IN',
+                    'Vào ca',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: enabled ? 16 : 14,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
       ),
     );
-    if (!enabled) return circle;
-    return circle
-        .animate(onPlay: (c) => c.repeat(reverse: true))
-        .scaleXY(
-          begin: 1.0,
-          end: 1.05,
-          duration: 1200.ms,
-          curve: Curves.easeInOut,
-        );
   }
 }
 
@@ -509,16 +496,13 @@ class _LocationRow extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              gradient: AppColors.featureGrad(
-                AppColors.primary,
-                AppColors.primaryDeep,
-              ),
+              color: context.softColor(AppColors.primary),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(
-              Icons.location_on_outlined,
-              color: Colors.white,
-              size: 20,
+              LucideIcons.mapPin,
+              color: AppColors.primary,
+              size: 18,
             ),
           ),
           const SizedBox(width: 14),
@@ -674,9 +658,9 @@ class _WeeklySummary extends ConsumerWidget {
                         ),
                         child: hasCheckin
                             ? const Icon(
-                                Icons.check,
+                                LucideIcons.check,
                                 color: Colors.white,
-                                size: 16,
+                                size: 15,
                               )
                             : Center(
                                 child: Text(
@@ -923,10 +907,10 @@ class _DetailedShiftBreakdownCard extends ConsumerWidget {
                   children: [
                     Tooltip(
                       message: 'Nghỉ trưa (${config.lunchTimeRange})',
-                      child: const Text(
-                        '🍱',
-                        maxLines: 1,
-                        style: TextStyle(fontSize: 11),
+                      child: const Icon(
+                        LucideIcons.utensils,
+                        size: 12,
+                        color: Color(0xFFD97706),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -1005,7 +989,7 @@ class _DetailedShiftBreakdownCard extends ConsumerWidget {
                   iconColor: const Color(0xFFF59E0B),
                   title: 'Ca sáng (${config.morningTimeRange})',
                   subtitle: morningWorked >= config.morningTargetMinutes
-                      ? 'Hoàn thành ${config.morningHoursFormatted} ca sáng 🟢'
+                      ? 'Hoàn thành ${config.morningHoursFormatted} ca sáng'
                       : (now.isBefore(lunchStart) ? 'Đang thực hiện ($morningWorked / ${config.morningTargetMinutes} phút)' : 'Chưa đủ giờ ca sáng'),
                   isCompleted: morningWorked >= config.morningTargetMinutes,
                 ),
@@ -1029,7 +1013,7 @@ class _DetailedShiftBreakdownCard extends ConsumerWidget {
                   iconColor: AppColors.primary,
                   title: 'Ca chiều (${config.afternoonTimeRange})',
                   subtitle: afternoonWorked >= config.afternoonTargetMinutes
-                      ? 'Hoàn thành ${config.afternoonHoursFormatted} ca chiều 🟢'
+                      ? 'Hoàn thành ${config.afternoonHoursFormatted} ca chiều'
                       : (now.isAfter(lunchEnd)
                           ? 'Đang thực hiện (${shiftProgress.remainingMinutes}m nữa đến ${config.shiftEndHour.toString().padLeft(2, '0')}:${config.shiftEndMinute.toString().padLeft(2, '0')})'
                           : 'Chờ đến ca chiều (${config.lunchEndHour.toString().padLeft(2, '0')}:${config.lunchEndMinute.toString().padLeft(2, '0')})'),
@@ -1399,7 +1383,7 @@ class _StaleAttendanceRecoveryBannerState extends ConsumerState<_StaleAttendance
       if (mounted) {
         AppToast.success(
           context,
-          title: autoCheckInToday ? 'Đã đóng ca cũ & bắt đầu ca hôm nay thành công!' : 'Đã đóng ca cũ thành công!',
+          title: autoCheckInToday ? 'Đã đóng ca cũ & bắt đầu ca hôm nay' : 'Đã đóng ca cũ',
         );
         widget.onResolved();
       }

@@ -1432,17 +1432,17 @@ class ChatV2MessagesNotifier
       if (idx != -1) {
         final nextList = List<ChatV2Message>.from(current);
         if (isRecalled) {
-          final recalledBody = res['body']?.toString() ?? '<i>Tin nhắn đã bị thu hồi</i>';
+          const recalledBody = '<i>Bạn đã gỡ tin nhắn</i>';
           final old = nextList[idx];
           nextList[idx] = old.copyWith(
-            content: ChatV2Message.cleanHtml(recalledBody),
+            content: 'Bạn đã gỡ tin nhắn',
             rawBody: recalledBody,
             attachments: const [],
           );
           ChatV2ChannelLocalCache.updateChannelLastMessage(
             channelId,
-            lastMessage: 'Tin nhắn đã bị thu hồi',
-            lastMessageDate: DateTime.now(),
+            lastMessage: 'Bạn đã gỡ tin nhắn',
+            lastMessageDate: old.createdAt ?? DateTime.now(),
           );
         } else {
           nextList.removeAt(idx);
@@ -1451,7 +1451,11 @@ class ChatV2MessagesNotifier
             final latest = nextList.first;
             final snippetText = latest.content.isNotEmpty
                 ? latest.content
-                : (latest.attachments.isNotEmpty ? '[Đính kèm]' : '');
+                : (latest.attachments.isNotEmpty
+                    ? (latest.attachments.every((a) => a.isImage)
+                        ? '[Hình ảnh]'
+                        : '[Đính kèm]')
+                    : '');
             ChatV2ChannelLocalCache.updateChannelLastMessage(
               channelId,
               lastMessage: snippetText,
@@ -1473,11 +1477,15 @@ class ChatV2MessagesNotifier
         // Đồng bộ channels provider để ChatV2ListScreen re-render tức thì
         try {
           final updatedSnippet = isRecalled
-              ? 'Tin nhắn đã bị thu hồi'
+              ? 'Bạn đã gỡ tin nhắn'
               : (nextList.isNotEmpty
                   ? (nextList.first.content.isNotEmpty
                       ? nextList.first.content
-                      : (nextList.first.attachments.isNotEmpty ? '[Đính kèm]' : ''))
+                      : (nextList.first.attachments.isNotEmpty
+                          ? (nextList.first.attachments.every((a) => a.isImage)
+                              ? '[Hình ảnh]'
+                              : '[Đính kèm]')
+                          : ''))
                   : '');
           final updatedDate = isRecalled
               ? DateTime.now()
