@@ -171,9 +171,10 @@ Khi cần phát triển hoặc sửa lỗi một tính năng bất kỳ, **BẮT
 ## 🗄️ 7. DANH MỤC CƠ SỞ DỮ LIỆU LOCAL & LOCAL SERVER (DATABASE MATRIX)
 
 ### A. Môi trường Local Server nội bộ (`192.168.1.100` — Môi trường chuẩn chính thức)
-Hạ tầng Docker tập trung trên Server nội bộ (`ssh local` - `/mnt/DATA/dev/`):
-- **Odoo 17.0 (`odoo_dev_v17`)**: HTTP Port **`1700`** (Longpolling: `1772`, DB: `odoo_dev_v17_db` port `1732`).
-- **Odoo 19.0 (`odoo_dev_v19`)**: HTTP Port **`1900`** (Longpolling: `1972`, DB: `odoo_dev_v19_db` port `1932`).
+Hạ tầng Docker tập trung trên Server nội bộ (`ssh local`):
+- **Odoo 19.0 Mobile Test CHUẨN DUY NHẤT (`tan_v19_prod1212_odoo` — `/mnt/DATA/work/tan_v19_prod1212/`)**: HTTP Port **`1910`** (Longpolling: `1912`, DB: **`vuahethong_1212`** trong `tan_v19_prod1212_db` nằm trên `/mnt/DATA`, bản sao prod `2026-12-12`, đã khóa outbound). *(DB cũ `vcloud_test_v19` & `vcloud_test_v19_tenant2` đã xóa ngày 2026-12-17 — KHÔNG dùng `:1900` để test Mobile).*
+- **Odoo 19.0 Shared Dev (`odoo_dev_v19` — `/mnt/DATA/dev/`)**: HTTP Port **`1900`** (Longpolling: `1972`, DB dùng chung team `odoo_dev_v19_db` port `1932` cho các dự án khác như `davita_v19`, `vuahethong_v19_luckywheel_dev` — không dùng cho Mobile test).
+- **Odoo 17.0 (`odoo_dev_v17` — `/mnt/DATA/dev/`)**: HTTP Port **`1700`** (Longpolling: `1772`, DB: `odoo_dev_v17_db` port `1732`).
 
 ### B. Môi trường Standalone trên Máy trạm cá nhân (Docker Dev Env tại máy Mac/Laptop)
 Dùng khi phát triển cô lập hoặc offline tại chỗ (đường dẫn do từng máy phát triển tự cấu hình):
