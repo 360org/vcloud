@@ -19,6 +19,7 @@ import 'package:vcloud/features/chat_v2/data/chat_v2_repository.dart';
 import 'package:vcloud/features/chat_v2/data/models/chat_v2_channel.dart';
 import 'package:vcloud/features/chat_v2/data/models/chat_v2_message.dart';
 import 'package:vcloud/features/chat_v2/presentation/screens/chat_v2_detail_screen.dart';
+import 'package:vcloud/features/chat_v2/presentation/screens/chat_v2_image_viewer_screen.dart';
 import 'package:vcloud/features/chat_v2/presentation/screens/chat_v2_list_screen.dart';
 import 'package:vcloud/features/chat_v2/presentation/widgets/chat_v2_info_sheet.dart';
 import 'package:vcloud/features/chat_v2/presentation/widgets/chat_v2_input_bar.dart';
@@ -1079,6 +1080,44 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
 
       expect(find.text('Đang đồng bộ...'), findsOneWidget);
+    });
+  });
+
+  group('BUG-30: ChatV2ImageViewerScreen.upgradeToFullResUrl Anti-Pixelation Tests', () {
+    test('Upgrades avatar URL without field param by appending field=image_1024', () {
+      const raw = 'https://vuahethong.net/api/v1/mobile/avatar/res.partner/42?db=prod';
+      final upgraded = ChatV2ImageViewerScreen.upgradeToFullResUrl(raw);
+      expect(upgraded, contains('field=image_1024'));
+      expect(upgraded, contains('db=prod'));
+    });
+
+    test('Upgrades avatar_128, image_128, avatar_256, image_512 and dimensions to image_1024 / 1024x1024', () {
+      expect(
+        ChatV2ImageViewerScreen.upgradeToFullResUrl(
+          'https://vuahethong.net/api/v1/mobile/avatar/res.partner/9?field=avatar_128',
+        ),
+        'https://vuahethong.net/api/v1/mobile/avatar/res.partner/9?field=image_1024',
+      );
+      expect(
+        ChatV2ImageViewerScreen.upgradeToFullResUrl(
+          'https://vuahethong.net/api/v1/mobile/avatar/res.users/5?field=image_128',
+        ),
+        'https://vuahethong.net/api/v1/mobile/avatar/res.users/5?field=image_1024',
+      );
+      expect(
+        ChatV2ImageViewerScreen.upgradeToFullResUrl(
+          'https://vuahethong.net/web/image/res.partner/9/avatar_256/128x128',
+        ),
+        'https://vuahethong.net/web/image/res.partner/9/image_1024/1024x1024',
+      );
+    });
+
+    test('Keeps non-avatar attachment URLs intact', () {
+      const attachmentUrl = 'https://vuahethong.net/api/v1/mobile/attachments/99/image?db=prod';
+      expect(
+        ChatV2ImageViewerScreen.upgradeToFullResUrl(attachmentUrl),
+        attachmentUrl,
+      );
     });
   });
 }

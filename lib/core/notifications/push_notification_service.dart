@@ -62,6 +62,15 @@ Future<void> vcloudFirebaseMessagingBackgroundHandler(
   }
 }
 
+/// Ngoại lệ khi người dùng từ chối hoặc tắt quyền nhận thông báo trong Cài đặt thiết bị.
+class NotificationPermissionDeniedException implements Exception {
+  const NotificationPermissionDeniedException();
+
+  @override
+  String toString() =>
+      'Bạn đã tắt quyền thông báo trong Cài đặt. Vui lòng bật lại để nhận tin nhắn và cập nhật mới.';
+}
+
 class PushNotificationService {
   PushNotificationService({
     PushNotificationRepository? repository,
@@ -317,7 +326,7 @@ class PushNotificationService {
         sound: true,
       );
       if (permission.authorizationStatus == AuthorizationStatus.denied) {
-        throw Exception('Quyền nhận thông báo bị từ chối trong Cài đặt của máy.');
+        throw const NotificationPermissionDeniedException();
       }
 
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {

@@ -322,14 +322,23 @@ class AuthController extends AsyncNotifier<AuthUser?> {
     try {
       await _pushNotifications.registerCurrentDevice();
     } catch (e) {
-      debugPrint('❌ [PUSH REGISTRATION FAILED]: $e');
+      debugPrint('❌ [NOTIFICATION REGISTRATION FAILED]: $e');
       if (!kIsWeb) {
         try {
+          final isPermissionDenied = e is NotificationPermissionDeniedException;
+          final cleanMsg = e
+              .toString()
+              .replaceFirst(RegExp(r'^(Exception|Failure):\s*'), '')
+              .trim();
           AppToast.showGlobal(
-            type: AppToastType.error,
-            title: 'Lỗi đăng ký Push',
-            message: e.toString(),
-            duration: const Duration(seconds: 10),
+            type: AppToastType.warning,
+            title: isPermissionDenied
+                ? 'Thông báo đang bị tắt'
+                : 'Không thể bật thông báo',
+            message: cleanMsg.isNotEmpty
+                ? cleanMsg
+                : 'Chưa thể kết nối dịch vụ thông báo. Vui lòng thử lại sau.',
+            duration: const Duration(seconds: 5),
           );
         } catch (_) {}
       }
