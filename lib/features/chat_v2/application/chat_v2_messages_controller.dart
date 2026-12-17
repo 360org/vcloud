@@ -1445,6 +1445,7 @@ class ChatV2MessagesNotifier
             lastMessageDate: old.createdAt ?? DateTime.now(),
           );
         } else {
+          ChatV2ChannelLocalCache.markMessageDeleted(channelId);
           nextList.removeAt(idx);
           ChatV2MessageLocalCache.removeMessage(channelId, messageId, persist: false);
           if (nextList.isNotEmpty) {

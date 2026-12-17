@@ -1137,6 +1137,7 @@ void main() {
         lastMessageAuthorName: 'Ma Nguyễn Nhật Tân',
       );
       ChatV2ChannelLocalCache.set([staleLocal]);
+      ChatV2ChannelLocalCache.markMessageDeleted('739226');
 
       final serverAfterDelete = ChatV2Channel(
         id: '739226',
