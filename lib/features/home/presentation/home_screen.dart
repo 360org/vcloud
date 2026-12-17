@@ -93,8 +93,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.read(ticketHasMoreProvider.notifier).state = true;
     ref.invalidate(ticketsProvider);
     ref.invalidate(homeSummaryProvider);
-    ref.invalidate(mobileDashboardSummaryProvider);
-    ref.invalidate(attendanceTodayProvider);
     ref.invalidate(attendanceStreamProvider);
     ref.invalidate(todayTasksProvider);
     ref.invalidate(openSessionProvider);
@@ -102,6 +100,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.invalidate(mobileNotificationsProvider);
     ref.invalidate(pendingActivitiesCountProvider);
     ref.invalidate(homeActivitiesPreviewProvider);
+    await Future.wait<void>([
+      ref.refresh(mobileDashboardSummaryProvider.future).then((_) {}).catchError((_) {}),
+      ref.refresh(attendanceTodayProvider.future).then((_) {}).catchError((_) {}),
+    ]);
   }
 
   Future<void> _showErrorDialog(dynamic error, StackTrace stackTrace) async {
@@ -314,7 +316,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : 0;
     // Ưu tiên số đếm tổng từ Server Dashboard; nếu chưa có thì fallback về số channel đã nạp trong local
     final fallbackChatCount = serverChatCount ?? localChatCount;
-    final statusBusy = _statusBusy || todayState.isLoading;
+    final statusBusy = _statusBusy || (todayState.isLoading && !todayState.hasValue);
 
     return AppScaffold(
       title: 'Home',
