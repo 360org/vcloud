@@ -323,7 +323,13 @@ class TicketRepository {
   }
 
   Future<void> delete(String id) async {
-    throw Failure('360 Support API chưa hỗ trợ xoá ticket.');
+    try {
+      await _client.post('$_ticketBasePath/$id/delete', body: const {});
+      _cachedTickets = _cachedTickets.where((t) => t.id != id).toList();
+    } catch (e) {
+      if (e is Failure) rethrow;
+      throw Failure('Lỗi khi xóa Ticket: $e');
+    }
   }
 
   Map<String, dynamic> _ticketFromOdoo(Map<String, dynamic> map) {
