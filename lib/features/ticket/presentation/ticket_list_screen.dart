@@ -924,36 +924,48 @@ class _TicketCard extends StatelessWidget {
                             else
                               const SizedBox.shrink(),
                             if (hasAssignee) ...[
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 10),
                               ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 148),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      LucideIcons.user,
-                                      size: 12,
-                                      color: isDark
-                                          ? AppColors.darkTextMuted
-                                          : AppColors.textMuted,
+                                constraints: const BoxConstraints(maxWidth: 164),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF97316)
+                                        .withValues(alpha: isDark ? 0.2 : 0.1),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: const Color(0xFFF97316)
+                                          .withValues(alpha: isDark ? 0.35 : 0.22),
                                     ),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                        ticket.assignedUserName!.trim(),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.right,
-                                        style: TextStyle(
-                                          color: isDark
-                                              ? AppColors.darkTextMuted
-                                              : AppColors.textMuted,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        LucideIcons.userCheck,
+                                        size: 12,
+                                        color: Color(0xFFEA580C),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          ticket.assignedUserName!.trim(),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: isDark
+                                                ? const Color(0xFFFDBA74)
+                                                : const Color(0xFFC2410C),
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],
