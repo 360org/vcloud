@@ -821,7 +821,7 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
           Expanded(
             child: _buildFilterTabItem(
               index: 1,
-              title: 'Đã xong',
+              title: 'Xong',
               count: doneCount,
               icon: LucideIcons.checkCircle2,
               activeColor: const Color(0xFF10B981),
@@ -864,7 +864,7 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeInOut,
-        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         decoration: BoxDecoration(
           color: isSelected
               ? (isDark ? AppColors.darkSurfaceElevated : Colors.white)
@@ -881,19 +881,19 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
           children: [
             Icon(
               icon,
-              size: 16,
+              size: 14,
               color: isSelected
                   ? activeColor
                   : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             Flexible(
               child: Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13.5,
+                  fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isSelected
                       ? (isDark ? Colors.white : AppColors.textPrimary)
@@ -901,9 +901,9 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(
                 color: isSelected
                     ? activeColor.withValues(alpha: 0.14)
@@ -996,9 +996,7 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
                   onReset: _resetTimer,
                   onSave: _saveTimer,
                 ),
-                const SizedBox(height: 14),
-                const _TimesheetSummaryCard(),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 _buildTaskSections(),
                 if (_isLoadingMore) ...[
                   const SizedBox(height: 16),
@@ -1267,7 +1265,7 @@ class _TimesheetSearchBar extends StatelessWidget {
   }
 }
 
-class _StopwatchCard extends StatelessWidget {
+class _StopwatchCard extends ConsumerWidget {
   const _StopwatchCard({
     required this.elapsed,
     required this.running,
@@ -1285,9 +1283,16 @@ class _StopwatchCard extends StatelessWidget {
   final VoidCallback onSave;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final canSave = elapsed.inSeconds > 0;
+    final filter = ref.watch(timesheetFilterProvider);
+    final summaryAsync = ref.watch(timesheetSummaryProvider);
+    final summaryLabel = filter.projectName != null &&
+            filter.projectName!.isNotEmpty &&
+            filter.projectName != 'Tất cả dự án'
+        ? '${filter.presetName} · ${filter.projectName}'
+        : filter.presetName;
     return GlassCard(
       radius: 16,
       padding: const EdgeInsets.all(16),
@@ -1297,16 +1302,16 @@ class _StopwatchCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: AppColors.soft(AppColors.primary, isDark: isDark),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
                   LucideIcons.timer,
                   color: AppColors.primary,
-                  size: 20,
+                  size: 18,
                 ),
               ),
               const SizedBox(width: 12),
@@ -1328,7 +1333,7 @@ class _StopwatchCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Center(
             child: Text(
               Dates.hms(elapsed),
@@ -1341,7 +1346,7 @@ class _StopwatchCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -1388,114 +1393,120 @@ class _StopwatchCard extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _TimesheetSummaryCard extends ConsumerWidget {
-  const _TimesheetSummaryCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final filter = ref.watch(timesheetFilterProvider);
-    final summaryAsync = ref.watch(timesheetSummaryProvider);
-
-    return summaryAsync.when(
-      data: (summary) {
-        final hoursInt = summary.totalHours.floor();
-        final minutesInt = ((summary.totalHours - hoursInt) * 60).round();
-        final hoursText = hoursInt > 0 ? '${hoursInt}h ${minutesInt}m' : '${minutesInt}m';
-
-        return GlassCard(
-          radius: 16,
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.soft(AppColors.primary, isDark: isDark),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(LucideIcons.clock, color: AppColors.primary, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      filter.projectName != null && filter.projectName!.isNotEmpty && filter.projectName != 'Tất cả dự án'
-                          ? 'Tổng giờ · ${filter.presetName} · ${filter.projectName}'
-                          : 'Tổng giờ làm · ${filter.presetName}',
+          const SizedBox(height: 12),
+          Divider(
+            height: 1,
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : AppColors.border.withValues(alpha: 0.7),
+          ),
+          const SizedBox(height: 12),
+          summaryAsync.when(
+            data: (summary) {
+              final hoursInt = summary.totalHours.floor();
+              final minutesInt = ((summary.totalHours - hoursInt) * 60).round();
+              final hoursText =
+                  hoursInt > 0 ? '${hoursInt}h ${minutesInt}m' : '${minutesInt}m';
+              return Row(
+                children: [
+                  Icon(
+                    LucideIcons.clock,
+                    size: 14,
+                    color: isDark ? AppColors.darkTextMuted : AppColors.textMuted,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Tổng giờ · $summaryLabel',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                        color: isDark
+                            ? AppColors.darkTextSecondary
+                            : AppColors.textSecondary,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      hoursText,
-                      style: TextStyle(
-                        color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
-                        fontSize: 22,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    hoursText,
+                    style: TextStyle(
+                      color: isDark
+                          ? AppColors.darkTextPrimary
+                          : AppColors.textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: AppTextStyles.tabularFigures,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.soft(AppColors.primary, isDark: isDark),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '${summary.count} việc',
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         fontFeatures: AppTextStyles.tabularFigures,
                       ),
                     ),
-                  ],
+                  ),
+                ],
+              );
+            },
+            loading: () => Row(
+              children: [
+                const SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.soft(AppColors.primary, isDark: isDark),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '${summary.count} việc',
-                  style: const TextStyle(
-                    color: AppColors.primary,
+                const SizedBox(width: 8),
+                Text(
+                  'Đang tải thống kê giờ làm...',
+                  style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkTextMuted
+                        : AppColors.textMuted,
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: AppTextStyles.tabularFigures,
                   ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
-      loading: () => const _TasksStatusCard(
-        icon: LucideIcons.loaderCircle,
-        message: 'Đang tải thống kê giờ làm...',
-      ),
-      error: (e, _) => GlassCard(
-        radius: 18,
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            const Icon(LucideIcons.info, color: AppColors.textMuted, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Tổng giờ làm: ${_formatMinutes(ref.watch(todayTotalMinutesProvider))}',
-                style: TextStyle(
-                  color: isDark ? Colors.white70 : AppColors.textSecondary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              ],
             ),
-          ],
-        ),
+            error: (_, _) => Row(
+              children: [
+                const Icon(
+                  LucideIcons.clock,
+                  size: 14,
+                  color: AppColors.textMuted,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Tổng giờ làm: ${_formatMinutes(ref.watch(todayTotalMinutesProvider))}',
+                    style: TextStyle(
+                      color: isDark
+                          ? AppColors.darkTextSecondary
+                          : AppColors.textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
