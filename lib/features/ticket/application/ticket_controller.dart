@@ -169,6 +169,12 @@ class TicketActions {
 
   Future<void> delete(String id) async {
     await _repo.delete(id);
+    final current = _ref.read(ticketOverrideProvider);
+    if (current != null) {
+      _ref.read(ticketOverrideProvider.notifier).set(
+        current.where((t) => t.id != id).toList(),
+      );
+    }
     _ref.invalidate(ticketsProvider);
   }
 

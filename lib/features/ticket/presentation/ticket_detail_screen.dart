@@ -392,6 +392,43 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
     return false;
   }
 
+  Future<void> _confirmDeleteTicket(Ticket ticket) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Xóa ticket?'),
+        content: Text(
+          'Bạn có chắc muốn xóa ticket "${ticket.title}"? Hành động này không thể hoàn tác.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(ticketActionsProvider).delete(ticket.id);
+      if (!mounted) return;
+      AppToast.success(context, title: 'Đã xóa ticket');
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/tickets');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      AppToast.error(context, title: 'Không thể xóa ticket', message: '$e');
+    }
+  }
+
   Future<void> _showEditDialog(Ticket ticket) async {
     final titleCtrl = TextEditingController(text: ticket.title);
     final descCtrl = TextEditingController(text: ticket.description ?? '');
@@ -931,6 +968,7 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
               ticket: ticket,
               onEdit: (ticket == null || isPortal) ? null : () => _showEditDialog(ticket),
               onReassign: (ticket == null || isPortal) ? null : () => _showReassignDialog(ticket),
+              onDelete: (ticket == null || isPortal) ? null : () => _confirmDeleteTicket(ticket),
               isPortal: isPortal,
             ),
             Expanded(
@@ -1421,12 +1459,14 @@ class _TicketDetailHeader extends StatelessWidget {
     this.ticket,
     this.onEdit,
     this.onReassign,
+    this.onDelete,
     this.isPortal = false,
   });
 
   final Ticket? ticket;
   final VoidCallback? onEdit;
   final VoidCallback? onReassign;
+  final VoidCallback? onDelete;
   final bool isPortal;
 
   @override
@@ -1512,13 +1552,13 @@ class _TicketDetailHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          if (ticket != null && !isPortal && (onReassign != null || onEdit != null)) ...[
+          if (ticket != null && !isPortal && (onReassign != null || onEdit != null || onDelete != null)) ...[
             if (onReassign != null)
               PressableScale(
                 onTap: onReassign,
                 child: Container(
-                  width: 42,
-                  height: 42,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: _softHeaderColor(context),
                     shape: BoxShape.circle,
@@ -1526,17 +1566,18 @@ class _TicketDetailHeader extends StatelessWidget {
                   child: const Icon(
                     LucideIcons.userCheck,
                     color: AppColors.ticket,
-                    size: 19,
+                    size: 18,
                   ),
                 ),
               ),
-            if (onReassign != null && onEdit != null) const SizedBox(width: 8),
+            if (onReassign != null && (onEdit != null || onDelete != null))
+              const SizedBox(width: 6),
             if (onEdit != null)
               PressableScale(
                 onTap: onEdit,
                 child: Container(
-                  width: 42,
-                  height: 42,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: _softHeaderColor(context),
                     shape: BoxShape.circle,
@@ -1544,12 +1585,30 @@ class _TicketDetailHeader extends StatelessWidget {
                   child: const Icon(
                     LucideIcons.pencil,
                     color: AppColors.ticket,
-                    size: 18,
+                    size: 17,
+                  ),
+                ),
+              ),
+            if (onEdit != null && onDelete != null) const SizedBox(width: 6),
+            if (onDelete != null)
+              PressableScale(
+                onTap: onDelete,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: _softHeaderColor(context),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    LucideIcons.trash2,
+                    color: AppColors.danger,
+                    size: 17,
                   ),
                 ),
               ),
           ] else ...[
-            const SizedBox(width: 42),
+            const SizedBox(width: 40),
           ],
         ],
       ),
