@@ -1346,42 +1346,40 @@ class _StopwatchCard extends StatelessWidget {
             children: [
               Expanded(
                 child: GradientButton(
-                  label: running ? 'Tạm dừng' : 'Bắt đầu',
+                  label: running
+                      ? 'Tạm dừng'
+                      : (canSave ? 'Tiếp tục' : 'Bắt đầu'),
                   icon: running ? LucideIcons.pause : LucideIcons.play,
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF00C83A), Color(0xFF009D2E)],
+                    colors: [Color(0xFF00C83A), Color(0xFF00A832)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  glowColor: const Color(0xFF00C83A),
+                  glowColor: Colors.transparent,
                   onPressed: running ? onPause : onStart,
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: GradientButton(
-                  label: 'Lưu',
-                  icon: LucideIcons.save,
-                  loading: false,
-                  gradient: canSave
-                      ? const LinearGradient(
-                          colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        )
-                      : const LinearGradient(
-                          colors: [Color(0xFF64748B), Color(0xFF475569)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                  glowColor: canSave ? const Color(0xFF2563EB) : Colors.transparent,
-                  onPressed: canSave ? onSave : null,
+              if (canSave) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: GradientButton(
+                    label: 'Lưu',
+                    icon: LucideIcons.save,
+                    loading: false,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    glowColor: Colors.transparent,
+                    onPressed: onSave,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
           if (canSave) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Center(
               child: TextButton.icon(
                 onPressed: onReset,
@@ -1581,8 +1579,8 @@ class _TaskSectionState extends State<_TaskSection> {
     final hasMore = tasks.length > visibleCount;
 
     return GlassCard(
-      radius: 20,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      radius: 16,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1593,8 +1591,8 @@ class _TaskSectionState extends State<_TaskSection> {
                   widget.title,
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurface,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -1925,15 +1923,15 @@ class _TaskTile extends StatelessWidget {
       onTap: onTap,
       scale: 0.99,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
             Container(
-              width: 38,
-              height: 38,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF0F172A) : AppColors.soft(task.accent),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
                 border: isDark
                     ? Border.all(color: Colors.white.withValues(alpha: 0.08))
                     : null,
@@ -1945,7 +1943,7 @@ class _TaskTile extends StatelessWidget {
                 color: done
                     ? const Color(0xFF00C83A)
                     : (isDark ? const Color(0xFF00C83A) : task.accent),
-                size: 19,
+                size: 18,
               ),
             ),
             const SizedBox(width: 12),
@@ -1962,7 +1960,8 @@ class _TaskTile extends StatelessWidget {
                           ? (isDark ? AppColors.darkTextMuted : AppColors.textSecondary)
                           : Theme.of(context).colorScheme.onSurface,
                       fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
                       decoration: done ? TextDecoration.lineThrough : null,
                     ),
                   ),
@@ -1974,9 +1973,9 @@ class _TaskTile extends StatelessWidget {
                         const Icon(
                           LucideIcons.folderKanban,
                           color: AppColors.textMuted,
-                          size: 13,
+                          size: 12,
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 4),
                         Flexible(
                           child: Text(
                             task.projectName!,
@@ -1985,23 +1984,23 @@ class _TaskTile extends StatelessWidget {
                             style: TextStyle(
                               color: isDark ? AppColors.darkTextMuted : AppColors.textSecondary,
                               fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
                         if (task.userName != null && task.userName!.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Icon(LucideIcons.user, size: 12, color: isDark ? Colors.white38 : AppColors.textMuted),
-                          const SizedBox(width: 3),
+                          const SizedBox(width: 4),
                           Flexible(
                             child: Text(
                               task.userName!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: isDark ? AppColors.darkTextMuted : AppColors.textSecondary,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                                color: isDark ? AppColors.darkTextMuted : AppColors.textMuted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w400,
                               ),
                             ),
                           ),
@@ -2020,9 +2019,9 @@ class _TaskTile extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: isDark ? AppColors.darkTextMuted : AppColors.textSecondary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                              color: isDark ? AppColors.darkTextMuted : AppColors.textMuted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w400,
                             ),
                           ),
                         ),
@@ -2030,34 +2029,41 @@ class _TaskTile extends StatelessWidget {
                     ),
                   ],
 
-                  const SizedBox(height: 5),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      _TagPill(label: task.tag, color: task.accent),
-                      for (final tag in task.tags)
-                        _TagPill(
-                          label: tag,
-                          color:
-                              AppColors.fromHex(task.tagHexColors[tag]) ??
-                              AppColors.textMuted,
-                        ),
-                      if (done) ...[
-                        Text(
-                          _formatTaskDuration(task.logged),
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                  if ((task.tag.trim().isNotEmpty &&
+                          task.tag.trim().toLowerCase() != 'công việc') ||
+                      task.tags.isNotEmpty ||
+                      done) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (task.tag.trim().isNotEmpty &&
+                            task.tag.trim().toLowerCase() != 'công việc')
+                          _TagPill(label: task.tag, color: task.accent),
+                        for (final tag in task.tags)
+                          _TagPill(
+                            label: tag,
+                            color:
+                                AppColors.fromHex(task.tagHexColors[tag]) ??
+                                AppColors.textMuted,
                           ),
-                        ),
+                        if (done) ...[
+                          Text(
+                            _formatTaskDuration(task.logged),
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
+                  ],
                   if (done && task.note.isNotEmpty) ...[
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
                     Text(
                       task.note,
                       maxLines: 1,
@@ -2065,7 +2071,7 @@ class _TaskTile extends StatelessWidget {
                       style: const TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
                   ],
@@ -2077,14 +2083,14 @@ class _TaskTile extends StatelessWidget {
               onTap: onChecklist,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 8,
+                  horizontal: 8,
+                  vertical: 6,
                 ),
                 decoration: BoxDecoration(
                   color: AppColors.soft(task.workflowStatus.color),
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: task.workflowStatus.color.withValues(alpha: 0.18),
+                    color: task.workflowStatus.color.withValues(alpha: 0.14),
                   ),
                 ),
                 child: Row(
@@ -2093,15 +2099,15 @@ class _TaskTile extends StatelessWidget {
                     Icon(
                       task.workflowStatus.icon,
                       color: task.workflowStatus.color,
-                      size: 17,
+                      size: 14,
                     ),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: 4),
                     Text(
                       task.workflowStatus.label,
                       style: TextStyle(
                         color: task.workflowStatus.color,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w900,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
