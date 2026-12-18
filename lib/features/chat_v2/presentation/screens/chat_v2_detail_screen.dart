@@ -2151,58 +2151,73 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                                                     });
                                                   },
                                                 ),
-                                              if (message.isMine)
-                                                ListTile(
-                                                  leading: const Icon(LucideIcons.trash2, color: Colors.red),
-                                                  title: const Text('Thu hồi', style: TextStyle(color: Colors.red)),
-                                                  onTap: () async {
-                                                    final messenger = ScaffoldMessenger.of(context);
-                                                    Navigator.pop(sheetContext);
-                                                    final confirmed = await showDialog<bool>(
-                                                      context: context,
-                                                      builder: (dialogCtx) => AlertDialog(
-                                                        title: const Text('Thu hồi tin nhắn?'),
-                                                        content: const Text(
-                                                          'Bạn có chắc chắn muốn thu hồi tin nhắn này? Tin nhắn sẽ bị thu hồi đối với tất cả mọi người trong cuộc trò chuyện.',
-                                                        ),
-                                                        actions: [
-                                                          TextButton(
-                                                            onPressed: () => Navigator.pop(dialogCtx, false),
-                                                            child: const Text('Hủy'),
+                                              if (message.isMine ||
+                                                  (currentUser?.isAdmin ?? false) ||
+                                                  effectiveChannelMembers.any((m) => m.isMe && m.isLeader))
+                                                Builder(
+                                                  builder: (context) {
+                                                    final isAdminModeration = !message.isMine;
+                                                    final actionLabel = isAdminModeration ? 'Gỡ tin nhắn (Admin)' : 'Thu hồi';
+                                                    final dialogTitle = isAdminModeration ? 'Gỡ tin nhắn (Admin)?' : 'Thu hồi tin nhắn?';
+                                                    final dialogBody = isAdminModeration
+                                                        ? 'Bạn có chắc chắn muốn gỡ tin nhắn của ${message.authorName}? Tin nhắn sẽ bị gỡ đối với tất cả mọi người trong cuộc trò chuyện.'
+                                                        : 'Bạn có chắc chắn muốn thu hồi tin nhắn này? Tin nhắn sẽ bị thu hồi đối với tất cả mọi người trong cuộc trò chuyện.';
+
+                                                    return ListTile(
+                                                      leading: const Icon(LucideIcons.trash2, color: Colors.red),
+                                                      title: Text(actionLabel, style: const TextStyle(color: Colors.red)),
+                                                      onTap: () async {
+                                                        final messenger = ScaffoldMessenger.of(context);
+                                                        Navigator.pop(sheetContext);
+                                                        final confirmed = await showDialog<bool>(
+                                                          context: context,
+                                                          builder: (dialogCtx) => AlertDialog(
+                                                            title: Text(dialogTitle),
+                                                            content: Text(dialogBody),
+                                                            actions: [
+                                                              TextButton(
+                                                                onPressed: () => Navigator.pop(dialogCtx, false),
+                                                                child: const Text('Hủy'),
+                                                              ),
+                                                              ElevatedButton(
+                                                                style: ElevatedButton.styleFrom(
+                                                                  backgroundColor: Colors.red,
+                                                                  foregroundColor: Colors.white,
+                                                                ),
+                                                                onPressed: () => Navigator.pop(dialogCtx, true),
+                                                                child: Text(isAdminModeration ? 'Gỡ tin nhắn' : 'Thu hồi'),
+                                                              ),
+                                                            ],
                                                           ),
-                                                          ElevatedButton(
-                                                            style: ElevatedButton.styleFrom(
-                                                              backgroundColor: Colors.red,
-                                                              foregroundColor: Colors.white,
-                                                            ),
-                                                            onPressed: () => Navigator.pop(dialogCtx, true),
-                                                            child: const Text('Thu hồi'),
-                                                          ),
-                                                        ],
-                                                      ),
+                                                        );
+
+                                                        if (confirmed != true || !mounted) return;
+
+                                                        try {
+                                                          await ref.read(chatV2MessagesProvider(widget.channelId).notifier).deleteMessage(message.id);
+                                                          if (mounted) {
+                                                            messenger.hideCurrentSnackBar();
+                                                            messenger.showSnackBar(
+                                                              SnackBar(
+                                                                content: Text(
+                                                                  isAdminModeration
+                                                                      ? 'Đã gỡ tin nhắn của ${message.authorName}'
+                                                                      : 'Bạn đã gỡ tin nhắn',
+                                                                ),
+                                                                behavior: SnackBarBehavior.floating,
+                                                                duration: const Duration(seconds: 2),
+                                                              ),
+                                                            );
+                                                          }
+                                                        } catch (e) {
+                                                          if (mounted) {
+                                                            messenger.showSnackBar(
+                                                              SnackBar(content: Text('Lỗi gỡ tin nhắn: $e')),
+                                                            );
+                                                          }
+                                                        }
+                                                      },
                                                     );
-
-                                                    if (confirmed != true || !mounted) return;
-
-                                                    try {
-                                                      await ref.read(chatV2MessagesProvider(widget.channelId).notifier).deleteMessage(message.id);
-                                                      if (mounted) {
-                                                        messenger.hideCurrentSnackBar();
-                                                        messenger.showSnackBar(
-                                                          const SnackBar(
-                                                            content: Text('Bạn đã gỡ tin nhắn'),
-                                                            behavior: SnackBarBehavior.floating,
-                                                            duration: Duration(seconds: 2),
-                                                          ),
-                                                        );
-                                                      }
-                                                    } catch (e) {
-                                                      if (mounted) {
-                                                        messenger.showSnackBar(
-                                                          SnackBar(content: Text('Lỗi thu hồi: $e')),
-                                                        );
-                                                      }
-                                                    }
                                                   },
                                                 ),
                                             ],

@@ -499,6 +499,10 @@ class AuthRepository {
       'installed_modules': installedModules,
       if (profile?['vmobile_enabled'] != null)
         'vmobile_enabled': profile!['vmobile_enabled'] == true,
+      if (profile?['is_admin'] == true ||
+          profile?['is_superuser'] == true ||
+          profile?['is_system'] == true)
+        'is_admin': true,
       if (profile?['color_scheme'] != null || profile?['theme'] != null)
         'color_scheme': (profile?['color_scheme'] ?? profile?['theme']).toString(),
     };

@@ -14,6 +14,17 @@ class AuthUser {
       userMetadata['share'] == true ||
       userMetadata['user_type'] == 'portal';
 
+  bool get isAdmin {
+    if (isPortal) return false;
+    if (userMetadata['is_admin'] == true ||
+        userMetadata['is_superuser'] == true ||
+        userMetadata['is_system'] == true) {
+      return true;
+    }
+    final userType = userMetadata['user_type']?.toString().toLowerCase();
+    return userType == 'admin';
+  }
+
   Map<String, dynamic> get installedModules {
     final raw = userMetadata['installed_modules'];
     if (raw is Map<String, dynamic>) return raw;
