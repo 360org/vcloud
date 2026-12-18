@@ -1156,4 +1156,153 @@ void main() {
       expect(merged.lastMessageDate, DateTime.utc(2026, 12, 12, 3, 34, 2));
     });
   });
+
+  group('BUG-32: Admin Moderation - Remove Other User Message', () {
+    test('AuthUser.isAdmin evaluates is_admin flag and strictly excludes Portal users', () {
+      const adminUser = AuthUser(
+        id: '2',
+        email: 'admin@360.org.vn',
+        userMetadata: {'is_admin': true, 'is_portal': false},
+      );
+      const staffUser = AuthUser(
+        id: '3',
+        email: 'staff@360.org.vn',
+        userMetadata: {'is_portal': false},
+      );
+      const portalUser = AuthUser(
+        id: '4',
+        email: 'portal@360.org.vn',
+        userMetadata: {'is_admin': true, 'is_portal': true},
+      );
+
+      expect(adminUser.isAdmin, isTrue);
+      expect(staffUser.isAdmin, isFalse);
+      expect(portalUser.isAdmin, isFalse);
+    });
+
+    testWidgets('Admin sees Gỡ tin nhắn (Admin) on other user message without Chỉnh sửa', (tester) async {
+      const channel = ChatV2Channel(
+        id: '777',
+        name: 'Internal',
+        channelType: 'channel',
+        isGroup: true,
+        memberCount: 3,
+      );
+      final msg = ChatV2Message(
+        id: '501',
+        channelId: '777',
+        content: 'Tin nhắn cần kiểm duyệt',
+        authorId: '99',
+        authorName: 'Nhân viên B',
+        createdAt: DateTime(2026, 12, 18, 8, 30),
+        isMine: false,
+      );
+
+      final router = GoRouter(
+        initialLocation: '/room',
+        routes: [
+          GoRoute(
+            path: '/room',
+            builder: (_, _) => const ChatV2DetailScreen(channelId: '777'),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(_FakeAdminAuthController.new),
+            chatV2RepositoryProvider.overrideWithValue(_FakeChatRepo()),
+            chatV2ChannelsProvider.overrideWith(
+              () => _FakeListChannelsNotifier([channel], null),
+            ),
+            chatV2MessagesProvider.overrideWith(
+              () => _FakeDetailMessagesNotifier([msg]),
+            ),
+            chatV2InboxControllerProvider.overrideWith(_FakeInboxNotifier.new),
+          ],
+          child: MaterialApp.router(
+            theme: ThemeData(splashFactory: NoSplash.splashFactory),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Tin nhắn cần kiểm duyệt'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gỡ tin nhắn (Admin)'), findsOneWidget);
+      expect(find.text('Chỉnh sửa'), findsNothing);
+    });
+
+    testWidgets('Non-admin does NOT see Gỡ tin nhắn (Admin) or Thu hồi on other user message', (tester) async {
+      const channel = ChatV2Channel(
+        id: '778',
+        name: 'Internal',
+        channelType: 'channel',
+        isGroup: true,
+        memberCount: 3,
+      );
+      final msg = ChatV2Message(
+        id: '502',
+        channelId: '778',
+        content: 'Tin nhắn đồng nghiệp',
+        authorId: '99',
+        authorName: 'Nhân viên B',
+        createdAt: DateTime(2026, 12, 18, 8, 31),
+        isMine: false,
+      );
+
+      final router = GoRouter(
+        initialLocation: '/room',
+        routes: [
+          GoRoute(
+            path: '/room',
+            builder: (_, _) => const ChatV2DetailScreen(channelId: '778'),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(_FakeAuthController.new),
+            chatV2RepositoryProvider.overrideWithValue(_FakeChatRepo()),
+            chatV2ChannelsProvider.overrideWith(
+              () => _FakeListChannelsNotifier([channel], null),
+            ),
+            chatV2MessagesProvider.overrideWith(
+              () => _FakeDetailMessagesNotifier([msg]),
+            ),
+            chatV2InboxControllerProvider.overrideWith(_FakeInboxNotifier.new),
+          ],
+          child: MaterialApp.router(
+            theme: ThemeData(splashFactory: NoSplash.splashFactory),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Tin nhắn đồng nghiệp'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gỡ tin nhắn (Admin)'), findsNothing);
+      expect(find.text('Thu hồi'), findsNothing);
+    });
+  });
+}
+
+class _FakeAdminAuthController extends AuthController {
+  @override
+  Future<AuthUser?> build() async => const AuthUser(
+        id: '2',
+        email: 'admin@360.org.vn',
+        userMetadata: {
+          'display_name': 'Admin Tân',
+          'partner_id': '200',
+          'is_admin': true,
+        },
+      );
 }
