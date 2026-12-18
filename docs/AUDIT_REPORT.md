@@ -3,10 +3,10 @@
 | Hạng mục | Thông tin kiểm toán |
 |---|---|
 | **Mã phát hành** | `v2.9.41+209` |
-| **Ngày kiểm toán & phát hành** | 2026-12-17 |
-| **Phạm vi kiểm toán** | Frontend Flutter App (`vclients`), Backend Odoo 19 (`v_mobile_19`) |
+| **Ngày kiểm toán & phát hành** | 2026-12-18 |
+| **Phạm vi kiểm toán** | Frontend Flutter App (`vclients`), Backend Odoo 17 (`v_mobile_17`) & Odoo 19 (`v_mobile_19`) |
 | **Phiên bản Frontend** | `v2.9.41+209` (`pubspec.yaml`) |
-| **Phiên bản Backend Odoo 19** | `v19.0.1.2.81` (`__manifest__.py` + `be952df`) |
+| **Phiên bản Backend Odoo 17 / 19** | `17.0` (`748bdf4`, MR `!125`) / `19.0` (`faa8d2c`, MR `!126`) |
 | **Trạng thái kiểm định** | 🟢 **PRE-RELEASE AUDIT VERIFIED — 1.468/1.468 CI TESTS PASS** |
 
 ---
@@ -30,6 +30,9 @@
 - **Bảng đính kèm 3×2 gọn gàng (`ChatV2InputBar`)**: Gộp `Máy ảnh` + `Video` thành 1 nút `Máy ảnh`, chia 2 nhóm *Phương tiện & tệp* và *Tiện ích*.
 - **Đồng bộ xóa/gỡ tin nhắn (`ChatV2ChannelLocalCache`, `ChatV2MessagesNotifier`)**: Khắc phục lỗi preview danh sách giữ lại tin đã xóa, hiển thị thông báo `"Bạn đã gỡ tin nhắn"`.
 - **Tinh chỉnh Unslop & sửa lỗi hiển thị**: Căn đều nút Search/Close AppBar Chat, làm sạch thẻ fallback ảnh 404, ảnh avatar độ phân giải cao `image_1024` + `FilterQuality.high`, sửa tương phản Status bar & bố cục Header Home, dịch badge `99+` ở Bottom Bar không che icon Chat.
+- **Ổn định Home & Thông báo quyền (`PR #30`)**: Giữ ổn định nút `Check out` khi pull-to-refresh Home (`await` `.future`), đổi thông báo tắt quyền sang toast thân thiện `"Thông báo đang bị tắt"`.
+- **Phân quyền Admin gỡ tin nhắn (`PR #35`)**: Bổ sung `AuthUser.isAdmin` (loại trừ Portal) và nút `Gỡ tin nhắn (Admin)` cho `base.group_system` / Leader trong `ChatV2DetailScreen` (`BUG-32`, 57/57 tests `chat_v2` PASS).
 
-### 🔹 Backend Odoo 19 (`v_mobile_19`):
+### 🔹 Backend Odoo 17 & 19 (`v_mobile_17` & `v_mobile_19`):
 - Hợp nhất MR `!124` (`be952df`): Ưu tiên `zalo_personal` trong bộ lọc SQL để kênh Zalo cá nhân có dấu `·` giữ đúng tab Zalo.
+- Hợp nhất MR `!125` (`17.0` `748bdf4`) & MR `!126` (`19.0` `faa8d2c`): Trả kèm `"is_admin": bool(not is_portal_user and User.has_group("base.group_system"))` trong `/api/v1/auth/me` & `/api/v1/mobile/user/profile`.
