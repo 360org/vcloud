@@ -2,10 +2,10 @@
 
 | Hạng mục | Thông tin kiểm toán |
 |---|---|
-| **Mã phát hành** | `v2.9.41+210` |
+| **Mã phát hành** | `v2.9.42+210` |
 | **Ngày kiểm toán & phát hành** | 2026-12-18 |
 | **Phạm vi kiểm toán** | Frontend Flutter App (`vclients`, `github/main`), Backend Odoo 19 (`v_mobile_19`, `origin/19.0`) |
-| **Phiên bản Frontend** | `v2.9.41+210` (`pubspec.yaml`, PR `#37` `f4ae87e`) |
+| **Phiên bản Frontend** | `v2.9.42+210` (`pubspec.yaml`, PR `#37` `f4ae87e`) |
 | **Phiên bản Backend Odoo 19** | `19.0` (`a462d9b`, MR `!128`) |
 | **Trạng thái kiểm định** | 🟢 **AUDIT VERIFIED — 1.471/1.471 CI TESTS PASS** |
 
@@ -24,7 +24,7 @@
 
 ---
 
-## 2. Chi Tiết Thay Đổi Trong Bản Phát Hành v2.9.41+210
+## 2. Chi Tiết Thay Đổi Trong Bản Phát Hành v2.9.42+210
 
 ### 🔹 Backend Odoo 19 (`v_mobile_19`, MR `!128` → `19.0` `a462d9b`):
 - **Bổ sung API Xóa Ticket (`controllers/ticket.py`)**:

@@ -2,7 +2,7 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
-## [v2.9.41+210] — 2026-12-18 (Xóa Ticket Odoo 19 + Mobile, Tách UI/UX Ticket Cam & Timesheet Vuốt Lazy-Load)
+## [v2.9.42+210] — 2026-12-18 (Xóa Ticket Odoo 19 + Mobile, Tách UI/UX Ticket Cam & Timesheet Vuốt Lazy-Load)
 
 - **[FEAT/TICKET-DELETE] Bổ Sung Chức Năng Xóa Ticket Đồng Bộ Backend Odoo 19 & Frontend (`v_mobile_19/controllers/ticket.py`, `ticket_repository.dart`, `ticket_controller.dart`, `ticket_detail_screen.dart`)**:
   * **Backend Odoo 19 (`MR !128` → `19.0` `a462d9b`)**: Thêm endpoint `POST`/`DELETE /api/v1/mobile/ticket/<int:ticket_id>/delete` (và `/tickets/<id>/delete`), kiểm tra xác thực token, chặn Portal (`403`) và kiểm tra quyền `unlink` / `base.group_system` / `helpdesk.group_helpdesk_manager`.

@@ -2,7 +2,7 @@ name: vcloud
 description: "VCloud employee productivity MVP — chat, attendance, timesheet, tickets."
 publish_to: 'none'
 
-version: 2.9.41+210
+version: 2.9.42+210
 
 environment:
   sdk: ^3.12.0
