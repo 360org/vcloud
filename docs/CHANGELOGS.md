@@ -2,6 +2,18 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
+## [v2.9.41+210] — 2026-12-18 (Xóa Ticket Odoo 19 + Mobile, Tách UI/UX Ticket Cam & Timesheet Vuốt Lazy-Load)
+
+- **[FEAT/TICKET-DELETE] Bổ Sung Chức Năng Xóa Ticket Đồng Bộ Backend Odoo 19 & Frontend (`v_mobile_19/controllers/ticket.py`, `ticket_repository.dart`, `ticket_controller.dart`, `ticket_detail_screen.dart`)**:
+  * **Backend Odoo 19 (`MR !128` → `19.0` `a462d9b`)**: Thêm endpoint `POST`/`DELETE /api/v1/mobile/ticket/<int:ticket_id>/delete` (và `/tickets/<id>/delete`), kiểm tra xác thực token, chặn Portal (`403`) và kiểm tra quyền `unlink` / `base.group_system` / `helpdesk.group_helpdesk_manager`.
+  * **Frontend Flutter (`PR #37` → `main` `f4ae87e`)**: Kết nối `TicketRepository.delete(id)` tới API mới, cập nhật cache & `ticketOverrideProvider`, và bổ sung nút Xóa (`LucideIcons.trash2`) kèm hộp thoại xác nhận trong `TicketDetailScreen` (ẩn với Portal).
+- **[UI/UX] Tách Biệt Bản Sắc Ticket (Tông Cam Issue Card) & Timesheet (Hero Timer + Vuốt Lazy-Load) (`ticket_list_screen.dart`, `timesheet_list_screen.dart`)**:
+  * **Ticket**: Chuyển tông nhấn sang **Cam (`#F97316`)** đồng nhất với thẻ Ticket trên Home; Editorial Header (`Ticket hỗ trợ · đang xử lý · khẩn cấp`); tab gạch chân; Issue Card có vạch dọc ưu tiên `4px` mép trái, ẩn `"Không có mô tả"` khi rỗng và gom metadata về footer mảnh 1 dòng.
+  * **Timesheet**: Sửa lỗi `RIGHT OVERFLOWED BY 11 PIXELS` trên dòng dự án/người phụ trách; bỏ nút `Xem thêm`/`Thu gọn` sang cơ chế **vuốt tự động lazy-load** (`15` + `+20` task); tinh gọn Unslop (bỏ pill `Công việc` lặp thừa, chuẩn lưới `4px`, gộp `Tổng giờ làm` vào Hero Timer Card, sửa cắt chữ tab `Cần l...`).
+- **[TEST/AUDIT] Kiểm Định CI & Phát Hành (`pubspec.yaml`, `docs/AUDIT_REPORT.md`)**:
+  * Nâng build number lên `2.9.41+210`.
+  * `flutter analyze --no-fatal-infos`: 0 errors, 0 warnings; `flutter test --exclude-tags=live-server`: **1.471/1.471 PASS**.
+
 ## [v2.9.41+209] — 2026-12-17 (Camera Hợp Nhất Chụp/Quay Kiểu Zalo, Bảng Đính Kèm 3×2, Đồng Bộ Xóa Tin & Tinh Chỉnh Unslop)
 
 - **[FEAT/CHAT-CAMERA] Màn Hình Camera Hợp Nhất Chạm Chụp / Nhấn Giữ Quay Video (`chat_v2_camera_screen.dart`, `chat_v2_input_bar.dart`, `pubspec.yaml`)**:

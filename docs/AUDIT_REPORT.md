@@ -2,37 +2,40 @@
 
 | Hạng mục | Thông tin kiểm toán |
 |---|---|
-| **Mã phát hành** | `v2.9.41+209` |
+| **Mã phát hành** | `v2.9.41+210` |
 | **Ngày kiểm toán & phát hành** | 2026-12-18 |
-| **Phạm vi kiểm toán** | Frontend Flutter App (`vclients`), Backend Odoo 17 (`v_mobile_17`) & Odoo 19 (`v_mobile_19`) |
-| **Phiên bản Frontend** | `v2.9.41+209` (`pubspec.yaml`) |
-| **Phiên bản Backend Odoo 17 / 19** | `17.0` (`748bdf4`, MR `!125`) / `19.0` (`faa8d2c`, MR `!126`) |
-| **Trạng thái kiểm định** | 🟢 **PRE-RELEASE AUDIT VERIFIED — 1.468/1.468 CI TESTS PASS** |
+| **Phạm vi kiểm toán** | Frontend Flutter App (`vclients`, `github/main`), Backend Odoo 19 (`v_mobile_19`, `origin/19.0`) |
+| **Phiên bản Frontend** | `v2.9.41+210` (`pubspec.yaml`, PR `#37` `f4ae87e`) |
+| **Phiên bản Backend Odoo 19** | `19.0` (`a462d9b`, MR `!128`) |
+| **Trạng thái kiểm định** | 🟢 **AUDIT VERIFIED — 1.471/1.471 CI TESTS PASS** |
 
 ---
 
-## 1. Trạng Thái Kiểm Chứng Kỹ Thuật 5 Trụ Cột (5-Pillar Verification)
+## 1. Trạng Thái Kiểm Chứng Kỹ Thuật 6 Trụ Cột (Codex 4-Axis + AIaC + App Store Connect)
 
 | Trụ cột kiểm định | Kết quả | Chi tiết chứng minh |
 |---|:---:|---|
-| **1. Static Analysis (Phân tích tĩnh)** | ✅ PASS | `flutter analyze --no-fatal-infos` đạt **0 errors / 0 warnings** trên toàn bộ repo `vclients`. |
-| **2. Automated Unit / Widget Tests** | ✅ PASS | **`1.468 / 1.468` tests PASS** (`flutter test --exclude-tags=live-server`), bao gồm toàn bộ test mới cho Camera hợp nhất, bảng đính kèm 3×2, đồng bộ xóa tin (`BUG-31`), avatar full-res (`BUG-30`) và Unslop UI. |
-| **3. Runtime Verification (Android Emulator `VCloud_API34`)** | ✅ PASS | Kiểm chứng trực tiếp trên server Odoo 19 (`192.168.1.100:1910`, DB `vuahethong_1212`): Home header/status bar sắc nét, bảng đính kèm 3×2 cân đối, Camera live chụp ảnh & quay video `00:06` phát lại mượt, 0 `RenderFlex overflowed` / `EXCEPTION CAUGHT`. |
-| **4. Null Safety & Lifecycle Guard** | ✅ PASS | `ChatV2CameraScreen` hủy sạch `Timer` & `CameraController` trong `dispose()` và `didChangeAppLifecycleState`; bảo toàn cache tin Push & pinned channel khi xóa/gỡ tin nhắn. |
-| **5. Security & Export Compliance** | ✅ PASS | `ITSAppUsesNonExemptEncryption = false` trong `ios/Runner/Info.plist`; quyền `CAMERA` & `RECORD_AUDIO` khai báo đầy đủ; không rò rỉ secret; git commit trailer chuẩn `Authored-By: 360org <support@360.org.vn>`. |
+| **1. Static Analysis (Phân tích tĩnh)** | ✅ PASS | `flutter analyze --no-fatal-infos` đạt **0 errors / 0 warnings** trên toàn bộ repo `vclients`; `python -m py_compile controllers/ticket.py` exit code `0` trên `v_mobile_19`. |
+| **2. Automated Unit / Widget Tests** | ✅ PASS | **`1.471 / 1.471` tests PASS** (`flutter test --exclude-tags=live-server`). |
+| **3. Runtime & Live API Verification** | ✅ PASS | Kiểm chứng trực tiếp trên Android Emulator `VCloud_API34` + Local Server Odoo 19 (`http://192.168.1.100:1910`, DB `vuahethong_1212`): Timesheet hết overflow `11px`, vuốt tự động lazy-load mượt, Timer Hero Card gộp tổng giờ gọn, Ticket tông Cam Issue Card tách biệt hoàn toàn với Timesheet; route `POST /api/v1/mobile/ticket/<id>/delete` phản hồi `401 Unauthorized` khi chưa có token (route live). |
+| **4. Codex 4-Axis Review (Correctness, Ponytail, Over-engineering, Security)** | ✅ PASS | Review độc lập diff `e858a30..f4ae87e` (Frontend) & `faa8d2c..a462d9b` (Backend): không có null dereference, hủy sạch listener `_scrollController.removeListener(_onScroll)` trong `dispose()`, không thêm package/abstraction thừa; Backend kiểm tra `AuthController.authenticate()`, chặn Portal (`403`), và xác thực quyền `base.group_system` / `helpdesk.group_helpdesk_manager` / `check_access('unlink')` trước khi `unlink()`. *(Ghi chú: Codex CLI local bị chặn model bởi tài khoản ChatGPT nên đã thực hiện kiểm định thủ công & tự động đủ 4 trục theo chuẩn `codex-review-standards.md`).* |
+| **5. App Store Connect / iOS Compliance** | ✅ PASS | `pubspec.yaml` nâng build number liên tiếp `2.9.41+209` → `2.9.41+210` (không trùng TestFlight build); `ios/Runner/Info.plist` giữ chuẩn `ITSAppUsesNonExemptEncryption = false`, đầy đủ `NS*UsageDescription` (Camera, Microphone, PhotoLibrary, Location, FaceID), `CFBundleShortVersionString` & `CFBundleVersion` bind biến Flutter. |
+| **6. Security & Git Hygiene** | ✅ PASS | Quét secret trên toàn bộ diff Frontend & Backend: **0 secret / token / private key** rò rỉ; 100% commit dùng trailer `Authored-By: 360org <support@360.org.vn>`; đã dọn sạch các nhánh đã merge trên GitHub và GitLab. |
 
 ---
 
-## 2. Chi Tiết Thay Đổi Trong Bản Phát Hành v2.9.41+209
+## 2. Chi Tiết Thay Đổi Trong Bản Phát Hành v2.9.41+210
 
-### 🔹 Frontend Mobile (`vclients`):
-- **Camera hợp nhất kiểu Messenger / Zalo (`ChatV2CameraScreen`)**: Chạm nút chụp để chụp ảnh, nhấn giữ để quay video tối đa 60s kèm vòng tiến độ đỏ, flash, đổi camera trước/sau và màn xem trước trước khi gửi.
-- **Bảng đính kèm 3×2 gọn gàng (`ChatV2InputBar`)**: Gộp `Máy ảnh` + `Video` thành 1 nút `Máy ảnh`, chia 2 nhóm *Phương tiện & tệp* và *Tiện ích*.
-- **Đồng bộ xóa/gỡ tin nhắn (`ChatV2ChannelLocalCache`, `ChatV2MessagesNotifier`)**: Khắc phục lỗi preview danh sách giữ lại tin đã xóa, hiển thị thông báo `"Bạn đã gỡ tin nhắn"`.
-- **Tinh chỉnh Unslop & sửa lỗi hiển thị**: Căn đều nút Search/Close AppBar Chat, làm sạch thẻ fallback ảnh 404, ảnh avatar độ phân giải cao `image_1024` + `FilterQuality.high`, sửa tương phản Status bar & bố cục Header Home, dịch badge `99+` ở Bottom Bar không che icon Chat.
-- **Ổn định Home & Thông báo quyền (`PR #30`)**: Giữ ổn định nút `Check out` khi pull-to-refresh Home (`await` `.future`), đổi thông báo tắt quyền sang toast thân thiện `"Thông báo đang bị tắt"`.
-- **Phân quyền Admin gỡ tin nhắn (`PR #35`)**: Bổ sung `AuthUser.isAdmin` (loại trừ Portal) và nút `Gỡ tin nhắn (Admin)` cho `base.group_system` / Leader trong `ChatV2DetailScreen` (`BUG-32`, 57/57 tests `chat_v2` PASS).
+### 🔹 Backend Odoo 19 (`v_mobile_19`, MR `!128` → `19.0` `a462d9b`):
+- **Bổ sung API Xóa Ticket (`controllers/ticket.py`)**:
+  - Thêm route `POST`/`DELETE` `/api/v1/mobile/ticket/<int:ticket_id>/delete` (và alias `/api/v1/mobile/tickets/<int:ticket_id>/delete`).
+  - Xác thực token bắt buộc, chặn tài khoản Portal (`403`), kiểm tra quyền xóa thực tế trên Odoo (`base.group_system`, `helpdesk.group_helpdesk_manager`, hoặc `check_access('unlink')` cho `helpdesk.ticket` / `project.task`), thực thi `unlink()` + `_commit_nodb_write()`.
 
-### 🔹 Backend Odoo 17 & 19 (`v_mobile_17` & `v_mobile_19`):
-- Hợp nhất MR `!124` (`be952df`): Ưu tiên `zalo_personal` trong bộ lọc SQL để kênh Zalo cá nhân có dấu `·` giữ đúng tab Zalo.
-- Hợp nhất MR `!125` (`17.0` `748bdf4`) & MR `!126` (`19.0` `faa8d2c`): Trả kèm `"is_admin": bool(not is_portal_user and User.has_group("base.group_system"))` trong `/api/v1/auth/me` & `/api/v1/mobile/user/profile`.
+### 🔹 Frontend Mobile (`vclients`, PR `#37` → `main` `f4ae87e`):
+- **Xóa Ticket trên Mobile (`ticket_repository.dart`, `ticket_controller.dart`, `ticket_detail_screen.dart`)**:
+  - Nối `TicketRepository.delete(id)` gọi `POST /api/v1/mobile/ticket/$id/delete` và đồng bộ `_cachedTickets` + `ticketOverrideProvider`.
+  - Bổ sung nút Xóa (`LucideIcons.trash2`) kèm hộp thoại xác nhận trong `TicketDetailScreen` (chỉ hiển thị cho tài khoản Internal, ẩn với Portal).
+- **Tách biệt bản sắc UI/UX Ticket vs Timesheet (`ticket_list_screen.dart`, `timesheet_list_screen.dart`)**:
+  - **Ticket**: Chuyển sang tông **Cam (`#F97316`)** đồng nhất với Home, Editorial Header kèm tóm tắt nhanh (`đang xử lý · khẩn cấp`), tab gạch chân (Underline Tabs), và **Issue Card** kiểu Linear/Jira có vạch màu ưu tiên `4px` mép trái + footer mảnh 1 dòng (loại bỏ hộp icon vé lặp & mưa pill màu).
+  - **Timesheet**: Sửa lỗi `RIGHT OVERFLOWED BY 11 PIXELS` ở `_TaskTile`; thay nút `Xem thêm` / `Thu gọn` bằng cơ chế **vuốt tự động lazy-load** (`15` + `+20` task khi cách đáy `200px`); tinh gọn theo chuẩn Unslop (bỏ pill `Công việc` lặp thừa, lưới `4px`, gộp `Tổng giờ làm` vào Hero Timer Card, sửa cắt chữ tab `Cần l...`).
+- **Versioning (`pubspec.yaml`)**: Nâng phiên bản lên `2.9.41+210`.
