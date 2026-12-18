@@ -707,6 +707,7 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
               child: _selectedTaskTab == 0
                   ? _TaskSection(
                       key: const ValueKey('open_tasks_section'),
+                      scrollController: _scrollController,
                       title: hasFilterOrSearch
                           ? 'Kết quả lọc (${openTasks.length})'
                           : 'Task cần làm hôm nay',
@@ -737,6 +738,7 @@ class _TimesheetListScreenState extends ConsumerState<TimesheetListScreen>
                   : (_selectedTaskTab == 1
                       ? _TaskSection(
                           key: const ValueKey('done_tasks_section'),
+                          scrollController: _scrollController,
                           title: hasFilterOrSearch
                               ? 'Task đã xong phù hợp (${doneTasks.length})'
                               : 'Task đã hoàn thành',
@@ -1511,6 +1513,7 @@ class _TaskSection extends StatefulWidget {
     required this.done,
     required this.onTap,
     required this.onChecklist,
+    this.scrollController,
     this.onEmptyAction,
     this.emptyActionLabel,
   });
@@ -1522,6 +1525,7 @@ class _TaskSection extends StatefulWidget {
   final bool done;
   final ValueChanged<_TodayTask> onTap;
   final ValueChanged<_TodayTask> onChecklist;
+  final ScrollController? scrollController;
   final VoidCallback? onEmptyAction;
   final String? emptyActionLabel;
 
@@ -1530,7 +1534,45 @@ class _TaskSection extends StatefulWidget {
 }
 
 class _TaskSectionState extends State<_TaskSection> {
-  int _limit = 10;
+  static const int _initialLimit = 15;
+  static const int _pageSize = 20;
+  int _limit = _initialLimit;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.scrollController?.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TaskSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrollController != widget.scrollController) {
+      oldWidget.scrollController?.removeListener(_onScroll);
+      widget.scrollController?.addListener(_onScroll);
+    }
+    if (oldWidget.title != widget.title) {
+      _limit = _initialLimit;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.scrollController?.removeListener(_onScroll);
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final controller = widget.scrollController;
+    if (controller == null || !controller.hasClients) return;
+    if (_limit >= widget.tasks.length) return;
+    if (controller.position.pixels >=
+        controller.position.maxScrollExtent - 200) {
+      setState(() {
+        _limit = (_limit + _pageSize).clamp(0, widget.tasks.length);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1634,40 +1676,47 @@ class _TaskSectionState extends State<_TaskSection> {
                       : AppColors.border,
                 ),
             ],
-            if (hasMore || (_limit > 10 && tasks.length > 10)) ...[
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (hasMore)
-                    TextButton.icon(
-                      onPressed: () => setState(() => _limit += 20),
-                      icon: const Icon(LucideIcons.chevronDown, size: 16, color: AppColors.primary),
-                      label: Text(
-                        'Xem thêm (${tasks.length - visibleCount} task khác)',
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
+            if (hasMore) ...[
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     ),
-                  if (_limit > 10 && tasks.length > 10) ...[
-                    if (hasMore) const SizedBox(width: 8),
-                    TextButton.icon(
-                      onPressed: () => setState(() => _limit = 10),
-                      icon: const Icon(LucideIcons.chevronUp, size: 16, color: AppColors.textMuted),
-                      label: const Text(
-                        'Thu gọn',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Đang tải thêm task ($visibleCount/${tasks.length})...',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
-                ],
+                ),
+              ),
+            ] else if (tasks.length > _initialLimit) ...[
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Center(
+                  child: Text(
+                    'Đã hiển thị tất cả ${tasks.length} task',
+                    style: TextStyle(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurfaceVariant
+                          .withValues(alpha: 0.7),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
               ),
             ],
           ],
