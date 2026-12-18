@@ -12,6 +12,13 @@ Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend*
   * Khắc phục lỗi preview danh sách giữ lại tin nhắn mới nhất đã xóa/thu hồi (`markMessageDeleted`, `BUG-31`), chuẩn hóa snippet ảnh `[Hình ảnh]` và hiển thị thông báo `"Bạn đã gỡ tin nhắn"`.
   * Bảo toàn overlay timestamp khi ảnh đang loading (`chat_v2_empty_html_bubble_test.dart` Test 11), ẩn pill đen đè icon tải xuống trên thẻ ảnh fallback 404 kèm viền hairline 1px, đồng bộ hình học nút Tìm kiếm/Đóng trên AppBar Chat.
   * Nâng cấp URL avatar lên `image_1024` + `FilterQuality.high` trong `ChatV2ImageViewerScreen` (`BUG-30`), khắc phục độ tương phản Status bar trên Home (`AnnotatedRegion`), tách lời chào để hiển thị trọn tên người dùng và dịch badge `99+` ở Bottom Bar không che icon Chat.
+- **[FEAT/CHAT-ADMIN] Phân Quyền Admin (`base.group_system`) Gỡ Tin Nhắn Người Khác (`auth_user.dart`, `auth_repository.dart`, `chat_v2_detail_screen.dart`, `v_mobile_17/controllers/auth.py`, `v_mobile_19/controllers/auth.py`)**:
+  * **Backend Odoo 17 & 19 (`MR !125` -> `17.0` `748bdf4`, `MR !126` -> `19.0` `faa8d2c`)**: Bổ sung `"is_admin": bool(not is_portal_user and User.has_group("base.group_system"))` vào `/api/v1/auth/me` & `/api/v1/mobile/user/profile`, kết hợp cơ chế `delete_message` đã hỗ trợ sẵn `base.group_system` trên cả 2 bản Odoo.
+  * **Frontend Flutter (`PR #35` -> `main` `128082d`)**: Thêm getter `AuthUser.isAdmin` (loại trừ Portal) và mở nút **`Gỡ tin nhắn (Admin)`** trong menu long-press của `ChatV2DetailScreen` khi user là Admin hoặc Leader trong kênh (vẫn giữ nút `Chỉnh sửa` chỉ dành cho tác giả).
+  * **Kiểm chứng**: Bổ sung 3 tests `BUG-32` trong `test/features/chat_v2/omni_chat_ui_bugfix_test.dart`; 4 bộ test `chat_v2` đạt **57/57 PASS**, `flutter analyze` đạt 0 errors, 0 warnings.
+- **[FIX/HOME-NOTIFICATION] Giữ Ổn Định Nút `Check out` Khi Pull-to-Refresh Home & Thân Thiện Hóa Thông Báo Tắt Quyền (`home_screen.dart`, `push_notification_service.dart`, `auth_controller.dart`)**:
+  * Giữ nguyên trạng thái nút `Check out` khi kéo làm mới Home (`todayState.isLoading && !todayState.hasValue`) và `await` các `.future` trong `_refreshAllHomeData()` (`PR #30`).
+  * Đổi toast kỹ thuật `"Lỗi đăng ký Push"` sang cảnh báo thân thiện `"Thông báo đang bị tắt"` / `"Không thể bật thông báo"` qua `NotificationPermissionDeniedException`.
 - **[TEST/VERIFIED] Kiểm Định Toàn Bộ Bộ Test CI**:
   * `flutter analyze --no-fatal-infos`: 0 errors, 0 warnings.
   * `flutter test --exclude-tags=live-server`: **1.468/1.468 PASS**.
