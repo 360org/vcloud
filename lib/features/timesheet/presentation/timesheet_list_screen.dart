@@ -1928,7 +1928,7 @@ class _TaskTile extends StatelessWidget {
                           size: 13,
                         ),
                         const SizedBox(width: 5),
-                        Expanded(
+                        Flexible(
                           child: Text(
                             task.projectName!,
                             maxLines: 1,
@@ -1944,14 +1944,16 @@ class _TaskTile extends StatelessWidget {
                           const SizedBox(width: 8),
                           Icon(LucideIcons.user, size: 12, color: isDark ? Colors.white38 : AppColors.textMuted),
                           const SizedBox(width: 3),
-                          Text(
-                            task.userName!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: isDark ? AppColors.darkTextMuted : AppColors.textSecondary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                          Flexible(
+                            child: Text(
+                              task.userName!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isDark ? AppColors.darkTextMuted : AppColors.textSecondary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
@@ -1963,14 +1965,16 @@ class _TaskTile extends StatelessWidget {
                       children: [
                         Icon(LucideIcons.user, size: 12, color: isDark ? Colors.white38 : AppColors.textMuted),
                         const SizedBox(width: 4),
-                        Text(
-                          task.userName!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: isDark ? AppColors.darkTextMuted : AppColors.textSecondary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                        Expanded(
+                          child: Text(
+                            task.userName!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isDark ? AppColors.darkTextMuted : AppColors.textSecondary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
