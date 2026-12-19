@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Use Case Diagram - Phân hệ Chat, Livechat &amp; Voice Call (Đầy đủ)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px;
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0f172a;
+  }
+  #container {
+    width: 1620px;
+    margin: 0 auto;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+  }
+  .header {
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #e2e8f0;
+  }
+  .header h1 {
+    margin: 0 0 6px 0;
+    font-size: 26px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .header p {
+    margin: 0;
+    font-size: 14px;
+    color: #475569;
+  }
+  .mermaid svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .mermaid .nodeLabel {
+    font-size: 14px !important;
+    font-weight: 700 !important;
+  }
+  .mermaid .edgeLabel {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    background: #ffffff !important;
+    padding: 2px 6px !important;
+  }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="header">
+      <h1>Use Case Diagram — Phân hệ Chat, Livechat &amp; Voice Call (Đầy đủ 12 UC)</h1>
+      <p>Đối chiếu 100% method trong <code>v_mobile_17/controllers/chat.py</code> (42 methods), <code>livechat.py</code>, <code>models/discuss_channel_member.py</code>, <code>call_session.py</code>, <code>notification.py</code></p>
+    </div>
+    <div class="mermaid">
+flowchart LR
+    USER["Nguoi dung / Nhan vien<br/>(VMobile App)"]:::actor
+    PORTAL["User Portal<br/>(An tin is_internal)"]:::actorPortal
+    BUS["Odoo Realtime Bus<br/>(bus.bus)"]:::system
+    FCM["Firebase FCM<br/>(mobile.api.notification)"]:::system
+    CRON["Odoo Cron<br/>(Don phien treo)"]:::system
+    CRM["Helpdesk / CRM<br/>(Ticket &amp; Lead)"]:::system
+
+    subgraph SYS ["He thong Chat, Livechat &amp; Voice Call"]
+        subgraph G1 ["1. Kenh &amp; Thanh vien"]
+            UC1(["UC-CHAT-01<br/>Danh sach kenh, phan loai<br/>&amp; trang thai online"]):::uc
+            UC2(["UC-CHAT-02<br/>Tao kenh Direct / Nhom<br/>&amp; link moi tham gia"]):::uc
+            UC3(["UC-CHAT-03<br/>Quan ly thanh vien, doi ten,<br/>avatar &amp; biet danh"]):::uc
+            UC4(["UC-CHAT-04<br/>Archive, tat thong bao<br/>&amp; danh dau doc/chua doc"]):::uc
+            UC12(["UC-CHAT-12<br/>Tiep nhan &amp; mo phien<br/>Livechat"]):::uc
+        end
+
+        subgraph G2 ["2. Tin nhan &amp; Tuong tac"]
+            UC5(["UC-CHAT-05<br/>Gui / nhan tin, dinh kem,<br/>danh thiep, media &amp; typing"]):::uc
+            UC6(["UC-CHAT-06<br/>Sua / Xoa &amp; Ghim tin nhan"]):::uc
+            UC7(["UC-CHAT-07<br/>Emoji Reaction &amp; Poll"]):::uc
+            UC8(["UC-CHAT-08<br/>Inbox, Starred, Mark Done<br/>&amp; Lich su chat"]):::uc
+        end
+
+        subgraph G3 ["3. Voice Call &amp; Tich hop"]
+            UC9(["UC-CHAT-09<br/>Tao Ticket Helpdesk<br/>&amp; CRM Lead tu Chat"]):::uc
+            UC10(["UC-CHAT-10<br/>Goi thoai 1-1 &amp;<br/>chong trung Push 25s"]):::uc
+            UC11(["UC-CHAT-11<br/>Tu choi / Huy / Ket thuc<br/>&amp; don phien goi treo"]):::uc
+        end
+    end
+
+    USER --- UC1
+    USER --- UC2
+    USER --- UC3
+    USER --- UC4
+    USER --- UC5
+    USER --- UC6
+    USER --- UC7
+    USER --- UC8
+    USER --- UC9
+    USER --- UC10
+    USER --- UC11
+    USER --- UC12
+
+    PORTAL --- UC1
+    PORTAL --- UC5
+
+    UC6 -. "«extend»" .-> UC5
+    UC7 -. "«extend»" .-> UC5
+    UC11 -. "«extend»" .-> UC10
+
+    UC1 --- BUS
+    UC3 --- BUS
+    UC5 --- BUS
+    UC11 --- BUS
+
+    UC5 --- FCM
+    UC10 --- FCM
+
+    UC9 --- CRM
+    CRON --- UC11
+
+    classDef actor fill:#1e293b,stroke:#0f172a,stroke-width:2px,color:#ffffff;
+    classDef actorPortal fill:#fef9c3,stroke:#ca8a04,stroke-width:2px,color:#713f12;
+    classDef system fill:#e2e8f0,stroke:#334155,stroke-width:2px,color:#0f172a;
+    classDef uc fill:#eff6ff,stroke:#2563eb,stroke-width:2px,color:#0f172a;
+    style SYS fill:#f8fafc,stroke:#334155,stroke-width:2px,stroke-dasharray: 6 4;
+    style G1 fill:#f1f5f9,stroke:#94a3b8,stroke-width:1px;
+    style G2 fill:#f1f5f9,stroke:#94a3b8,stroke-width:1px;
+    style G3 fill:#f1f5f9,stroke:#94a3b8,stroke-width:1px;
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      flowchart: {
+        nodeSpacing: 28,
+        rankSpacing: 65,
+        curve: 'basis'
+      }
+    });
+  </script>
+</body>
+</html>

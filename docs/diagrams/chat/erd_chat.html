@@ -1,0 +1,253 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>ERD - Phân hệ Chat, Livechat, Voice Call &amp; Push (Odoo 17 / 19 &amp; VMobile)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px;
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0f172a;
+  }
+  #container {
+    width: 1680px;
+    margin: 0 auto;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+  }
+  .header {
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #e2e8f0;
+  }
+  .header h1 {
+    margin: 0 0 6px 0;
+    font-size: 26px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .header p {
+    margin: 0;
+    font-size: 14px;
+    color: #475569;
+  }
+  .note {
+    margin-top: 14px;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-left: 4px solid #334155;
+    font-size: 13px;
+    color: #334155;
+  }
+  .mermaid svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .mermaid text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  }
+  .mermaid .relationshipLabelBox {
+    fill: #ffffff !important;
+    opacity: 0.96 !important;
+  }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="header">
+      <h1>ERD — Chức năng Chat, Livechat, Voice Call &amp; Push Notification (14 bảng)</h1>
+      <p>Nguồn đối chiếu trực tiếp: <code>v_mobile_17/controllers/chat.py</code>, <code>livechat.py</code>, <code>models/discuss_channel_member.py</code>, <code>call_session.py</code>, <code>device.py</code>, <code>notification.py</code>, <code>vclients/lib/features/chat_v2/data/models/</code></p>
+    </div>
+    <div class="mermaid">
+erDiagram
+    res_users {
+        int id PK
+        string login
+        string name
+        int partner_id FK "res.partner"
+    }
+
+    res_partner {
+        int id PK
+        string name
+        string email
+        string im_status "online|away|offline"
+    }
+
+    bus_presence {
+        int user_id FK "res.users"
+        string status "online|away|offline"
+        datetime last_poll "UTC"
+        datetime last_presence "UTC"
+    }
+
+    im_livechat_channel {
+        int id PK
+        string name "kenh livechat nguon"
+    }
+
+    discuss_channel {
+        int id PK
+        string name
+        string channel_type "chat|group|channel|livechat"
+        int livechat_channel_id FK "im_livechat.channel (neu livechat)"
+        boolean livechat_active "optional"
+        string livechat_status "optional"
+        datetime livechat_end_dt "optional"
+    }
+
+    discuss_channel_member {
+        int id PK
+        int channel_id FK "discuss.channel"
+        int partner_id FK "res.partner"
+        string custom_channel_name "biet danh trong kenh"
+        boolean is_pinned "optional"
+        datetime last_interest_dt "optional"
+    }
+
+    discuss_channel_rtc_session {
+        int id PK
+        int channel_id FK "discuss.channel"
+        int channel_member_id FK "discuss.channel.member"
+    }
+
+    mail_message {
+        int id PK
+        string model "discuss.channel"
+        int res_id "channel_id"
+        int author_id FK "res.partner"
+        int parent_id FK "reply message"
+        string message_type
+        text body "chua ca POLL_DATA JSON"
+        boolean is_internal "loc user portal"
+        datetime date
+    }
+
+    mail_message_reaction {
+        int id PK
+        int message_id FK "mail.message"
+        int partner_id FK "res.partner"
+        string content "emoji"
+    }
+
+    mail_notification {
+        int id PK
+        int mail_message_id FK "mail.message"
+        int res_partner_id FK "res.partner"
+        string notification_status
+    }
+
+    ir_attachment {
+        int id PK
+        string name
+        string mimetype
+        int file_size
+        string res_model "mail.message | discuss.channel"
+        int res_id
+        string access_token
+    }
+
+    mobile_api_call_session {
+        int id PK
+        int channel_id FK "discuss.channel"
+        int caller_id FK "res.users"
+        int receiver_id FK "res.users"
+        string state "ringing|connecting|connected|ended|rejected|missed|cancelled"
+        int duration "giay"
+        datetime started_at
+        datetime ended_at
+    }
+
+    mobile_api_device {
+        int id PK
+        int user_id FK "res.users"
+        int partner_id FK "res.partner"
+        string device_token UK "FCM token"
+        string provider "firebase"
+        string platform "android|ios|web|unknown"
+        boolean active
+        datetime last_seen_at
+    }
+
+    mobile_api_notification {
+        int id PK
+        int recipient_user_id FK "res.users"
+        int recipient_partner_id FK "res.partner"
+        int device_id FK "mobile.api.device"
+        string event_type "chat | incoming_call ..."
+        string title
+        text body
+        string status "pending|sending|sent|failed"
+        string idempotency_key
+        int retry_count
+        datetime next_retry_at
+        datetime sent_at
+    }
+
+    res_users }o--|| res_partner : "partner_id"
+    res_users ||--o| bus_presence : "presence"
+    res_users ||--o{ mobile_api_call_session : "caller_id"
+    res_users ||--o{ mobile_api_call_session : "receiver_id"
+    res_users ||--o{ mobile_api_device : "thiet bi"
+    res_users ||--o{ mobile_api_notification : "recipient_user_id"
+
+    res_partner ||--o{ mobile_api_device : "partner_id"
+    res_partner ||--o{ mobile_api_notification : "recipient_partner_id"
+    mobile_api_device ||--o{ mobile_api_notification : "device_id"
+
+    im_livechat_channel ||--o{ discuss_channel : "tao phien livechat"
+
+    discuss_channel ||--o{ discuss_channel_member : "thanh vien"
+    res_partner ||--o{ discuss_channel_member : "tham gia"
+
+    discuss_channel ||--o{ discuss_channel_rtc_session : "phien RTC"
+    discuss_channel_member ||--o{ discuss_channel_rtc_session : "rtc_session_ids"
+
+    discuss_channel ||--o{ mobile_api_call_session : "log cuoc goi 1-1"
+
+    discuss_channel ||--o{ mail_message : "model=discuss.channel, res_id"
+    res_partner ||--o{ mail_message : "author_id"
+    mail_message ||--o{ mail_message : "parent_id (reply)"
+
+    mail_message ||--o{ mail_message_reaction : "cam xuc"
+    res_partner ||--o{ mail_message_reaction : "tha emoji"
+
+    mail_message ||--o{ mail_notification : "trang thai gui"
+    res_partner ||--o{ mail_notification : "nguoi nhan"
+
+    mail_message ||--o{ ir_attachment : "dinh kem (res_model, res_id)"
+    </div>
+    <div class="note">
+      <strong>Ghi chú:</strong> Poll (bình chọn) không có bảng DB riêng — dữ liệu được nhúng dạng <code>POLL_DATA:</code> trong <code>mail_message.body</code>. Các bảng nghiệp vụ tạo từ Chat (<code>helpdesk.ticket</code>, <code>helpdesk.team</code>, <code>project.task</code>, <code>project.project</code>, <code>crm.lead</code>) được tách riêng khỏi sơ đồ này để giữ bố cục dễ đọc.
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      themeVariables: {
+        fontSize: '13px',
+        primaryColor: '#f1f5f9',
+        primaryTextColor: '#0f172a',
+        primaryBorderColor: '#334155',
+        lineColor: '#334155',
+        attributeBackgroundColorOdd: '#ffffff',
+        attributeBackgroundColorEven: '#f8fafc'
+      },
+      er: {
+        layoutDirection: 'TB',
+        diagramPadding: 24,
+        entityPadding: 14,
+        minEntityWidth: 165
+      }
+    });
+  </script>
+</body>
+</html>

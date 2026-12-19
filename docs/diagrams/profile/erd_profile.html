@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>ERD - Phân hệ Tôi / Profile &amp; Xác thực (Odoo 17 / 19 &amp; VMobile)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px;
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0f172a;
+  }
+  #container {
+    width: 1580px;
+    margin: 0 auto;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+  }
+  .header {
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #e2e8f0;
+  }
+  .header h1 {
+    margin: 0 0 6px 0;
+    font-size: 26px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .header p {
+    margin: 0;
+    font-size: 14px;
+    color: #475569;
+  }
+  .note {
+    margin-top: 14px;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-left: 4px solid #334155;
+    font-size: 13px;
+    color: #334155;
+  }
+  .mermaid svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .mermaid text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  }
+  .mermaid .relationshipLabelBox {
+    fill: #ffffff !important;
+    opacity: 0.96 !important;
+  }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="header">
+      <h1>ERD — Chức năng Tôi / Profile &amp; Xác thực (Odoo 17 / 19 — 9 bảng)</h1>
+      <p>Nguồn đối chiếu trực tiếp: <code>v_mobile_17 &amp; v_mobile_19/controllers/auth.py</code>, <code>models/refresh_token.py</code>, <code>models/device.py</code>, <code>vclients/lib/shared/models/profile.dart</code></p>
+    </div>
+    <div class="mermaid">
+erDiagram
+    res_company {
+        int id PK
+        string name
+        int partner_id FK "res.partner"
+    }
+
+    res_partner {
+        int id PK
+        string name
+        string email
+        string phone
+        string tz "timezone"
+        string im_status "online|away|offline"
+    }
+
+    res_users {
+        int id PK
+        string login
+        string name
+        string email
+        string tz "timezone"
+        boolean share "true = portal"
+        int partner_id FK "res.partner"
+        int company_id FK "res.company"
+    }
+
+    res_users_settings {
+        int id PK
+        int user_id FK "res.users (1-1)"
+    }
+
+    hr_employee {
+        int id PK
+        string name
+        string work_email
+        int user_id FK "res.users"
+        int company_id FK "res.company"
+    }
+
+    mobile_api_refresh_token {
+        int id PK
+        int user_id FK "res.users"
+        string token_hash "SHA-256 hex (khong luu raw)"
+        datetime expires_at "UTC (+30 ngay)"
+        datetime revoked_at "set khi logout/rotate"
+        string user_agent
+        string ip_address
+        datetime created_at
+    }
+
+    mobile_api_device {
+        int id PK
+        int user_id FK "res.users"
+        int partner_id FK "res.partner"
+        string device_token UK "FCM token"
+        string provider "firebase"
+        string platform "android|ios|web|unknown"
+        string app_version
+        boolean active
+        datetime last_seen_at
+    }
+
+    auth_oauth_provider {
+        int id PK
+        string name "Google / Apple / OAuth"
+        boolean enabled
+    }
+
+    databases_user {
+        int id PK
+        string login "email dinh tuyen Master Hub"
+        string db_name "tenant database"
+    }
+
+    res_company ||--o{ res_users : "cong ty"
+    res_company ||--o{ hr_employee : "nhan su"
+    res_company }o--|| res_partner : "partner cong ty"
+
+    res_users }o--|| res_partner : "thong tin ca nhan"
+    res_users ||--o| res_users_settings : "cau hinh ca nhan"
+    res_users ||--o| hr_employee : "ho so nhan vien"
+    res_users ||--o{ mobile_api_refresh_token : "phien dang nhap"
+    res_users ||--o{ mobile_api_device : "thiet bi nhan push"
+    res_partner ||--o{ mobile_api_device : "partner_id"
+
+    auth_oauth_provider ||..o{ res_users : "OAuth sign-in"
+    databases_user ||..o{ res_users : "dinh tuyen da DB"
+    </div>
+    <div class="note">
+      <strong>Cơ chế bảo mật phiên đăng nhập:</strong> Access Token JWT (stateless, TTL 7 ngày) đi kèm cặp Refresh Token lưu dưới dạng <strong>SHA-256 hash</strong> trong <code>mobile_api_refresh_token</code> (TTL 30 ngày, hỗ trợ rotation &amp; revoke khi logout). Bảng <code>databases_user</code> phục vụ định tuyến đa tenant trên Master Hub khi gọi <code>/lookup-db</code>.
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      themeVariables: {
+        fontSize: '14px',
+        primaryColor: '#f1f5f9',
+        primaryTextColor: '#0f172a',
+        primaryBorderColor: '#334155',
+        lineColor: '#334155',
+        attributeBackgroundColorOdd: '#ffffff',
+        attributeBackgroundColorEven: '#f8fafc'
+      },
+      er: {
+        layoutDirection: 'TB',
+        diagramPadding: 22,
+        entityPadding: 14,
+        minEntityWidth: 165
+      }
+    });
+  </script>
+</body>
+</html>

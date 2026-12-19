@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Sequence Diagram - Chat, Bus Realtime &amp; Voice Call Push</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px;
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0f172a;
+  }
+  #container {
+    width: 1560px;
+    margin: 0 auto;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+  }
+  .header {
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #e2e8f0;
+  }
+  .header h1 {
+    margin: 0 0 6px 0;
+    font-size: 26px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .header p {
+    margin: 0;
+    font-size: 14px;
+    color: #475569;
+  }
+  .mermaid svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .mermaid text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="header">
+      <h1>Sequence Diagram — Voice Call Wake-up, Từ chối &amp; Kết thúc (Discuss V2)</h1>
+      <p>Nguồn đối chiếu trực tiếp: <code>v_mobile_17/models/discuss_channel_member.py</code>, <code>v_mobile_17/models/call_session.py</code>, <code>v_mobile_17/models/notification.py</code></p>
+    </div>
+    <div class="mermaid">
+sequenceDiagram
+    autonumber
+    actor Caller as Nguoi goi
+    participant Member as discuss.channel.member
+    participant CallDB as mobile.api.call.session
+    participant Notif as mobile.api.notification
+    participant FCM as Firebase FCM
+    participant Bus as bus.bus (Realtime)
+    participant RTC as discuss.channel.rtc.session
+    actor Callee as Nguoi nhan
+
+    Note over Caller,Callee: 1. Moi tham gia cuoc goi RTC (chong trung push)
+    Caller->>Member: _rtc_invite_members(member_ids)
+    Member->>CallDB: search(channel_id, state in ringing/connecting/connected, 25s)
+    alt Da co phien goi mobile active trong 25s
+        CallDB-->>Member: active_mobile_call
+        Member->>Member: Bo qua FCM push lap
+    else Chua co phien goi mobile active
+        Member->>Notif: send_event(user_ids, event_type="incoming_call", exclude_user_id)
+        Notif->>Notif: Tao log pending + Atomic State Claim (pending -> sending)
+        Notif->>FCM: Gui High-Priority Push (post-commit thread)
+        FCM-->>Callee: Hien thi thong bao cuoc goi den
+    end
+
+    Note over Caller,Callee: 2. Nguoi nhan tu choi hoac Nguoi goi huy loi moi
+    alt Nguoi nhan tu choi (_rtc_leave_call khi was_invited=true)
+        Callee->>Member: _rtc_leave_call()
+        Member->>Bus: _sendmany(channel & partners, "discuss.channel.rtc.session/ended", state="rejected")
+        Bus-->>Caller: Cap nhat trang thai bi tu choi
+        Bus-->>Callee: Dong man hinh cuoc goi
+    else Nguoi goi huy loi moi (_rtc_cancel_invitations)
+        Caller->>Member: _rtc_cancel_invitations(member_ids)
+        Member->>Bus: _sendmany(channel & partners, "discuss.channel.rtc.session/ended", state="rejected")
+        Bus-->>Callee: Tat chuong / dong man hinh
+    end
+
+    Note over Caller,Callee: 3. Ket thuc phien goi (RTC Session unlink)
+    Caller->>RTC: unlink()
+    RTC->>Bus: _sendmany(channel & partners, "discuss.channel.rtc.session/ended", state="ended")
+    Bus-->>Caller: Dong phien goi
+    Bus-->>Callee: Dong phien goi
+
+    Note over CallDB,CallDB: 4. Cron don dep phien treo (action_cleanup_transient_signaling)
+    CallDB->>CallDB: ringing > 60s -> state="missed" (duration=0)
+    CallDB->>CallDB: connecting/connected > 4h -> state="ended"
+
+    Note over Caller,Callee: 5. Doi biet danh trong kenh (write custom_channel_name)
+    Caller->>Member: write(custom_channel_name / nickname)
+    Member->>Bus: _sendone / _bus_send("discuss.channel.member/nickname_updated", payload)
+    Bus-->>Caller: Dong bo biet danh tuc thi
+    Bus-->>Callee: Dong bo biet danh tuc thi
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      themeVariables: {
+        fontSize: '14px',
+        primaryColor: '#f1f5f9',
+        primaryTextColor: '#0f172a',
+        primaryBorderColor: '#334155',
+        lineColor: '#334155',
+        actorBkg: '#e2e8f0',
+        actorBorder: '#334155',
+        actorTextColor: '#0f172a',
+        noteBkgColor: '#fef9c3',
+        noteBorderColor: '#ca8a04'
+      },
+      sequence: {
+        actorMargin: 50,
+        messageMargin: 30,
+        boxMargin: 10,
+        useMaxWidth: true
+      }
+    });
+  </script>
+</body>
+</html>

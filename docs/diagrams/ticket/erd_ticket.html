@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>ERD - Phân hệ Ticket (Odoo 17 / 19 &amp; VMobile)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px;
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0f172a;
+  }
+  #container {
+    width: 1580px;
+    margin: 0 auto;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+  }
+  .header {
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #e2e8f0;
+  }
+  .header h1 {
+    margin: 0 0 6px 0;
+    font-size: 26px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .header p {
+    margin: 0;
+    font-size: 14px;
+    color: #475569;
+  }
+  .note {
+    margin-top: 14px;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-left: 4px solid #334155;
+    font-size: 13px;
+    color: #334155;
+  }
+  .mermaid svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .mermaid text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  }
+  .mermaid .relationshipLabelBox {
+    fill: #ffffff !important;
+    opacity: 0.96 !important;
+  }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="header">
+      <h1>ERD — Chức năng Ticket / Hỗ trợ (Odoo 17 / 19 — 10 bảng)</h1>
+      <p>Nguồn đối chiếu trực tiếp: <code>v_mobile_17 &amp; v_mobile_19/controllers/ticket.py</code> (13 endpoints)</p>
+    </div>
+    <div class="mermaid">
+erDiagram
+    res_users {
+        int id PK
+        string login
+        string name
+        boolean share "true = user portal"
+        int partner_id FK "res.partner"
+    }
+
+    res_partner {
+        int id PK
+        string name
+        string email
+    }
+
+    helpdesk_team {
+        int id PK
+        string name
+    }
+
+    helpdesk_stage {
+        int id PK
+        string name
+        boolean fold "stage dong"
+    }
+
+    helpdesk_tag {
+        int id PK
+        string name
+    }
+
+    helpdesk_ticket {
+        int id PK
+        string name
+        text description
+        int team_id FK "helpdesk.team"
+        int stage_id FK "helpdesk.stage"
+        int partner_id FK "res.partner (Portal isolation)"
+        int user_id FK "res.users (assignee)"
+        string priority "0..3"
+        datetime create_date
+        datetime write_date
+        datetime close_date
+    }
+
+    mail_message {
+        int id PK
+        string model "helpdesk.ticket"
+        int res_id "ticket_id"
+        int author_id FK "res.partner"
+        text body
+        boolean is_internal "an voi portal"
+        datetime date
+    }
+
+    ir_attachment {
+        int id PK
+        string name
+        string mimetype
+        int file_size
+        string res_model "helpdesk.ticket"
+        int res_id "ticket_id"
+        string access_token
+    }
+
+    mail_activity_type {
+        int id PK
+        string name
+    }
+
+    mail_activity {
+        int id PK
+        string res_model "helpdesk.ticket"
+        int res_id "ticket_id"
+        int activity_type_id FK "mail.activity.type"
+        int user_id FK "res.users"
+        date date_deadline
+        string summary
+    }
+
+    res_users }o--|| res_partner : "partner_id"
+    res_users ||--o{ helpdesk_ticket : "phu trach (user_id)"
+    res_users ||--o{ mail_activity : "giao viec"
+
+    res_partner ||--o{ helpdesk_ticket : "khach hang (partner_id)"
+    res_partner ||--o{ mail_message : "author_id"
+
+    helpdesk_team ||--o{ helpdesk_ticket : "nhom ho tro"
+    helpdesk_stage ||--o{ helpdesk_ticket : "trang thai"
+    helpdesk_ticket }o--o{ helpdesk_tag : "gan nhan (tag_ids)"
+
+    helpdesk_ticket ||--o{ mail_message : "trao doi (model, res_id)"
+    helpdesk_ticket ||--o{ ir_attachment : "dinh kem (res_model, res_id)"
+    helpdesk_ticket ||--o{ mail_activity : "lich hoat dong"
+    mail_activity_type ||--o{ mail_activity : "loai hoat dong"
+    </div>
+    <div class="note">
+      <strong>Bảo mật Portal &amp; Fallback:</strong> User Portal (<code>res.users.share = true</code>) chỉ xem được ticket có <code>partner_id = user.partner_id</code> và ẩn tin <code>mail_message.is_internal = true</code>. Nếu database chưa cài module Helpdesk, controller tự động fallback sang <code>project.project</code> / <code>project.task</code> / <code>project.task.type</code> (giữ nguyên JSON contract).
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      themeVariables: {
+        fontSize: '14px',
+        primaryColor: '#f1f5f9',
+        primaryTextColor: '#0f172a',
+        primaryBorderColor: '#334155',
+        lineColor: '#334155',
+        attributeBackgroundColorOdd: '#ffffff',
+        attributeBackgroundColorEven: '#f8fafc'
+      },
+      er: {
+        layoutDirection: 'TB',
+        diagramPadding: 22,
+        entityPadding: 14,
+        minEntityWidth: 165
+      }
+    });
+  </script>
+</body>
+</html>
