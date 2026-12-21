@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Sequence Diagram - Ticket / Hỗ trợ (Odoo 17 / 19)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; background: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; }
+  #container { width: 1520px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; }
+  .header { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 2px solid #e2e8f0; }
+  .header h1 { margin: 0 0 6px 0; font-size: 26px; font-weight: 800; color: #0f172a; }
+  .header p { margin: 0; font-size: 14px; color: #475569; }
+  .mermaid svg { width: 100% !important; height: auto !important; }
+  .mermaid text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="header">
+      <h1>Sequence Diagram — Luồng Ticket / Hỗ trợ (Odoo 17 / 19)</h1>
+      <p>Nguồn đối chiếu trực tiếp: <code>v_mobile_17 &amp; v_mobile_19/controllers/ticket.py</code> (13 endpoints)</p>
+    </div>
+    <div class="mermaid">
+sequenceDiagram
+    autonumber
+    actor User as Nhan vien / Portal
+    participant App as VMobile App (Flutter)
+    participant API as TicketController (Odoo 17/19)
+    participant Tkt as helpdesk.ticket
+    participant Msg as mail.message
+    participant Act as mail.activity
+
+    Note over User,Act: 1. Xem danh sach Ticket &amp; metadata
+    App->>API: GET /api/v1/mobile/ticket/teams, /tags &amp; /list
+    API->>Tkt: search(domain) (fallback project.task neu khong co helpdesk)
+    Tkt-->>API: ticket rows
+    API-->>App: 200 OK (danh sach ticket)
+
+    Note over User,Act: 2. Xem chi tiet Ticket (Portal Isolation)
+    User->>App: Mo 1 Ticket
+    App->>API: GET /api/v1/mobile/ticket/<ticket_id>
+    API->>Tkt: browse(ticket_id)
+    alt User Portal &amp; partner_id != user.partner_id
+        API-->>App: 403 Forbidden
+    else Hop le
+        API->>Msg: search(model="helpdesk.ticket", res_id=ticket_id)
+        Note right of Msg: Portal tu dong an tin is_internal=true
+        API-->>App: 200 OK (ticket detail + messages)
+    end
+
+    Note over User,Act: 3. Tao / Cap nhat / Xoa Ticket
+    User->>App: Tao hoac sua Ticket
+    App->>API: POST /ticket/create | PUT /ticket/<id> | DELETE /ticket/<id>
+    API->>Tkt: create / write / unlink
+    API-->>App: 200/201 OK
+
+    Note over User,Act: 4. Trao doi tin nhan &amp; hoat dong (Activity)
+    App->>API: POST /ticket/<id>/message
+    API->>Msg: create(model="helpdesk.ticket", res_id, body, is_internal?)
+    API-->>App: 201 Created
+    App->>API: GET /ticket/<id>/activities &amp; POST /activity/<id>/done
+    API->>Act: search / action_done()
+    API-->>App: 200 OK
+    </div>
+  </div>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      themeVariables: { fontSize: '14px', primaryColor: '#f1f5f9', primaryTextColor: '#0f172a', primaryBorderColor: '#334155', lineColor: '#334155', actorBkg: '#e2e8f0', actorBorder: '#334155', noteBkgColor: '#fef9c3', noteBorderColor: '#ca8a04' },
+      sequence: { actorMargin: 50, messageMargin: 30, boxMargin: 10, useMaxWidth: true }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Sequence Diagram - Timesheet &amp; Timer (Odoo 17 / 19)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; background: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; }
+  #container { width: 1500px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; }
+  .header { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 2px solid #e2e8f0; }
+  .header h1 { margin: 0 0 6px 0; font-size: 26px; font-weight: 800; color: #0f172a; }
+  .header p { margin: 0; font-size: 14px; color: #475569; }
+  .mermaid svg { width: 100% !important; height: auto !important; }
+  .mermaid text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="header">
+      <h1>Sequence Diagram — Luồng Timesheet &amp; Timer (Odoo 17 / 19)</h1>
+      <p>Nguồn đối chiếu trực tiếp: <code>v_mobile_17 &amp; v_mobile_19/controllers/timesheet.py</code>, <code>models/timesheet_timer.py</code></p>
+    </div>
+    <div class="mermaid">
+sequenceDiagram
+    autonumber
+    actor User as Nhan vien
+    participant App as VMobile App (Flutter)
+    participant API as TimesheetController (Odoo 17/19)
+    participant Timer as mobile.api.timesheet.timer
+    participant Line as account.analytic.line
+
+    Note over User,Line: 1. Bat dau bam gio (Timer Start)
+    User->>App: Chon du an / task & bam Start
+    App->>API: POST /api/v1/mobile/timesheet/timer/start
+    API->>Timer: search(user_id, active=True)
+    alt Co timer cu dang chay
+        API->>Timer: write(active=False)
+    end
+    API->>Timer: create(user_id, employee_id, project_id, task_id, start_time=now, active=True)
+    API-->>App: 200 OK (timer_id, start_time)
+
+    Note over User,Line: 2. Kiem tra trang thai Timer dang chay
+    App->>API: GET /api/v1/mobile/timesheet/timer/status
+    API->>Timer: search(user_id, active=True, limit=1)
+    API-->>App: 200 OK (active, timer_id, project_id, task_id, elapsed_seconds)
+
+    Note over User,Line: 3. Dung bam gio & luu cong (Timer Stop)
+    User->>App: Bam Stop Timer
+    App->>API: POST /api/v1/mobile/timesheet/timer/stop
+    API->>Timer: write(active=False)
+    API->>Line: create(name, project_id, task_id, unit_amount, user_id, employee_id, date, account_id?)
+    API-->>App: 200 OK (line_id, unit_amount)
+
+    Note over User,Line: 4. Ghi cong thu cong (Log Time)
+    User->>App: Nhap mo ta, so gio & luu
+    App->>API: POST /api/v1/mobile/timesheet/log
+    API->>API: _get_employee(uid, target_company_id)
+    API->>Line: create(vals) (ke thua account_id tu project neu co)
+    API-->>App: 201 Created (id, unit_amount)
+
+    Note over User,Line: 5. Xem danh sach / tong hop / xoa dong cong
+    App->>API: GET /api/v1/mobile/timesheet/list & /summary
+    API->>Line: search / _read_group(unit_amount)
+    API-->>App: 200 OK (entries, total_hours)
+    opt Xoa dong cong thuoc quyen so huu
+        App->>API: DELETE /api/v1/mobile/timesheet/<line_id>
+        API->>Line: unlink()
+        API-->>App: 200 OK
+    end
+    </div>
+  </div>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      themeVariables: { fontSize: '14px', primaryColor: '#f1f5f9', primaryTextColor: '#0f172a', primaryBorderColor: '#334155', lineColor: '#334155', actorBkg: '#e2e8f0', actorBorder: '#334155', noteBkgColor: '#fef9c3', noteBorderColor: '#ca8a04' },
+      sequence: { actorMargin: 55, messageMargin: 30, boxMargin: 10, useMaxWidth: true }
+    });
+  </script>
+</body>
+</html>

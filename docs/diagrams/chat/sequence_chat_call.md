@@ -1,64 +1,63 @@
-# Sequence Diagram — Voice Call Wake-up, Từ chối & Kết thúc (Discuss V2)
+# Sequence Diagram — Tin nhắn Realtime (FIXED) & Voice Call (Odoo 17 / 19)
 
-> Tài liệu nguồn Markdown đi kèm bản vẽ HTML [`sequence_chat_call.html`](sequence_chat_call.html) và ảnh [`sequence_chat_call.png`](sequence_chat_call.png).
+> Đi kèm [`sequence_chat_call.html`](sequence_chat_call.html) và [`sequence_chat_call.png`](sequence_chat_call.png).
 
-## Nguồn đối chiếu từ code
-- `v_mobile_17/models/discuss_channel_member.py`
-- `v_mobile_17/models/call_session.py`
-- `v_mobile_17/models/notification.py`
+## Bản fix đã áp dụng (`lib/features/chat_v2/application/chat_v2_messages_controller.dart`)
+- Gọi `busService.subscribeChannel(parsedChannelId)` khi mở phòng chat (`build()`).
+- Lắng nghe `busService.onChannelActivityHint` (lọc đúng `channelId`, check foreground & access-denied, debounce `150ms`) → gọi `triggerImmediateFetch()` và `_scheduleNextPoll()`.
+- Hủy sạch `_busActivityHintSub` và `_busActivityDebounceTimer` trong `ref.onDispose()`.
+- **Kiểm thử**: `flutter analyze` **PASS (0 errors/warnings)** · `flutter test` **PASS 36/36 tests** (Runtime UI trên thiết bị thật: `PENDING USER VERIFICATION`).
 
 ## Sơ đồ Sequence (Mermaid)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Caller as Nguoi goi
-    participant Member as discuss.channel.member
+    actor Other as Nguoi gui khac
+    participant Odoo as Odoo 17 / 19 (discuss.channel)
+    participant Bus as bus.bus (WebSocket)
+    participant BusSvc as OdooBusService (Flutter)
+    participant ChList as ChannelsNotifier
+    participant MsgUI as MessagesNotifier (Phong chat)
     participant CallDB as mobile.api.call.session
-    participant Notif as mobile.api.notification
     participant FCM as Firebase FCM
-    participant Bus as bus.bus (Realtime)
-    participant RTC as discuss.channel.rtc.session
-    actor Callee as Nguoi nhan
 
-    Note over Caller,Callee: 1. Moi tham gia cuoc goi RTC (chong trung push)
-    Caller->>Member: _rtc_invite_members(member_ids)
-    Member->>CallDB: search(channel_id, state in ringing/connecting/connected, 25s)
-    alt Da co phien goi mobile active trong 25s
-        CallDB-->>Member: active_mobile_call
-        Member->>Member: Bo qua FCM push lap
-    else Chua co phien goi mobile active
-        Member->>Notif: send_event(user_ids, event_type="incoming_call", exclude_user_id)
-        Notif->>Notif: Tao log pending + Atomic State Claim (pending -> sending)
-        Notif->>FCM: Gui High-Priority Push (post-commit thread)
-        FCM-->>Callee: Hien thi thong bao cuoc goi den
+    Note over Other,MsgUI: 0. Khi mo phong chat (FIXED)
+    MsgUI->>BusSvc: subscribeChannel(parsedChannelId)
+    BusSvc->>Bus: subscribe("discuss.channel_<id>")
+
+    Note over Other,MsgUI: 1. Luong TIN NHAN MOI realtime (FIXED)
+    Other->>Odoo: Gui tin nhan moi (mail.message)
+    Odoo->>Bus: Phat "discuss.channel/new_message" / "mail.record/insert"
+    Bus-->>BusSvc: WebSocket frame
+    BusSvc-->>BusSvc: _channelActivityHintController.add(chId)
+    BusSvc-->>ChList: onChannelActivityHint -> cap nhat danh sach kenh
+    BusSvc-->>MsgUI: onChannelActivityHint (loc dung channelId, debounce 150ms)
+    MsgUI->>Odoo: triggerImmediateFetch() (GET /messages)
+    Odoo-->>MsgUI: Danh sach tin moi -> merge & cap nhat UI tuc thi
+    MsgUI->>MsgUI: _scheduleNextPoll() (adaptive polling fallback)
+
+    Note over Other,FCM: 2. Moi goi thoai 1-1 RTC (chong trung push 25s)
+    Other->>Odoo: _rtc_invite_members(member_ids)
+    Odoo->>CallDB: search(channel_id, state active trong 25s)
+    alt Da co phien goi mobile active
+        CallDB-->>Odoo: Bo qua FCM push lap
+    else Chua co phien active
+        Odoo->>FCM: High-Priority Push (incoming_call)
     end
 
-    Note over Caller,Callee: 2. Nguoi nhan tu choi hoac Nguoi goi huy loi moi
-    alt Nguoi nhan tu choi (_rtc_leave_call khi was_invited=true)
-        Callee->>Member: _rtc_leave_call()
-        Member->>Bus: _sendmany(channel & partners, "discuss.channel.rtc.session/ended", state="rejected")
-        Bus-->>Caller: Cap nhat trang thai bi tu choi
-        Bus-->>Callee: Dong man hinh cuoc goi
-    else Nguoi goi huy loi moi (_rtc_cancel_invitations)
-        Caller->>Member: _rtc_cancel_invitations(member_ids)
-        Member->>Bus: _sendmany(channel & partners, "discuss.channel.rtc.session/ended", state="rejected")
-        Bus-->>Callee: Tat chuong / dong man hinh
+    Note over Other,Bus: 3. Tu choi / Huy / Ket thuc cuoc goi & Don phien treo
+    alt Tu choi (_rtc_leave_call) hoac Huy (_rtc_cancel_invitations)
+        Odoo->>Bus: _sendmany("discuss.channel.rtc.session/ended", state="rejected")
+    else Ket thuc (rtc.session unlink)
+        Odoo->>Bus: _sendmany("discuss.channel.rtc.session/ended", state="ended")
     end
+    Bus-->>BusSvc: Dong bo trang thai cuoc goi
+    CallDB->>CallDB: Cron: ringing > 60s -> missed | connected > 4h -> ended
 
-    Note over Caller,Callee: 3. Ket thuc phien goi (RTC Session unlink)
-    Caller->>RTC: unlink()
-    RTC->>Bus: _sendmany(channel & partners, "discuss.channel.rtc.session/ended", state="ended")
-    Bus-->>Caller: Dong phien goi
-    Bus-->>Callee: Dong phien goi
-
-    Note over CallDB,CallDB: 4. Cron don dep phien treo (action_cleanup_transient_signaling)
-    CallDB->>CallDB: ringing > 60s -> state="missed" (duration=0)
-    CallDB->>CallDB: connecting/connected > 4h -> state="ended"
-
-    Note over Caller,Callee: 5. Doi biet danh trong kenh (write custom_channel_name)
-    Caller->>Member: write(custom_channel_name / nickname)
-    Member->>Bus: _sendone / _bus_send("discuss.channel.member/nickname_updated", payload)
-    Bus-->>Caller: Dong bo biet danh tuc thi
-    Bus-->>Callee: Dong bo biet danh tuc thi
+    Note over Other,MsgUI: 4. Doi biet danh trong kenh (hoat dong realtime OK)
+    Odoo->>Bus: "discuss.channel.member/nickname_updated"
+    Bus-->>BusSvc: onNicknameNotification
+    BusSvc-->>ChList: Cap nhat ten kenh
+    BusSvc-->>MsgUI: Cap nhat authorName trong phong chat
 ```
