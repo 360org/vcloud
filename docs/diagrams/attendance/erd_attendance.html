@@ -1,0 +1,173 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>ERD - Phân hệ Chấm công (Odoo 17 / 19 &amp; VMobile)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px;
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0f172a;
+  }
+  #container {
+    width: 1400px;
+    margin: 0 auto;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+  }
+  .header {
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #e2e8f0;
+  }
+  .header h1 {
+    margin: 0 0 6px 0;
+    font-size: 26px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .header p {
+    margin: 0;
+    font-size: 14px;
+    color: #475569;
+  }
+  .mermaid svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .mermaid text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="header">
+      <h1>ERD — Chức năng Chấm công (Attendance)</h1>
+      <p>Nguồn đối chiếu trực tiếp: <code>v_mobile_17/controllers/attendance.py</code>, <code>v_mobile_17/models/device.py</code>, <code>vclients/lib/shared/models/attendance.dart</code></p>
+    </div>
+    <div class="mermaid">
+erDiagram
+    res_company {
+        int id PK
+        string name
+        int partner_id FK "res.partner (timezone cong ty)"
+        int resource_calendar_id FK "lich lam viec mac dinh"
+    }
+
+    res_partner {
+        int id PK
+        string name
+        string tz "timezone fallback"
+    }
+
+    res_users {
+        int id PK
+        string login
+        string name
+        string email
+        string tz "timezone nhan vien"
+        int partner_id FK
+        int company_id FK
+    }
+
+    hr_employee {
+        int id PK
+        string name
+        string work_email
+        int user_id FK "res.users"
+        int work_contact_id FK "res.partner"
+        int company_id FK "res.company"
+        int resource_calendar_id FK "ca lam viec rieng"
+    }
+
+    hr_attendance {
+        int id PK
+        int employee_id FK "hr.employee"
+        datetime check_in "UTC"
+        datetime check_out "UTC (NULL = dang mo ca)"
+        float worked_hours "computed"
+        float in_latitude "optional"
+        float in_longitude "optional"
+        float out_latitude "optional"
+        float out_longitude "optional"
+    }
+
+    resource_calendar {
+        int id PK
+        string name "ten lich lam viec"
+    }
+
+    resource_calendar_attendance {
+        int id PK
+        int calendar_id FK "resource.calendar"
+        string dayofweek "0=T2 .. 6=CN"
+        string day_period "morning | afternoon"
+        float hour_from "gio bat dau ca"
+        float hour_to "gio ket thuc ca"
+    }
+
+    mobile_api_device {
+        int id PK
+        int user_id FK "res.users"
+        int partner_id FK "res.partner"
+        string device_token UK "FCM token"
+        string provider "firebase"
+        string platform "android|ios|web|unknown"
+        string device_name
+        string installation_id
+        string app_version
+        boolean active
+        datetime last_seen_at
+        int failure_count
+        string last_error
+    }
+
+    res_company ||--o{ res_users : "thuoc cong ty"
+    res_company ||--o{ hr_employee : "quan ly"
+    res_company }o--|| res_partner : "partner cong ty"
+    res_company }o--o| resource_calendar : "lich mac dinh"
+
+    res_users }o--|| res_partner : "lien he"
+    res_users ||--o| hr_employee : "map nhan su"
+    res_users ||--o{ mobile_api_device : "nhan push nhac ca"
+
+    res_partner ||--o{ mobile_api_device : "partner_id"
+    res_partner ||--o{ hr_employee : "work_contact_id"
+
+    hr_employee ||--o{ hr_attendance : "ghi nhan cham cong"
+    hr_employee }o--o| resource_calendar : "lich lam viec"
+
+    resource_calendar ||--o{ resource_calendar_attendance : "chi tiet ca (sang/chieu)"
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      themeVariables: {
+        fontSize: '15px',
+        primaryColor: '#f1f5f9',
+        primaryTextColor: '#0f172a',
+        primaryBorderColor: '#334155',
+        lineColor: '#334155',
+        attributeBackgroundColorOdd: '#ffffff',
+        attributeBackgroundColorEven: '#f8fafc'
+      },
+      er: {
+        layoutDirection: 'TB',
+        diagramPadding: 20,
+        entityPadding: 14,
+        minEntityWidth: 160
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Use Case Diagram - Chat, Livechat &amp; Voice Call (Odoo 17 / 19 — Chuẩn UML)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; background: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; }
+  #container { width: 1620px; margin: 0 auto; padding: 28px 32px 24px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px; }
+  .header { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 2px solid #e2e8f0; }
+  .header h1 { margin: 0 0 6px 0; font-size: 26px; font-weight: 800; color: #0f172a; }
+  .header p { margin: 0; font-size: 14px; color: #475569; }
+  svg { display: block; width: 100%; height: auto; }
+  .uc-box { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
+  .uc-box-hl { fill: #f0fdf4; stroke: #16a34a; stroke-width: 2.2; }
+  .uc-title { font-size: 12px; font-weight: 800; fill: #1d4ed8; }
+  .uc-title-hl { font-size: 12px; font-weight: 800; fill: #15803d; }
+  .uc-desc { font-size: 13px; font-weight: 600; fill: #0f172a; }
+  .group-title { font-size: 13.5px; font-weight: 800; fill: #334155; }
+  .actor-label { font-size: 15px; font-weight: 800; fill: #0f172a; }
+  .actor-sub { font-size: 12px; font-weight: 500; fill: #475569; }
+  .rel-label { font-size: 10.5px; font-weight: 700; fill: #475569; }
+  .legend { font-size: 12px; fill: #334155; }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="header">
+      <h1>Use Case Diagram — Chat, Livechat &amp; Voice Call (Odoo 17 / 19 — Chuẩn UML)</h1>
+      <p>Đối chiếu 100%: <code>chat_v2_input_bar.dart</code> (Thư viện, Máy ảnh, Tài liệu, Bình chọn, Vị trí, Tạo Ticket), <code>chat.py</code>, <code>livechat.py</code>, <code>discuss_channel_member.py</code>, <code>call_session.py</code></p>
+    </div>
+    <svg viewBox="0 0 1556 790" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+        </marker>
+        <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
+        </marker>
+        <marker id="arrowAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/>
+        </marker>
+      </defs>
+
+      <!-- System Boundary -->
+      <rect x="230" y="14" width="1080" height="726" rx="14" fill="#f8fafc" stroke="#334155" stroke-width="2.2" stroke-dasharray="8 6"/>
+      <text x="770" y="40" text-anchor="middle" font-size="16" font-weight="800" fill="#0f172a">Hệ thống Chat, Livechat &amp; Voice Call — VCloud / VMobile</text>
+
+      <!-- 4 Column Containers -->
+      <rect x="252" y="74" width="244" height="632" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+      <text x="374" y="100" text-anchor="middle" class="group-title">1. Kênh &amp; Thành viên</text>
+
+      <rect x="514" y="74" width="256" height="632" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+      <text x="642" y="100" text-anchor="middle" class="group-title">2. Nhắn tin &amp; Menu (+)</text>
+
+      <rect x="788" y="74" width="250" height="632" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+      <text x="913" y="100" text-anchor="middle" class="group-title">3. Tương tác tin nhắn</text>
+
+      <rect x="1056" y="74" width="234" height="632" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+      <text x="1173" y="100" text-anchor="middle" class="group-title">4. Voice Call &amp; Tích hợp</text>
+
+      <!-- Left Actors -->
+      <g transform="translate(102, 300)">
+        <circle cx="0" cy="-42" r="22" fill="#e2e8f0" stroke="#0f172a" stroke-width="2.6"/>
+        <line x1="0" y1="-20" x2="0" y2="30" stroke="#0f172a" stroke-width="2.6"/>
+        <line x1="-28" y1="-2" x2="28" y2="-2" stroke="#0f172a" stroke-width="2.6"/>
+        <line x1="0" y1="30" x2="-22" y2="62" stroke="#0f172a" stroke-width="2.6"/>
+        <line x1="0" y1="30" x2="22" y2="62" stroke="#0f172a" stroke-width="2.6"/>
+        <text x="0" y="90" text-anchor="middle" class="actor-label">Nhân viên nội bộ</text>
+        <text x="0" y="110" text-anchor="middle" class="actor-sub">(Toàn quyền)</text>
+      </g>
+
+      <g transform="translate(102, 575)">
+        <rect x="-82" y="-34" width="164" height="68" rx="10" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+        <text x="0" y="-6" text-anchor="middle" font-size="14" font-weight="800" fill="#713f12">User Portal</text>
+        <text x="0" y="15" text-anchor="middle" font-size="11.5" font-weight="600" fill="#854d0e">(Ẩn tin is_internal)</text>
+      </g>
+
+      <!-- Right System Actors -->
+      <g transform="translate(1434, 158)">
+        <rect x="-98" y="-44" width="196" height="88" rx="10" fill="#e2e8f0" stroke="#334155" stroke-width="2"/>
+        <text x="0" y="-12" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">Odoo 17 / 19</text>
+        <text x="0" y="9" text-anchor="middle" font-size="11.5" fill="#334155">discuss.channel / mail</text>
+        <text x="0" y="27" text-anchor="middle" font-size="11.5" fill="#334155">ir.attachment / bus.bus</text>
+      </g>
+
+      <g transform="translate(1434, 340)">
+        <rect x="-98" y="-40" width="196" height="80" rx="10" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+        <text x="0" y="-8" text-anchor="middle" font-size="14" font-weight="800" fill="#713f12">Firebase FCM</text>
+        <text x="0" y="12" text-anchor="middle" font-size="11.5" fill="#854d0e">mobile.api.notification</text>
+        <text x="0" y="29" text-anchor="middle" font-size="11" fill="#854d0e">(Tin nhắn &amp; Call Wake-up)</text>
+      </g>
+
+      <g transform="translate(1434, 495)">
+        <rect x="-98" y="-40" width="196" height="80" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+        <text x="0" y="-8" text-anchor="middle" font-size="14" font-weight="800" fill="#14532d">Helpdesk / CRM</text>
+        <text x="0" y="12" text-anchor="middle" font-size="11.5" fill="#166534">helpdesk.ticket</text>
+        <text x="0" y="29" text-anchor="middle" font-size="11.5" fill="#166534">crm.lead</text>
+      </g>
+
+      <g transform="translate(1434, 635)">
+        <rect x="-98" y="-34" width="196" height="68" rx="10" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+        <text x="0" y="-6" text-anchor="middle" font-size="13.5" font-weight="800" fill="#0f172a">Odoo Cron</text>
+        <text x="0" y="14" text-anchor="middle" font-size="11.5" fill="#334155">(Dọn phiên gọi treo)</text>
+      </g>
+
+      <!-- ===== ACTOR -> GROUP BUS CONNECTORS (Clean orthogonal lines!) ===== -->
+      <!-- Employee -> left spine -> Col 1 UCs -->
+      <line x1="138" y1="300" x2="212" y2="300" stroke="#0f172a" stroke-width="2"/>
+      <line x1="212" y1="158" x2="212" y2="526" stroke="#334155" stroke-width="1.8"/>
+      <line x1="212" y1="158" x2="268" y2="158" stroke="#334155" stroke-width="1.6"/>
+      <line x1="212" y1="250" x2="268" y2="250" stroke="#334155" stroke-width="1.6"/>
+      <line x1="212" y1="342" x2="268" y2="342" stroke="#334155" stroke-width="1.6"/>
+      <line x1="212" y1="434" x2="268" y2="434" stroke="#334155" stroke-width="1.6"/>
+      <line x1="212" y1="526" x2="268" y2="526" stroke="#334155" stroke-width="1.6"/>
+
+      <!-- Employee top bus -> Col 2, 3, 4 -->
+      <path d="M 212 158 L 212 58 L 1173 58 L 1173 74" fill="none" stroke="#475569" stroke-width="1.7" stroke-dasharray="5 3"/>
+      <line x1="642" y1="58" x2="642" y2="74" stroke="#475569" stroke-width="1.7" stroke-dasharray="5 3"/>
+      <line x1="913" y1="58" x2="913" y2="74" stroke="#475569" stroke-width="1.7" stroke-dasharray="5 3"/>
+      <rect x="646" y="48" width="240" height="19" rx="5" fill="#f8fafc"/>
+      <text x="766" y="61" text-anchor="middle" class="rel-label">Nhân viên truy cập cả 4 nhóm chức năng</text>
+
+      <!-- User Portal -> UC-CHAT-01 & UC-CHAT-05 -->
+      <path d="M 184 575 L 222 575 L 222 158 L 268 158" fill="none" stroke="#ca8a04" stroke-width="1.8" stroke-dasharray="5 3"/>
+      <path d="M 222 686 L 642 686 L 642 654" fill="none" stroke="none"/>
+      <path d="M 184 575 L 222 575 L 222 718 L 505 718 L 505 158 L 530 158" fill="none" stroke="#ca8a04" stroke-width="1.7" stroke-dasharray="5 3" marker-end="url(#arrowAmber)"/>
+      <rect x="275" y="708" width="205" height="19" rx="4" fill="#f8fafc"/>
+      <text x="377" y="721" text-anchor="middle" font-size="10.5" font-weight="700" fill="#854d0e">Portal: xem kênh &amp; nhắn (ẩn internal)</text>
+
+      <!-- ===== INTERNAL UML «extend» RELATIONS ===== -->
+      <!-- Col 2 menu (+) options extend UC-CHAT-05 via clean left vertical rail -->
+      <line x1="522" y1="158" x2="522" y2="618" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="522" y1="158" x2="530" y2="158" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+      <line x1="522" y1="250" x2="530" y2="250" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="522" y1="342" x2="530" y2="342" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="522" y1="434" x2="530" y2="434" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="522" y1="526" x2="530" y2="526" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="522" y1="618" x2="530" y2="618" stroke="#64748b" stroke-width="1.5"/>
+      <rect x="595" y="191" width="94" height="17" rx="4" fill="#ffffff"/>
+      <text x="642" y="203" text-anchor="middle" class="rel-label">«extend» đính kèm</text>
+
+      <!-- Col 3 interactions -> extend UC-CHAT-05 via clean horizontal bridge -->
+      <line x1="796" y1="158" x2="796" y2="434" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="796" y1="158" x2="804" y2="158" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="796" y1="250" x2="804" y2="250" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="796" y1="342" x2="804" y2="342" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="796" y1="434" x2="804" y2="434" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="796" y1="158" x2="754" y2="158" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow)"/>
+      <text x="779" y="148" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569">«extend»</text>
+
+      <!-- UC-CHAT-11 extend UC-CHAT-10 -->
+      <line x1="1173" y1="458" x2="1173" y2="422" stroke="#64748b" stroke-width="1.7" stroke-dasharray="5 3" marker-end="url(#arrow)"/>
+      <rect x="1135" y="430" width="76" height="18" rx="4" fill="#ffffff"/>
+      <text x="1173" y="443" text-anchor="middle" class="rel-label">«extend»</text>
+
+      <!-- ===== RIGHT SYSTEM ACTORS -> SPECIFIC USE CASES ===== -->
+      <!-- Odoo 17/19 -> Col 1, 2, 3 top bus -->
+      <path d="M 1336 158 L 1298 158 L 1298 696 L 374 696 L 374 690" fill="none" stroke="#334155" stroke-width="1.6" stroke-dasharray="5 3"/>
+      <rect x="735" y="686" width="290" height="19" rx="4" fill="#f8fafc"/>
+      <text x="880" y="699" text-anchor="middle" class="rel-label">Odoo 17 / 19: lưu kênh, tin, file &amp; phát bus.bus</text>
+
+      <!-- Firebase FCM -> UC-CHAT-10 & UC-CHAT-05 (via top rail) -->
+      <path d="M 1336 340 L 1304 340 L 1304 384 L 1276 384" fill="none" stroke="#ca8a04" stroke-width="2" marker-end="url(#arrowAmber)"/>
+      <path d="M 1304 340 L 1304 126 L 754 126 L 754 134" fill="none" stroke="#ca8a04" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrowAmber)"/>
+
+      <!-- Helpdesk / CRM -> UC-CHAT-09a & UC-CHAT-09b -->
+      <path d="M 1336 495 L 1296 495 L 1296 158 L 1276 158" fill="none" stroke="#16a34a" stroke-width="1.8" marker-end="url(#arrowGreen)"/>
+      <path d="M 1296 250 L 1276 250" fill="none" stroke="#16a34a" stroke-width="1.8" marker-end="url(#arrowGreen)"/>
+
+      <!-- Odoo Cron -> UC-CHAT-11 -->
+      <path d="M 1336 635 L 1286 635 L 1286 494 L 1276 494" fill="none" stroke="#475569" stroke-width="1.9" marker-end="url(#arrow)"/>
+
+      <!-- ===== USE CASE OVALS ===== -->
+      <!-- Col 1 -->
+      <rect x="268" y="122" width="212" height="72" rx="36" class="uc-box"/>
+      <text x="374" y="150" text-anchor="middle" class="uc-title">UC-CHAT-01</text>
+      <text x="374" y="172" text-anchor="middle" class="uc-desc">Danh sách kênh &amp; online</text>
+
+      <rect x="268" y="214" width="212" height="72" rx="36" class="uc-box"/>
+      <text x="374" y="242" text-anchor="middle" class="uc-title">UC-CHAT-02</text>
+      <text x="374" y="264" text-anchor="middle" class="uc-desc">Tạo Direct / Nhóm &amp; link mời</text>
+
+      <rect x="268" y="306" width="212" height="72" rx="36" class="uc-box"/>
+      <text x="374" y="334" text-anchor="middle" class="uc-title">UC-CHAT-03</text>
+      <text x="374" y="356" text-anchor="middle" class="uc-desc">Thành viên, avatar, biệt danh</text>
+
+      <rect x="268" y="398" width="212" height="72" rx="36" class="uc-box"/>
+      <text x="374" y="426" text-anchor="middle" class="uc-title">UC-CHAT-04</text>
+      <text x="374" y="448" text-anchor="middle" class="uc-desc">Archive, Mute &amp; đọc/chưa đọc</text>
+
+      <rect x="268" y="490" width="212" height="72" rx="36" class="uc-box"/>
+      <text x="374" y="518" text-anchor="middle" class="uc-title">UC-CHAT-12</text>
+      <text x="374" y="540" text-anchor="middle" class="uc-desc">Mở &amp; tiếp nhận Livechat</text>
+
+      <!-- Col 2 -->
+      <rect x="530" y="122" width="224" height="72" rx="36" class="uc-box"/>
+      <text x="642" y="150" text-anchor="middle" class="uc-title">UC-CHAT-05</text>
+      <text x="642" y="172" text-anchor="middle" class="uc-desc">Văn bản, reply, voice &amp; typing</text>
+
+      <rect x="530" y="214" width="224" height="72" rx="36" class="uc-box-hl"/>
+      <text x="642" y="242" text-anchor="middle" class="uc-title-hl">UC-CHAT-05a (+)</text>
+      <text x="642" y="264" text-anchor="middle" class="uc-desc">Thư viện ảnh / video &amp; media</text>
+
+      <rect x="530" y="306" width="224" height="72" rx="36" class="uc-box-hl"/>
+      <text x="642" y="334" text-anchor="middle" class="uc-title-hl">UC-CHAT-05b (+)</text>
+      <text x="642" y="356" text-anchor="middle" class="uc-desc">Chụp ảnh (Máy ảnh)</text>
+
+      <rect x="530" y="398" width="224" height="72" rx="36" class="uc-box-hl"/>
+      <text x="642" y="426" text-anchor="middle" class="uc-title-hl">UC-CHAT-05c (+)</text>
+      <text x="642" y="448" text-anchor="middle" class="uc-desc">Gửi Tài liệu / File</text>
+
+      <rect x="530" y="490" width="224" height="72" rx="36" class="uc-box-hl"/>
+      <text x="642" y="518" text-anchor="middle" class="uc-title-hl">UC-CHAT-05d (+)</text>
+      <text x="642" y="540" text-anchor="middle" class="uc-desc">Chia sẻ Vị trí (GPS)</text>
+
+      <rect x="530" y="582" width="224" height="72" rx="36" class="uc-box"/>
+      <text x="642" y="610" text-anchor="middle" class="uc-title">UC-CHAT-05e</text>
+      <text x="642" y="632" text-anchor="middle" class="uc-desc">Gửi Danh thiếp (Contact)</text>
+
+      <!-- Col 3 -->
+      <rect x="804" y="122" width="218" height="72" rx="36" class="uc-box"/>
+      <text x="913" y="150" text-anchor="middle" class="uc-title">UC-CHAT-06</text>
+      <text x="913" y="172" text-anchor="middle" class="uc-desc">Sửa / Xóa &amp; Ghim tin nhắn</text>
+
+      <rect x="804" y="214" width="218" height="72" rx="36" class="uc-box-hl"/>
+      <text x="913" y="242" text-anchor="middle" class="uc-title-hl">UC-CHAT-07a (+)</text>
+      <text x="913" y="264" text-anchor="middle" class="uc-desc">Tạo &amp; Vote Bình chọn (Poll)</text>
+
+      <rect x="804" y="306" width="218" height="72" rx="36" class="uc-box"/>
+      <text x="913" y="334" text-anchor="middle" class="uc-title">UC-CHAT-07b</text>
+      <text x="913" y="356" text-anchor="middle" class="uc-desc">Emoji Reaction &amp; chi tiết</text>
+
+      <rect x="804" y="398" width="218" height="72" rx="36" class="uc-box"/>
+      <text x="913" y="426" text-anchor="middle" class="uc-title">UC-CHAT-07c</text>
+      <text x="913" y="448" text-anchor="middle" class="uc-desc">Chuyển tiếp tin nhắn (Forward)</text>
+
+      <rect x="804" y="490" width="218" height="72" rx="36" class="uc-box"/>
+      <text x="913" y="518" text-anchor="middle" class="uc-title">UC-CHAT-08</text>
+      <text x="913" y="540" text-anchor="middle" class="uc-desc">Inbox, Starred &amp; Lịch sử</text>
+
+      <!-- Col 4 -->
+      <rect x="1070" y="122" width="206" height="72" rx="36" class="uc-box-hl"/>
+      <text x="1173" y="150" text-anchor="middle" class="uc-title-hl">UC-CHAT-09a (+)</text>
+      <text x="1173" y="172" text-anchor="middle" class="uc-desc">Tạo Ticket Helpdesk</text>
+
+      <rect x="1070" y="214" width="206" height="72" rx="36" class="uc-box"/>
+      <text x="1173" y="242" text-anchor="middle" class="uc-title">UC-CHAT-09b</text>
+      <text x="1173" y="264" text-anchor="middle" class="uc-desc">Tạo CRM Lead từ Chat</text>
+
+      <rect x="1070" y="348" width="206" height="72" rx="36" class="uc-box"/>
+      <text x="1173" y="376" text-anchor="middle" class="uc-title">UC-CHAT-10</text>
+      <text x="1173" y="398" text-anchor="middle" class="uc-desc">Gọi thoại 1-1 (chống lặp 25s)</text>
+
+      <rect x="1070" y="458" width="206" height="72" rx="36" class="uc-box"/>
+      <text x="1173" y="486" text-anchor="middle" class="uc-title">UC-CHAT-11</text>
+      <text x="1173" y="508" text-anchor="middle" class="uc-desc">Từ chối / Hủy / Kết thúc &amp; Cron</text>
+
+      <!-- Legend -->
+      <rect x="230" y="756" width="20" height="16" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+      <text x="258" y="769" class="legend">Màu xanh lá: 6 option trực tiếp trong bảng đính kèm (+) của phòng chat (Thư viện · Máy ảnh · Tài liệu · Bình chọn · Vị trí · Tạo Ticket)</text>
+      <line x1="1080" y1="764" x2="1120" y2="764" stroke="#64748b" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrow)"/>
+      <text x="1128" y="769" class="legend">Quan hệ UML «extend» / luồng Actor → Use Case</text>
+    </svg>
+  </div>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>{{TITLE}}</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  #container {
+    width: 1000px;
+    margin: 0 auto;
+  }
+  .mermaid svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .mermaid .nodeLabel {
+    font-size: 26px !important;
+    font-weight: 800 !important;
+    line-height: 1.35 !important;
+    color: #0f172a !important;
+  }
+  .mermaid .edgeLabel {
+    font-size: 22px !important;
+    font-weight: 800 !important;
+    color: #b91c1c !important;
+    background: #ffffff !important;
+    padding: 4px 8px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+  }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="mermaid">
+flowchart TD
+    START(( )):::startNode --> S1["1. Bước bắt đầu"]
+    S1 --> D1{"Điều kiện kiểm tra?"}
+    D1 -- "Không hợp lệ" --> E_ERR(((o))):::endNode
+    D1 -- "Hợp lệ" --> S2["2. Xử lý chính"]
+    S2 --> E_OK(((o))):::endNode
+
+    classDef startNode fill:#0f172a,stroke:#0f172a,stroke-width:8px;
+    classDef endNode fill:#ffffff,stroke:#0f172a,stroke-width:8px;
+    classDef syncBar fill:#0f172a,stroke:#0f172a,stroke-width:6px,color:#ffffff;
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      themeVariables: {
+        fontSize: '24px',
+        primaryColor: '#f1f5f9',
+        primaryTextColor: '#0f172a',
+        primaryBorderColor: '#334155',
+        lineColor: '#1e293b'
+      },
+      flowchart: {
+        nodeSpacing: 45,
+        rankSpacing: 50
+      }
+    });
+  </script>
+</body>
+</html>

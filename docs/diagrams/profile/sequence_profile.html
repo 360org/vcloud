@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Sequence Diagram - Tôi / Profile &amp; Xác thực (Odoo 17 / 19)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; background: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; }
+  #container { width: 1520px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; }
+  .header { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 2px solid #e2e8f0; }
+  .header h1 { margin: 0 0 6px 0; font-size: 26px; font-weight: 800; color: #0f172a; }
+  .header p { margin: 0; font-size: 14px; color: #475569; }
+  .mermaid svg { width: 100% !important; height: auto !important; }
+  .mermaid text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="header">
+      <h1>Sequence Diagram — Luồng Tôi / Profile &amp; Xác thực (Odoo 17 / 19)</h1>
+      <p>Nguồn đối chiếu trực tiếp: <code>v_mobile_17 &amp; v_mobile_19/controllers/auth.py</code>, <code>models/refresh_token.py</code></p>
+    </div>
+    <div class="mermaid">
+sequenceDiagram
+    autonumber
+    actor User as Nguoi dung
+    participant App as VMobile App (Flutter)
+    participant Hub as Master Hub (databases.user)
+    participant API as AuthController (Odoo 17/19)
+    participant Token as mobile.api.refresh_token
+    participant Dev as mobile.api.device
+
+    Note over User,Dev: 1. Dinh tuyen Tenant &amp; Dang nhap
+    User->>App: Nhap email &amp; mat khau
+    App->>Hub: POST /lookup-db (email)
+    Hub-->>App: db_name / tenant URL
+    App->>API: POST /api/v1/auth/login (hoac /oauth-sign-in, /totp-verify)
+    API->>Token: issue(user_id) -> luu SHA-256 hash (TTL 30 ngay)
+    API-->>App: 200 OK (JWT access_token 7 ngay + raw refresh_token + profile)
+
+    Note over User,Dev: 2. Xem thong tin ca nhan (Me) &amp; Avatar
+    App->>API: GET /api/v1/auth/me &amp; /api/v1/mobile/avatar/...
+    API-->>App: 200 OK (id, email, display_name, partner_id, role, im_status)
+
+    Note over User,Dev: 3. Lam moi phien (Refresh Token Rotation)
+    App->>API: POST /api/v1/auth/refresh (raw refresh_token)
+    API->>Token: consume(token_hash) -> kiem tra chua revoke &amp; chua het han
+    API->>Token: revoke token cu + issue token moi
+    API-->>App: 200 OK (access_token moi + refresh_token moi)
+
+    Note over User,Dev: 4. Dang xuat (Logout)
+    User->>App: Bam Dang xuat
+    App->>API: POST /api/v1/auth/logout
+    API->>Token: revoke() (set revoked_at = now)
+    API->>Dev: Huy kich hoat FCM token (neu can)
+    API-->>App: 200 OK (da thu hoi phien)
+    </div>
+  </div>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      themeVariables: { fontSize: '14px', primaryColor: '#f1f5f9', primaryTextColor: '#0f172a', primaryBorderColor: '#334155', lineColor: '#334155', actorBkg: '#e2e8f0', actorBorder: '#334155', noteBkgColor: '#fef9c3', noteBorderColor: '#ca8a04' },
+      sequence: { actorMargin: 50, messageMargin: 30, boxMargin: 10, useMaxWidth: true }
+    });
+  </script>
+</body>
+</html>

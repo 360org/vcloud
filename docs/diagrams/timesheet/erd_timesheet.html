@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>ERD - Phân hệ Timesheet &amp; Timer (Odoo 17 / 19 &amp; VMobile)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px;
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0f172a;
+  }
+  #container {
+    width: 1460px;
+    margin: 0 auto;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+  }
+  .header {
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #e2e8f0;
+  }
+  .header h1 {
+    margin: 0 0 6px 0;
+    font-size: 26px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .header p {
+    margin: 0;
+    font-size: 14px;
+    color: #475569;
+  }
+  .note {
+    margin-top: 14px;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-left: 4px solid #334155;
+    font-size: 13px;
+    color: #334155;
+  }
+  .mermaid svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .mermaid text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  }
+  .mermaid .relationshipLabelBox {
+    fill: #ffffff !important;
+    opacity: 0.96 !important;
+  }
+</style>
+</head>
+<body>
+  <div id="container">
+    <div class="header">
+      <h1>ERD — Chức năng Timesheet &amp; Timer (Odoo 17 / 19)</h1>
+      <p>Nguồn đối chiếu trực tiếp: <code>v_mobile_17 &amp; v_mobile_19/controllers/timesheet.py</code>, <code>models/timesheet_timer.py</code>, <code>vclients/lib/shared/models/timesheet.dart</code></p>
+    </div>
+    <div class="mermaid">
+erDiagram
+    res_company {
+        int id PK
+        string name
+    }
+
+    res_users {
+        int id PK
+        string login
+        string name
+        int company_id FK "res.company"
+    }
+
+    hr_employee {
+        int id PK
+        string name
+        int user_id FK "res.users"
+        int company_id FK "res.company"
+        boolean active
+    }
+
+    project_project {
+        int id PK
+        string name
+        boolean allow_timesheets "loc du an mac dinh"
+        int account_id "account_id / analytic_account_id (tuy Odoo 17/19)"
+        int company_id FK "res.company"
+    }
+
+    project_task {
+        int id PK
+        string name
+        int project_id FK "project.project"
+        int company_id FK "res.company"
+    }
+
+    account_analytic_line {
+        int id PK
+        string name "mo ta cong viec"
+        date date "ngay ghi cong"
+        float unit_amount "so gio lam"
+        int user_id FK "res.users"
+        int employee_id FK "hr.employee"
+        int project_id FK "project.project"
+        int task_id FK "project.task (optional)"
+        int account_id "analytic account (optional)"
+        int company_id FK "res.company"
+    }
+
+    mobile_api_timesheet_timer {
+        int id PK
+        int user_id FK "UK partial (WHERE active IS TRUE)"
+        int employee_id FK "hr.employee"
+        int project_id FK "project.project"
+        int task_id FK "project.task"
+        datetime start_time "UTC"
+        boolean active
+    }
+
+    res_company ||--o{ res_users : "cong ty"
+    res_company ||--o{ hr_employee : "nhan su"
+    res_company ||--o{ project_project : "du an"
+    res_company ||--o{ project_task : "task"
+    res_company ||--o{ account_analytic_line : "dong cong"
+
+    res_users ||--o| hr_employee : "map nhan vien"
+    res_users ||--o{ account_analytic_line : "user_id"
+    res_users ||--o| mobile_api_timesheet_timer : "toi da 1 timer active"
+
+    hr_employee ||--o{ account_analytic_line : "ghi cong"
+    hr_employee ||--o{ mobile_api_timesheet_timer : "bam gio"
+
+    project_project ||--o{ project_task : "gom task"
+    project_project ||--o{ account_analytic_line : "project_id"
+    project_project ||--o{ mobile_api_timesheet_timer : "du an dang bam"
+
+    project_task ||--o{ account_analytic_line : "task_id"
+    project_task ||--o{ mobile_api_timesheet_timer : "task dang bam"
+    </div>
+    <div class="note">
+      <strong>Ràng buộc &amp; Fallback:</strong> Bảng <code>mobile_api_timesheet_timer</code> có unique partial index <code>mobile_api_timesheet_timer_active_user_uniq ON (user_id) WHERE active IS TRUE</code> (mỗi user tối đa <strong>1 timer đang chạy</strong>). Nếu DB chưa có bảng timer này, backend fallback sang dict <code>_ACTIVE_TIMERS = {}</code> trong RAM. Khi stop timer, server tạo dòng công mới vào <code>account_analytic_line</code>.
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      themeVariables: {
+        fontSize: '14px',
+        primaryColor: '#f1f5f9',
+        primaryTextColor: '#0f172a',
+        primaryBorderColor: '#334155',
+        lineColor: '#334155',
+        attributeBackgroundColorOdd: '#ffffff',
+        attributeBackgroundColorEven: '#f8fafc'
+      },
+      er: {
+        layoutDirection: 'TB',
+        diagramPadding: 22,
+        entityPadding: 14,
+        minEntityWidth: 165
+      }
+    });
+  </script>
+</body>
+</html>

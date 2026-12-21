@@ -255,8 +255,10 @@ class ChatV2MessageLocalCache {
 class ChatV2MessagesNotifier
     extends AutoDisposeFamilyAsyncNotifier<List<ChatV2Message>, String> {
   Timer? _pollingTimer;
+  Timer? _busActivityDebounceTimer;
   StreamSubscription? _wsSub;
   StreamSubscription? _busNicknameSub;
+  StreamSubscription? _busActivityHintSub;
   DateTime _lastActiveTime = DateTime.now();
   bool _isDisposed = false;
 
@@ -331,6 +333,27 @@ class ChatV2MessagesNotifier
       }
     });
 
+    // Đăng ký kênh đang mở lên Odoo Bus WebSocket & lắng nghe gợi ý tin nhắn mới realtime
+    final parsedChannelId = int.tryParse(channelId);
+    if (parsedChannelId != null && parsedChannelId > 0) {
+      busService.subscribeChannel(parsedChannelId);
+    }
+    _busActivityHintSub?.cancel();
+    _busActivityHintSub = busService.onChannelActivityHint.listen((hintChannelId) {
+      if (_isDisposed) return;
+      if (hintChannelId != null && parsedChannelId != null && hintChannelId != parsedChannelId) {
+        return;
+      }
+      if (!ref.read(isAppForegroundProvider)) return;
+      if (ref.read(chatV2ChannelAccessDeniedProvider(channelId))) return;
+      _busActivityDebounceTimer?.cancel();
+      _busActivityDebounceTimer = Timer(const Duration(milliseconds: 150), () {
+        if (_isDisposed) return;
+        unawaited(triggerImmediateFetch());
+        _scheduleNextPoll();
+      });
+    });
+
     // Tự động phục hồi hoặc dừng Polling khi Foreground / Background
     ref.listen<bool>(isAppForegroundProvider, (prev, isForeground) {
       if (isForeground) {
@@ -351,6 +374,10 @@ class ChatV2MessagesNotifier
       _wsSub = null;
       _busNicknameSub?.cancel();
       _busNicknameSub = null;
+      _busActivityHintSub?.cancel();
+      _busActivityHintSub = null;
+      _busActivityDebounceTimer?.cancel();
+      _busActivityDebounceTimer = null;
       _pollingTimer?.cancel();
       _pollingTimer = null;
     });
