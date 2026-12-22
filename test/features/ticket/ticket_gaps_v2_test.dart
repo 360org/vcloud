@@ -303,7 +303,7 @@ void main() {
           currentUserId: '9999',
           currentUserName: 'Trần Văn B',
         ),
-        'Đã nhận · Ma Nguyễn Nhật Tân',
+        'Đã có người nhận',
       );
     });
   });
