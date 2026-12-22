@@ -1370,44 +1370,50 @@ class _TicketActionBarState extends State<_TicketActionBar> {
       ),
       child: Row(
         children: [
-          if (!isTaken) ...[
-            Expanded(
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: (_loadingTake || _loadingComplete)
-                    ? null
-                    : () async {
-                        setState(() => _loadingTake = true);
-                        try {
-                          await widget.onTake();
-                        } finally {
-                          if (mounted) setState(() => _loadingTake = false);
-                        }
-                      },
-                icon: _loadingTake
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : Icon(takeIcon, size: 18),
-                label: Text(
-                  takeLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+          Expanded(
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2563EB),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: isTaken
+                    ? const Color(0xFFE2E8F0)
+                    : const Color(0xFF2563EB).withValues(alpha: 0.7),
+                disabledForegroundColor:
+                    isTaken ? const Color(0xFF64748B) : Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
+              onPressed: (isTaken || _loadingTake || _loadingComplete)
+                  ? null
+                  : () async {
+                      setState(() => _loadingTake = true);
+                      try {
+                        await widget.onTake();
+                      } finally {
+                        if (mounted) setState(() => _loadingTake = false);
+                      }
+                    },
+              icon: isTaken
+                  ? const Icon(LucideIcons.userCheck, size: 18)
+                  : (_loadingTake
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : Icon(takeIcon, size: 18)),
+              label: Text(
+                isTaken ? 'Đã nhận ticket' : takeLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
-            const SizedBox(width: 12),
-          ],
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(

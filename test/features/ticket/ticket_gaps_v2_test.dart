@@ -254,5 +254,25 @@ void main() {
       expect(partners.length, 1);
       expect(partners.first['name'], 'Công ty ABC');
     });
+
+    test('TicketRepository.one maps status=doing and user_name when user_id is omitted', () async {
+      final client = _MockOdooClient(getResult: <String, dynamic>{
+        'id': 1963,
+        'name': 'chao tao ticket o day',
+        'stage_id': <dynamic>[2, 'In Progress'],
+        'stage_name': 'In Progress',
+        'status': 'doing',
+        'user_name': 'Ma Nguyễn Nhật Tân',
+        'partner_id': <dynamic>[9394, 'Ngô Tiến Tới'],
+        'create_date': '2026-12-22 06:00:00',
+        'write_date': '2026-12-22 06:40:00',
+      });
+      final repo = TicketRepository(client: client);
+
+      final ticket = await repo.one('1963');
+
+      expect(ticket.status, TicketStatus.doing);
+      expect(ticket.assignedTo, 'Ma Nguyễn Nhật Tân');
+    });
   });
 }
