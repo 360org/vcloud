@@ -4,6 +4,7 @@ import 'package:vcloud/core/error/failure.dart';
 import 'package:vcloud/features/ticket/data/activity_log_repository.dart';
 import 'package:vcloud/features/ticket/data/ticket_comment_repository.dart';
 import 'package:vcloud/features/ticket/data/ticket_repository.dart';
+import 'package:vcloud/features/ticket/presentation/ticket_detail_screen.dart';
 import 'package:vcloud/shared/models/ticket.dart';
 import 'package:vcloud/shared/models/ticket_activity.dart';
 
@@ -273,6 +274,37 @@ void main() {
 
       expect(ticket.status, TicketStatus.doing);
       expect(ticket.assignedTo, 'Ma Nguyễn Nhật Tân');
+    });
+
+    test('resolveTicketTakenLabel distinguishes self vs other assignee', () {
+      final now = DateTime(2026, 12, 22);
+      final ticket = Ticket(
+        id: '1963',
+        title: 'chao tao ticket o day',
+        status: TicketStatus.doing,
+        createdBy: '9394',
+        assignedTo: '3514',
+        assignedUserName: 'Ma Nguyễn Nhật Tân',
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      expect(
+        resolveTicketTakenLabel(
+          ticket: ticket,
+          currentUserId: '3514',
+          currentUserName: 'Ma Nguyễn Nhật Tân',
+        ),
+        'Bạn đã nhận',
+      );
+      expect(
+        resolveTicketTakenLabel(
+          ticket: ticket,
+          currentUserId: '9999',
+          currentUserName: 'Trần Văn B',
+        ),
+        'Đã nhận · Ma Nguyễn Nhật Tân',
+      );
     });
   });
 }

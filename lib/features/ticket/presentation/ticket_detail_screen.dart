@@ -1106,6 +1106,8 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
             if (!isPortal)
               _TicketActionBar(
                 ticket: ticket,
+                currentUserId: authUser?.id,
+                currentUserName: myName,
                 onTake: () async {
                   try {
                     await ref.read(ticketActionsProvider).updateStatus(widget.ticketId, TicketStatus.doing);
@@ -1238,15 +1240,42 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   }
 }
 
+/// Trả về nhãn nút khóa khi ticket đã có người nhận, phân biệt chính chủ và người khác.
+String resolveTicketTakenLabel({
+  required Ticket ticket,
+  String? currentUserId,
+  String? currentUserName,
+}) {
+  final assigneeName = (ticket.assignedUserName ?? '').trim();
+  final normUid = (currentUserId ?? '').trim();
+  final normAssignedTo = ticket.assignedTo.trim();
+  final normMyName = (currentUserName ?? '').trim().toLowerCase();
+  final normAssigneeName = assigneeName.toLowerCase();
+
+  final isTakenByMe =
+      (normUid.isNotEmpty && normAssignedTo == normUid) ||
+      (normMyName.isNotEmpty &&
+          normAssigneeName.isNotEmpty &&
+          normAssigneeName == normMyName);
+
+  if (isTakenByMe) return 'Bạn đã nhận';
+  if (assigneeName.isNotEmpty) return 'Đã nhận · $assigneeName';
+  return 'Đã có người nhận';
+}
+
 class _TicketActionBar extends StatefulWidget {
   const _TicketActionBar({
     required this.ticket,
+    this.currentUserId,
+    this.currentUserName,
     required this.onTake,
     required this.onComplete,
     required this.onReopen,
   });
 
   final Ticket ticket;
+  final String? currentUserId;
+  final String? currentUserName;
   final Future<void> Function() onTake;
   final Future<void> Function() onComplete;
   final Future<void> Function() onReopen;
@@ -1406,7 +1435,13 @@ class _TicketActionBarState extends State<_TicketActionBar> {
                         )
                       : Icon(takeIcon, size: 18)),
               label: Text(
-                isTaken ? 'Đã nhận ticket' : takeLabel,
+                isTaken
+                    ? resolveTicketTakenLabel(
+                        ticket: widget.ticket,
+                        currentUserId: widget.currentUserId,
+                        currentUserName: widget.currentUserName,
+                      )
+                    : takeLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w700),
