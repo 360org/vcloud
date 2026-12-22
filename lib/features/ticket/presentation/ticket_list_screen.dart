@@ -134,14 +134,6 @@ class _TicketListScreenState extends ConsumerState<TicketListScreen>
       title: 'Ticket hỗ trợ',
       showAppBar: false,
       wrapSafeArea: false,
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push('/tickets/new'),
-        backgroundColor: const Color(0xFFF97316),
-        foregroundColor: Colors.white,
-        elevation: 3,
-        shape: const CircleBorder(),
-        child: const Icon(LucideIcons.plus, size: 26),
-      ),
       body: ColoredBox(
         color: Theme.of(context).scaffoldBackgroundColor,
         child: SafeArea(
@@ -160,6 +152,7 @@ class _TicketListScreenState extends ConsumerState<TicketListScreen>
                 _TicketHeader(
                   doingCount: doing.length,
                   urgentCount: urgentCount,
+                  onCreateTicket: () => context.push('/tickets/new'),
                 ),
                 const SizedBox(height: 8),
                 _TicketSearchBar(
@@ -226,10 +219,12 @@ class _TicketHeader extends StatelessWidget {
   const _TicketHeader({
     required this.doingCount,
     required this.urgentCount,
+    required this.onCreateTicket,
   });
 
   final int doingCount;
   final int urgentCount;
+  final VoidCallback onCreateTicket;
 
   @override
   Widget build(BuildContext context) {
@@ -300,6 +295,32 @@ class _TicketHeader extends StatelessWidget {
                   ],
                 ),
               ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          PressableScale(
+            onTap: onCreateTicket,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF97316),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.plus, color: Colors.white, size: 15),
+                  SizedBox(width: 4),
+                  Text(
+                    'Tạo ticket',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -689,6 +710,13 @@ class _TicketCard extends StatelessWidget {
         ticket.assignedUserName != null &&
         ticket.assignedUserName!.trim().isNotEmpty;
 
+    final isHighUrgency =
+        !done &&
+        (isOverdue ||
+            ticket.priority == TicketPriority.p1 ||
+            ticket.priority == TicketPriority.p2);
+    final showStatusPill = ticket.status == TicketStatus.todo;
+
     return PressableScale(
       onTap: () => context.push('/tickets/${ticket.id}'),
       scale: 0.99,
@@ -712,42 +740,54 @@ class _TicketCard extends StatelessWidget {
                   ),
                 ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(13),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Priority / SLA vertical indicator bar
-                Container(width: 4, color: accentColor),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Row 1: Priority badge + Status dot + Date/SLA
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _priorityColor(ticket.priority)
-                                    .withValues(alpha: isDark ? 0.2 : 0.12),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                '${ticket.priority.label} · ${ticket.priority.displayName}',
-                                style: TextStyle(
-                                  color: _priorityColor(ticket.priority),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Inset rounded indicator bar only for high-urgency / overdue tickets
+              if (isHighUrgency)
+                Container(
+                  width: 3.5,
+                  margin: const EdgeInsets.only(left: 8, top: 14, bottom: 14),
+                  decoration: BoxDecoration(
+                    color: accentColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    isHighUrgency ? 10 : 14,
+                    12,
+                    14,
+                    12,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Row 1: Priority badge (left) + Date/SLA (flush right)
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _priorityColor(ticket.priority)
+                                  .withValues(alpha: isDark ? 0.2 : 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${ticket.priority.label} · ${ticket.priority.displayName}',
+                              style: TextStyle(
+                                color: _priorityColor(ticket.priority),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
+                          ),
+                          if (showStatusPill) ...[
                             const SizedBox(width: 8),
                             Container(
                               width: 6,
@@ -758,167 +798,192 @@ class _TicketCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                _statusText(ticket.status),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: isDark
-                                      ? AppColors.darkTextSecondary
-                                      : AppColors.textSecondary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                            Text(
+                              _statusText(ticket.status),
+                              style: TextStyle(
+                                color: isDark
+                                    ? AppColors.darkTextSecondary
+                                    : AppColors.textSecondary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            if (isOverdue)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    LucideIcons.alertTriangle,
-                                    size: 12,
-                                    color: AppColors.danger,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    Dates.slaLabelVi(displayDate),
-                                    style: const TextStyle(
-                                      color: AppColors.danger,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      fontFeatures: AppTextStyles.tabularFigures,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else
-                              Text(
-                                Dates.dateVi(displayDate),
-                                style: TextStyle(
-                                  color: isDark
-                                      ? AppColors.darkTextMuted
-                                      : AppColors.textMuted,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                  fontFeatures: AppTextStyles.tabularFigures,
-                                ),
-                              ),
                           ],
-                        ),
-                        const SizedBox(height: 8),
-                        // Row 2: Title
-                        Text(
-                          ticket.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: done
-                                ? (isDark
-                                    ? AppColors.darkTextMuted
-                                    : AppColors.textSecondary)
-                                : Theme.of(context).colorScheme.onSurface,
-                            fontSize: 15,
-                            height: 1.3,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        // Row 3: Description (only if present)
-                        if (desc != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            desc,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: isDark
-                                  ? AppColors.darkTextMuted
-                                  : AppColors.textSecondary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                        ],
-                        // Row 4: Clean quiet footer (Partner · Assignee)
-                        if (hasPartner || hasAssignee) ...[
-                          const SizedBox(height: 10),
-                          Divider(
-                            height: 1,
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.06)
-                                : AppColors.border.withValues(alpha: 0.6),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              if (hasPartner) ...[
-                                Icon(
-                                  LucideIcons.building2,
+                          const Spacer(),
+                          if (isOverdue)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  LucideIcons.alertTriangle,
                                   size: 12,
-                                  color: isDark
-                                      ? AppColors.darkTextMuted
-                                      : AppColors.textMuted,
+                                  color: AppColors.danger,
                                 ),
                                 const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    ticket.partnerName!.trim(),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: isDark
-                                          ? AppColors.darkTextSecondary
-                                          : AppColors.textSecondary,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ] else
-                                const Spacer(),
-                              if (hasAssignee) ...[
-                                const SizedBox(width: 8),
-                                Icon(
-                                  LucideIcons.user,
-                                  size: 12,
-                                  color: isDark
-                                      ? AppColors.darkTextMuted
-                                      : AppColors.textMuted,
-                                ),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    ticket.assignedUserName!.trim(),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: isDark
-                                          ? AppColors.darkTextMuted
-                                          : AppColors.textMuted,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                    ),
+                                Text(
+                                  Dates.slaLabelVi(displayDate),
+                                  style: const TextStyle(
+                                    color: AppColors.danger,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: AppTextStyles.tabularFigures,
                                   ),
                                 ),
                               ],
-                            ],
-                          ),
+                            )
+                          else
+                            Text(
+                              Dates.dateVi(displayDate),
+                              style: TextStyle(
+                                color: isDark
+                                    ? AppColors.darkTextMuted
+                                    : AppColors.textMuted,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                fontFeatures: AppTextStyles.tabularFigures,
+                              ),
+                            ),
                         ],
-                        if (done) ...[
-                          const SizedBox(height: 10),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: _ReopenTicketButton(ticket: ticket),
+                      ),
+                      const SizedBox(height: 8),
+                      // Row 2: Title
+                      Text(
+                        ticket.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: done
+                              ? (isDark
+                                  ? AppColors.darkTextMuted
+                                  : AppColors.textSecondary)
+                              : Theme.of(context).colorScheme.onSurface,
+                          fontSize: 15,
+                          height: 1.3,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      // Row 3: Description (only if present)
+                      if (desc != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          desc,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isDark
+                                ? AppColors.darkTextMuted
+                                : AppColors.textSecondary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w400,
                           ),
-                        ],
+                        ),
                       ],
-                    ),
+                      // Row 4: Clean balanced footer (Partner left · Assignee flush right)
+                      if (hasPartner || hasAssignee) ...[
+                        const SizedBox(height: 10),
+                        Divider(
+                          height: 1,
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : AppColors.border.withValues(alpha: 0.6),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            if (hasPartner)
+                              Expanded(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.building2,
+                                      size: 12,
+                                      color: isDark
+                                          ? AppColors.darkTextMuted
+                                          : AppColors.textMuted,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        ticket.partnerName!.trim(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? AppColors.darkTextSecondary
+                                              : AppColors.textSecondary,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              const SizedBox.shrink(),
+                            if (hasAssignee) ...[
+                              const SizedBox(width: 10),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 164),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF97316)
+                                        .withValues(alpha: isDark ? 0.2 : 0.1),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: const Color(0xFFF97316)
+                                          .withValues(alpha: isDark ? 0.35 : 0.22),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        LucideIcons.userCheck,
+                                        size: 12,
+                                        color: Color(0xFFEA580C),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          ticket.assignedUserName!.trim(),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: isDark
+                                                ? const Color(0xFFFDBA74)
+                                                : const Color(0xFFC2410C),
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                      if (done) ...[
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: _ReopenTicketButton(ticket: ticket),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1035,9 +1100,9 @@ Future<bool?> _confirmComplete(BuildContext context, Ticket ticket) {
 
 Color _priorityColor(TicketPriority priority) => switch (priority) {
   TicketPriority.p1 => AppColors.danger,
-  TicketPriority.p2 => AppColors.ticket,
-  TicketPriority.p3 => AppColors.primary,
-  TicketPriority.p4 => AppColors.success,
+  TicketPriority.p2 => const Color(0xFFF97316),
+  TicketPriority.p3 => const Color(0xFF2563EB),
+  TicketPriority.p4 => const Color(0xFF64748B),
 };
 
 Color _statusColor(TicketStatus status) => switch (status) {
