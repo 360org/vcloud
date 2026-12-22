@@ -782,7 +782,9 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                 onRefresh: () async {
                   if (mounted) setState(() => _isPullRefreshing = true);
                   try {
-                    await ref.read(chatV2ChannelsProvider.notifier).refresh();
+                    await ref
+                        .read(chatV2ChannelsProvider.notifier)
+                        .refresh(activeCategory: _selectedFilterKey);
                     if (_selectedFilterKey == 'unread') {
                       await _ensureUnreadChannelsLoaded(force: true);
                     }
@@ -875,7 +877,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                             ElevatedButton.icon(
                               onPressed: () => ref
                                   .read(chatV2ChannelsProvider.notifier)
-                                  .refresh(),
+                                  .refresh(activeCategory: _selectedFilterKey),
                               icon: const Icon(LucideIcons.rotateCw, size: 16),
                               label: const Text('Thử lại'),
                               style: ElevatedButton.styleFrom(
