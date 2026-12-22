@@ -4,6 +4,7 @@ import 'package:vcloud/core/error/failure.dart';
 import 'package:vcloud/features/ticket/data/activity_log_repository.dart';
 import 'package:vcloud/features/ticket/data/ticket_comment_repository.dart';
 import 'package:vcloud/features/ticket/data/ticket_repository.dart';
+import 'package:vcloud/features/ticket/presentation/ticket_detail_screen.dart';
 import 'package:vcloud/shared/models/ticket.dart';
 import 'package:vcloud/shared/models/ticket_activity.dart';
 
@@ -253,6 +254,57 @@ void main() {
       expect(client.recordedCalls.single, 'GET /api/v1/mobile/contacts?q=ABC');
       expect(partners.length, 1);
       expect(partners.first['name'], 'Công ty ABC');
+    });
+
+    test('TicketRepository.one maps status=doing and user_name when user_id is omitted', () async {
+      final client = _MockOdooClient(getResult: <String, dynamic>{
+        'id': 1963,
+        'name': 'chao tao ticket o day',
+        'stage_id': <dynamic>[2, 'In Progress'],
+        'stage_name': 'In Progress',
+        'status': 'doing',
+        'user_name': 'Ma Nguyễn Nhật Tân',
+        'partner_id': <dynamic>[9394, 'Ngô Tiến Tới'],
+        'create_date': '2026-12-22 06:00:00',
+        'write_date': '2026-12-22 06:40:00',
+      });
+      final repo = TicketRepository(client: client);
+
+      final ticket = await repo.one('1963');
+
+      expect(ticket.status, TicketStatus.doing);
+      expect(ticket.assignedTo, 'Ma Nguyễn Nhật Tân');
+    });
+
+    test('resolveTicketTakenLabel distinguishes self vs other assignee', () {
+      final now = DateTime(2026, 12, 22);
+      final ticket = Ticket(
+        id: '1963',
+        title: 'chao tao ticket o day',
+        status: TicketStatus.doing,
+        createdBy: '9394',
+        assignedTo: '3514',
+        assignedUserName: 'Ma Nguyễn Nhật Tân',
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      expect(
+        resolveTicketTakenLabel(
+          ticket: ticket,
+          currentUserId: '3514',
+          currentUserName: 'Ma Nguyễn Nhật Tân',
+        ),
+        'Bạn đã nhận',
+      );
+      expect(
+        resolveTicketTakenLabel(
+          ticket: ticket,
+          currentUserId: '9999',
+          currentUserName: 'Trần Văn B',
+        ),
+        'Đã có người nhận',
+      );
     });
   });
 }

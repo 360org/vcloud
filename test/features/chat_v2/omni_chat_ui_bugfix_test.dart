@@ -1292,6 +1292,82 @@ void main() {
       expect(find.text('Thu hồi'), findsNothing);
     });
   });
+
+  group('BUG-33: Pull-to-Refresh Preserves Active Category Channels', () {
+    test('refresh(activeCategory: channel) re-fetches category channels and retains groups outside top 30', () async {
+      ChatV2ChannelLocalCache.clear();
+      final repo = _FakeChatRepo()
+        ..initialChannels = [
+          ChatV2Channel(
+            id: 'ch_top',
+            name: 'Administrators',
+            channelType: 'channel',
+            isGroup: true,
+            memberCount: 5,
+            lastMessageDate: DateTime.utc(2026, 12, 22),
+          ),
+        ]
+        ..categoryChannels = [
+          ChatV2Channel(
+            id: 'ch_top',
+            name: 'Administrators',
+            channelType: 'channel',
+            isGroup: true,
+            memberCount: 5,
+            lastMessageDate: DateTime.utc(2026, 12, 22),
+          ),
+          ChatV2Channel(
+            id: 'grp_old_1',
+            name: 'Internal',
+            channelType: 'group',
+            isGroup: true,
+            memberCount: 6,
+            lastMessageDate: DateTime.utc(2026, 12, 12),
+          ),
+          ChatV2Channel(
+            id: 'grp_old_2',
+            name: '405',
+            channelType: 'channel',
+            isGroup: true,
+            memberCount: 4,
+            lastMessageDate: DateTime.utc(2026, 11, 14),
+          ),
+        ];
+
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(_FakeAdminAuthController.new),
+          chatV2RepositoryProvider.overrideWithValue(repo),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // Initial load: only 1 channel in top 30
+      await container.read(authControllerProvider.future);
+      await container.read(chatV2ChannelsProvider.future);
+      expect(
+        container
+            .read(chatV2ChannelsProvider)
+            .valueOrNull
+            ?.where((c) => c.effectiveCategory == 'channel')
+            .length,
+        1,
+      );
+
+      // Pull-to-refresh while standing on 'channel' tab
+      await container
+          .read(chatV2ChannelsProvider.notifier)
+          .refresh(activeCategory: 'channel');
+
+      final refreshed = container.read(chatV2ChannelsProvider).valueOrNull ?? [];
+      final channelIds = refreshed
+          .where((c) => c.effectiveCategory == 'channel')
+          .map((c) => c.id)
+          .toSet();
+      expect(channelIds, containsAll(['ch_top', 'grp_old_1', 'grp_old_2']));
+      expect(repo.channelCalls.any((call) => call.filter == 'channel'), isTrue);
+    });
+  });
 }
 
 class _FakeAdminAuthController extends AuthController {

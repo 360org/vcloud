@@ -1106,6 +1106,8 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
             if (!isPortal)
               _TicketActionBar(
                 ticket: ticket,
+                currentUserId: authUser?.id,
+                currentUserName: myName,
                 onTake: () async {
                   try {
                     await ref.read(ticketActionsProvider).updateStatus(widget.ticketId, TicketStatus.doing);
@@ -1238,15 +1240,52 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   }
 }
 
+/// Kiểm tra xem ticket hiện tại có phải do chính người dùng đang đăng nhập nhận hay không.
+bool isTicketTakenByCurrentUser({
+  required Ticket ticket,
+  String? currentUserId,
+  String? currentUserName,
+}) {
+  final assigneeName = (ticket.assignedUserName ?? '').trim();
+  final normUid = (currentUserId ?? '').trim();
+  final normAssignedTo = ticket.assignedTo.trim();
+  final normMyName = (currentUserName ?? '').trim().toLowerCase();
+  final normAssigneeName = assigneeName.toLowerCase();
+
+  return (normUid.isNotEmpty && normAssignedTo == normUid) ||
+      (normMyName.isNotEmpty &&
+          normAssigneeName.isNotEmpty &&
+          normAssigneeName == normMyName);
+}
+
+/// Trả về nhãn nút khóa khi ticket đã có người nhận, phân biệt chính chủ và người khác.
+String resolveTicketTakenLabel({
+  required Ticket ticket,
+  String? currentUserId,
+  String? currentUserName,
+}) {
+  return isTicketTakenByCurrentUser(
+    ticket: ticket,
+    currentUserId: currentUserId,
+    currentUserName: currentUserName,
+  )
+      ? 'Bạn đã nhận'
+      : 'Đã có người nhận';
+}
+
 class _TicketActionBar extends StatefulWidget {
   const _TicketActionBar({
     required this.ticket,
+    this.currentUserId,
+    this.currentUserName,
     required this.onTake,
     required this.onComplete,
     required this.onReopen,
   });
 
   final Ticket ticket;
+  final String? currentUserId;
+  final String? currentUserName;
   final Future<void> Function() onTake;
   final Future<void> Function() onComplete;
   final Future<void> Function() onReopen;
@@ -1370,44 +1409,85 @@ class _TicketActionBarState extends State<_TicketActionBar> {
       ),
       child: Row(
         children: [
-          if (!isTaken) ...[
-            Expanded(
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final isTakenByMe = isTicketTakenByCurrentUser(
+                  ticket: widget.ticket,
+                  currentUserId: widget.currentUserId,
+                  currentUserName: widget.currentUserName,
+                );
+                final assigneeName =
+                    (widget.ticket.assignedUserName ?? '').trim();
+                final showOtherAssigneeInfo = isTaken && !isTakenByMe;
+                return ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    elevation: showOtherAssigneeInfo ? 0 : null,
+                    backgroundColor: showOtherAssigneeInfo
+                        ? const Color(0xFFE2E8F0)
+                        : const Color(0xFF2563EB),
+                    foregroundColor: showOtherAssigneeInfo
+                        ? const Color(0xFF64748B)
+                        : Colors.white,
+                    disabledBackgroundColor: isTaken
+                        ? const Color(0xFFE2E8F0)
+                        : const Color(0xFF2563EB).withValues(alpha: 0.7),
+                    disabledForegroundColor:
+                        isTaken ? const Color(0xFF64748B) : Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                ),
-                onPressed: (_loadingTake || _loadingComplete)
-                    ? null
-                    : () async {
-                        setState(() => _loadingTake = true);
-                        try {
-                          await widget.onTake();
-                        } finally {
-                          if (mounted) setState(() => _loadingTake = false);
+                  onPressed: showOtherAssigneeInfo
+                      ? () {
+                          AppToast.info(
+                            context,
+                            title: 'Ticket đã có người nhận',
+                            message: assigneeName.isNotEmpty
+                                ? 'Đang được xử lý bởi $assigneeName.'
+                                : null,
+                          );
                         }
-                      },
-                icon: _loadingTake
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : Icon(takeIcon, size: 18),
-                label: Text(
-                  takeLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
+                      : ((isTaken || _loadingTake || _loadingComplete)
+                          ? null
+                          : () async {
+                              setState(() => _loadingTake = true);
+                              try {
+                                await widget.onTake();
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _loadingTake = false);
+                                }
+                              }
+                            }),
+                  icon: isTaken
+                      ? const Icon(LucideIcons.userCheck, size: 18)
+                      : (_loadingTake
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
+                            )
+                          : Icon(takeIcon, size: 18)),
+                  label: Text(
+                    isTaken
+                        ? resolveTicketTakenLabel(
+                            ticket: widget.ticket,
+                            currentUserId: widget.currentUserId,
+                            currentUserName: widget.currentUserName,
+                          )
+                        : takeLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                );
+              },
             ),
-            const SizedBox(width: 12),
-          ],
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(

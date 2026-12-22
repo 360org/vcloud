@@ -359,8 +359,14 @@ class TicketRepository {
 
     final updatedAtStr = hasCloseDate ? closeDate.toString() : updated;
 
-    final assignedTo = _many2OneId(map['user_id']) ?? '';
+    final assignedTo =
+        _many2OneId(map['user_id']) ?? _safeStr(map['user_name']) ?? '';
     final hasAssignee = assignedTo.isNotEmpty;
+    final isDoing = statusStr == 'doing' ||
+        statusStr == 'in_progress' ||
+        hasAssignee ||
+        stageName.contains('progress') ||
+        stageName.contains('đang xử lý');
     final idStr = map['id'].toString();
     var desc = _cleanOptionalText(map['description']);
     if ((desc == null || desc.isEmpty) && _descriptionCache.containsKey(idStr)) {
@@ -376,7 +382,7 @@ class TicketRepository {
       'description': desc,
       'status': isDone
           ? TicketStatus.done.dbValue
-          : (hasAssignee ? TicketStatus.doing.dbValue : TicketStatus.todo.dbValue),
+          : (isDoing ? TicketStatus.doing.dbValue : TicketStatus.todo.dbValue),
       'created_by': _many2OneId(map['partner_id']) ?? '',
       'assigned_to': assignedTo,
       'created_at': created,

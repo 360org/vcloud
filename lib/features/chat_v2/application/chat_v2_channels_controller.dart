@@ -1417,7 +1417,7 @@ class ChatV2ChannelsNotifier
     }
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({String? activeCategory}) async {
     _hasMore = true;
     _fetchedCategories.clear();
     _isLoadingUnread = false;
@@ -1429,11 +1429,25 @@ class ChatV2ChannelsNotifier
     ref.read(chatV2SyncStatusProvider.notifier).state = ChatV2SyncStatus.connecting;
     try {
       final repo = ref.read(chatV2RepositoryProvider);
-      final page = await _fetchPageWithMeta(
+      final normalizedCat = activeCategory?.trim();
+      final shouldFetchActiveCat = normalizedCat != null &&
+          normalizedCat.isNotEmpty &&
+          normalizedCat != 'all' &&
+          normalizedCat != 'unread';
+
+      final pageFuture = _fetchPageWithMeta(
         repo,
         limit: kInitialChannelsLimit,
         offset: 0,
       );
+      final categoryFuture = shouldFetchActiveCat
+          ? repo
+              .getChannels(filter: normalizedCat, limit: 50, offset: 0)
+              .catchError((_) => <ChatV2Channel>[])
+          : Future<List<ChatV2Channel>>.value(const <ChatV2Channel>[]);
+
+      final (page, categoryExtra) = await (pageFuture, categoryFuture).wait;
+
       final fresh = page.channels;
       _serverLoadedIds
         ..clear()
@@ -1444,6 +1458,15 @@ class ChatV2ChannelsNotifier
           : fresh.length >= kInitialChannelsLimit;
 
       ChatV2ChannelLocalCache.set(fresh, fromServerFullList: true);
+      if (shouldFetchActiveCat) {
+        _fetchedCategories.add(normalizedCat);
+        if (categoryExtra.isNotEmpty) {
+          ChatV2ChannelLocalCache.set(
+            categoryExtra,
+            mergeWithExisting: true,
+          );
+        }
+      }
       state = AsyncData(ChatV2ChannelLocalCache.cached);
       ref.read(chatV2SyncStatusProvider.notifier).state = ChatV2SyncStatus.synced;
     } catch (e) {
