@@ -2,40 +2,38 @@
 
 | Hạng mục | Thông tin kiểm toán |
 |---|---|
-| **Mã phát hành** | `v2.9.42+210` |
-| **Ngày kiểm toán & phát hành** | 2026-12-18 |
-| **Phạm vi kiểm toán** | Frontend Flutter App (`vclients`, `github/main`), Backend Odoo 19 (`v_mobile_19`, `origin/19.0`) |
-| **Phiên bản Frontend** | `v2.9.42+210` (`pubspec.yaml`, PR `#37` `f4ae87e`) |
-| **Phiên bản Backend Odoo 19** | `19.0` (`a462d9b`, MR `!128`) |
-| **Trạng thái kiểm định** | 🟢 **AUDIT VERIFIED — 1.471/1.471 CI TESTS PASS** |
+| **Mã phát hành** | `v2.9.42+211` |
+| **Ngày kiểm toán & phát hành** | 2026-12-23 |
+| **Phạm vi kiểm toán** | Frontend Flutter App (`vclients`, `github/main`), Backend Odoo 17 (`v_mobile_17`, `origin/17.0`), Backend Odoo 19 (`v_mobile_19`, `origin/19.0`) |
+| **Phiên bản Frontend** | `2.9.42+211` (`pubspec.yaml`) |
+| **Phiên bản Backend** | Odoo 17 `17.0` (`431e8a6`, MR `!129`) · Odoo 19 `19.0` (`d73810c`, MR `!127`) |
+| **Trạng thái kiểm định** | 🟢 **AUDIT VERIFIED — 1.474/1.474 CI TESTS PASS** |
 
 ---
 
-## 1. Trạng Thái Kiểm Chứng Kỹ Thuật 6 Trụ Cột (Codex 4-Axis + AIaC + App Store Connect)
+## 1. Trạng Thái Kiểm Chứng Kỹ Thuật 6 Trụ Cột
 
 | Trụ cột kiểm định | Kết quả | Chi tiết chứng minh |
 |---|:---:|---|
-| **1. Static Analysis (Phân tích tĩnh)** | ✅ PASS | `flutter analyze --no-fatal-infos` đạt **0 errors / 0 warnings** trên toàn bộ repo `vclients`; `python -m py_compile controllers/ticket.py` exit code `0` trên `v_mobile_19`. |
-| **2. Automated Unit / Widget Tests** | ✅ PASS | **`1.471 / 1.471` tests PASS** (`flutter test --exclude-tags=live-server`). |
-| **3. Runtime & Live API Verification** | ✅ PASS | Kiểm chứng trực tiếp trên Android Emulator `VCloud_API34` + Local Server Odoo 19 (`http://192.168.1.100:1910`, DB `vuahethong_1212`): Timesheet hết overflow `11px`, vuốt tự động lazy-load mượt, Timer Hero Card gộp tổng giờ gọn, Ticket tông Cam Issue Card tách biệt hoàn toàn với Timesheet; route `POST /api/v1/mobile/ticket/<id>/delete` phản hồi `401 Unauthorized` khi chưa có token (route live). |
-| **4. Codex 4-Axis Review (Correctness, Ponytail, Over-engineering, Security)** | ✅ PASS | Review độc lập diff `e858a30..f4ae87e` (Frontend) & `faa8d2c..a462d9b` (Backend): không có null dereference, hủy sạch listener `_scrollController.removeListener(_onScroll)` trong `dispose()`, không thêm package/abstraction thừa; Backend kiểm tra `AuthController.authenticate()`, chặn Portal (`403`), và xác thực quyền `base.group_system` / `helpdesk.group_helpdesk_manager` / `check_access('unlink')` trước khi `unlink()`. *(Ghi chú: Codex CLI local bị chặn model bởi tài khoản ChatGPT nên đã thực hiện kiểm định thủ công & tự động đủ 4 trục theo chuẩn `codex-review-standards.md`).* |
-| **5. App Store Connect / iOS Compliance** | ✅ PASS | `pubspec.yaml` nâng build number liên tiếp `2.9.41+209` → `2.9.41+210` (không trùng TestFlight build); `ios/Runner/Info.plist` giữ chuẩn `ITSAppUsesNonExemptEncryption = false`, đầy đủ `NS*UsageDescription` (Camera, Microphone, PhotoLibrary, Location, FaceID), `CFBundleShortVersionString` & `CFBundleVersion` bind biến Flutter. |
-| **6. Security & Git Hygiene** | ✅ PASS | Quét secret trên toàn bộ diff Frontend & Backend: **0 secret / token / private key** rò rỉ; 100% commit dùng trailer `Authored-By: 360org <support@360.org.vn>`; đã dọn sạch các nhánh đã merge trên GitHub và GitLab. |
+| **1. Static Analysis (Phân tích tĩnh)** | ✅ PASS | `flutter analyze --no-fatal-infos` đạt **0 errors / 0 warnings** trên toàn bộ repo `vclients`. |
+| **2. Automated Unit / Widget Tests** | ✅ PASS | **`1.474 / 1.474` tests PASS** (`flutter test --exclude-tags=live-server`), bao gồm **43/43** bộ test Chat V2 và **99/99** bộ test Ticket. |
+| **3. Runtime & Live API Verification** | ✅ PASS | Kiểm chứng trực tiếp trên Android Emulator `VCloud_API34` + Local Server Odoo 19 (`http://192.168.1.100:1910`, DB `vuahethong_1212`): kéo pull-to-refresh ở tab `Kênh 13` giữ nguyên đủ danh sách kênh; Ticket `#1963` (chính chủ) hiển thị nút khóa **`Bạn đã nhận`**; Ticket `#1962` (đồng nghiệp) hiển thị **`Đã có người nhận`** và chạm nhẹ hiện toast đầy đủ họ tên không cắt chữ. |
+| **4. Architecture, Null-Safety & Security Review** | ✅ PASS | Không phát sinh package mới hay refactor ngoài phạm vi; giữ nguyên cơ chế làm sạch session, phân quyền Portal/Internal, và không sửa đổi hợp đồng API cũ. |
+| **5. App Store Connect & Google Play Compliance** | ✅ PASS | `pubspec.yaml` nâng build number liên tiếp `2.9.42+210` → `2.9.42+211` (tránh trùng build `210` đã phát hành); `ios/Runner/Info.plist` giữ chuẩn `ITSAppUsesNonExemptEncryption = false`. |
+| **6. Git Hygiene & Multi-Version Sync** | ✅ PASS | Đã merge sạch PR `#41`, `#42`, `#43` vào `github/main`; 0 PR mở trên GitHub; 0 MR mở trên GitLab (`17.0` & `19.0` đồng bộ 0/0); 100% commit dùng trailer `Authored-By: 360org <support@360.org.vn>`. |
 
 ---
 
-## 2. Chi Tiết Thay Đổi Trong Bản Phát Hành v2.9.42+210
+## 2. Chi Tiết Thay Đổi Trong Bản Phát Hành v2.9.42+211
 
-### 🔹 Backend Odoo 19 (`v_mobile_19`, MR `!128` → `19.0` `a462d9b`):
-- **Bổ sung API Xóa Ticket (`controllers/ticket.py`)**:
-  - Thêm route `POST`/`DELETE` `/api/v1/mobile/ticket/<int:ticket_id>/delete` (và alias `/api/v1/mobile/tickets/<int:ticket_id>/delete`).
-  - Xác thực token bắt buộc, chặn tài khoản Portal (`403`), kiểm tra quyền xóa thực tế trên Odoo (`base.group_system`, `helpdesk.group_helpdesk_manager`, hoặc `check_access('unlink')` cho `helpdesk.ticket` / `project.task`), thực thi `unlink()` + `_commit_nodb_write()`.
+### 🔹 Frontend Mobile (`vclients`, PR `#41` – `#43` → `github/main`):
+- **Chat V2 — Giữ nguyên danh sách kênh theo tab khi kéo làm mới (`PR #43`):**
+  - Cập nhật `ChatV2ChannelsNotifier.refresh({String? activeCategory})` và `ChatV2ListScreen` để tự nạp lại đúng nhóm kênh đang chọn sau khi pull-to-refresh, không làm biến mất danh sách ở tab `Kênh`, `Zalo`, `Zalo OA`, `Zalo cá nhân`, `Livechat`, `CSKH`.
+- **Ticket — Sửa trạng thái `doing` & khóa nút đã nhận theo chính chủ / đồng nghiệp (`PR #43`):**
+  - `TicketRepository._ticketFromOdoo` bổ sung nhận diện `doing` theo `status`, `stage_name` và fallback `user_name` khi endpoint chi tiết thiếu `user_id`.
+  - `_TicketActionBar` hiển thị **`Bạn đã nhận`** (khóa cứng) cho chính chủ hoặc **`Đã có người nhận`** (chạm nhẹ hiện toast tên đầy đủ người đang xử lý) cho đồng nghiệp.
+- **UI Thẻ Ticket & Realtime Bus Hint (`PR #41`, `PR #42`):**
+  - Tinh chỉnh badge người phụ trách màu cam, căn chỉnh Issue Card và đăng ký channel bus hint phục vụ realtime.
 
-### 🔹 Frontend Mobile (`vclients`, PR `#37` → `main` `f4ae87e`):
-- **Xóa Ticket trên Mobile (`ticket_repository.dart`, `ticket_controller.dart`, `ticket_detail_screen.dart`)**:
-  - Nối `TicketRepository.delete(id)` gọi `POST /api/v1/mobile/ticket/$id/delete` và đồng bộ `_cachedTickets` + `ticketOverrideProvider`.
-  - Bổ sung nút Xóa (`LucideIcons.trash2`) kèm hộp thoại xác nhận trong `TicketDetailScreen` (chỉ hiển thị cho tài khoản Internal, ẩn với Portal).
-- **Tách biệt bản sắc UI/UX Ticket vs Timesheet (`ticket_list_screen.dart`, `timesheet_list_screen.dart`)**:
-  - **Ticket**: Chuyển sang tông **Cam (`#F97316`)** đồng nhất với Home, Editorial Header kèm tóm tắt nhanh (`đang xử lý · khẩn cấp`), tab gạch chân (Underline Tabs), và **Issue Card** kiểu Linear/Jira có vạch màu ưu tiên `4px` mép trái + footer mảnh 1 dòng (loại bỏ hộp icon vé lặp & mưa pill màu).
-  - **Timesheet**: Sửa lỗi `RIGHT OVERFLOWED BY 11 PIXELS` ở `_TaskTile`; thay nút `Xem thêm` / `Thu gọn` bằng cơ chế **vuốt tự động lazy-load** (`15` + `+20` task khi cách đáy `200px`); tinh gọn theo chuẩn Unslop (bỏ pill `Công việc` lặp thừa, lưới `4px`, gộp `Tổng giờ làm` vào Hero Timer Card, sửa cắt chữ tab `Cần l...`).
-- **Versioning (`pubspec.yaml`)**: Nâng phiên bản lên `2.9.41+210`.
+### 🔹 Backend Odoo 17 & 19 (`v_mobile`, GitLab `17.0` `431e8a6` & `19.0` `d73810c`):
+- Đồng bộ đầy đủ endpoint `/api/v1/mobile/ticket/<id>/delete`, ưu tiên SQL `zalo_personal`, và kiểm tra `last_poll` TTL 5 phút cho trạng thái online trên cả Odoo 17 và Odoo 19.
