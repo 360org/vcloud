@@ -2,7 +2,7 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
-## [v2.9.42+211] — 2026-12-23 (Bảo Toàn Tab Kênh Chat Khi Pull-to-Refresh, Khóa Nút Đã Nhận Ticket, Realtime Bus Hint & Polish Thẻ Ticket)
+## [v2.9.43+212] — 2026-12-23 (Bảo Toàn Tab Kênh Chat Khi Pull-to-Refresh, Khóa Nút Đã Nhận Ticket, Realtime Bus Hint & Polish Thẻ Ticket)
 
 - **[FIX/CHAT-V2] Bảo Toàn Danh Sách Kênh Theo Tab Đang Chọn Khi Kéo Làm Mới (`chat_v2_channels_controller.dart`, `chat_v2_list_screen.dart`, `PR #43`)**:
   * Truyền `activeCategory` vào `ChatV2ChannelsNotifier.refresh()` để giữ nguyên danh sách kênh thuộc tab đang mở (như `Kênh`, `Zalo`, `Zalo OA`, `Zalo cá nhân`, `Livechat`, `CSKH`) sau khi kéo pull-to-refresh, thay vì ghi đè bằng 20 kênh mặc định đầu tiên.
@@ -17,7 +17,7 @@ Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend*
 - **[BACKEND/SYNC] Đồng Bộ GitLab Odoo 17 (`17.0` `431e8a6`) & Odoo 19 (`19.0` `d73810c`)**:
   * Port đầy đủ `/api/v1/mobile/ticket/<id>/delete`, ưu tiên SQL `zalo_personal`, và kiểm tra `last_poll` TTL 5 phút cho trạng thái online sang `17.0` (`MR !129`).
 - **[TEST/AUDIT] Kiểm Định Phát Hành (`pubspec.yaml`, `docs/AUDIT_REPORT.md`)**:
-  * Nâng build number lên `2.9.42+211`.
+  * Nâng version & build number lên `2.9.43+212` (mở train iOS mới do Apple đã duyệt và đóng train `2.9.42`).
   * `flutter analyze --no-fatal-infos`: 0 errors, 0 warnings; `flutter test --exclude-tags=live-server`: **1.474/1.474 PASS**.
 
 ## [v2.9.42+210] — 2026-12-18 (Xóa Ticket Odoo 19 + Mobile, Tách UI/UX Ticket Cam & Timesheet Vuốt Lazy-Load)
