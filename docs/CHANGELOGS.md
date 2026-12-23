@@ -2,6 +2,24 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
+## [v2.9.42+211] — 2026-12-23 (Bảo Toàn Tab Kênh Chat Khi Pull-to-Refresh, Khóa Nút Đã Nhận Ticket, Realtime Bus Hint & Polish Thẻ Ticket)
+
+- **[FIX/CHAT-V2] Bảo Toàn Danh Sách Kênh Theo Tab Đang Chọn Khi Kéo Làm Mới (`chat_v2_channels_controller.dart`, `chat_v2_list_screen.dart`, `PR #43`)**:
+  * Truyền `activeCategory` vào `ChatV2ChannelsNotifier.refresh()` để giữ nguyên danh sách kênh thuộc tab đang mở (như `Kênh`, `Zalo`, `Zalo OA`, `Zalo cá nhân`, `Livechat`, `CSKH`) sau khi kéo pull-to-refresh, thay vì ghi đè bằng 20 kênh mặc định đầu tiên.
+  * Bổ sung 3 unit/widget tests trong `test/features/chat_v2/omni_chat_ui_bugfix_test.dart` (`43/43` Chat V2 tests PASS).
+- **[FIX/TICKET] Khắc Phục Nút `Nhận ticket` Khi Đã Nhận & Phân Biệt Chính Chủ / Đồng Nghiệp (`ticket_repository.dart`, `ticket_detail_screen.dart`, `PR #43`)**:
+  * Cập nhật `TicketRepository._ticketFromOdoo` nhận diện đúng trạng thái `doing` từ `status` (`doing`/`in_progress`), `stage_name` và fallback `user_name` khi API `ticket_detail` không trả về `user_id`.
+  * Cập nhật `_TicketActionBar` theo **Cách B**: hiển thị **`Bạn đã nhận`** (khóa cứng) nếu là chính chủ đang phụ trách, hoặc **`Đã có người nhận`** (nút xám trung tính, chạm nhẹ hiện toast `Ticket đã có người nhận — Đang được xử lý bởi <Tên đầy đủ>.` không bị cắt `...`).
+  * Bổ sung unit tests trong `test/features/ticket/ticket_gaps_v2_test.dart` (`99/99` Ticket tests PASS).
+- **[UI/TICKET-CARD & REALTIME] Tinh Chỉnh Thẻ Ticket & Đăng Ký Bus Hint Realtime (`PR #41`, `PR #42`)**:
+  * Tô điểm badge người phụ trách màu cam + icon `userCheck`, căn chỉnh lại bố cục Issue Card, màu mức độ ưu tiên và nút CTA trên Header (`PR #42`).
+  * Đăng ký channel bus hint phục vụ nhận tin nhắn realtime và bổ sung tài liệu sơ đồ (`PR #41`).
+- **[BACKEND/SYNC] Đồng Bộ GitLab Odoo 17 (`17.0` `431e8a6`) & Odoo 19 (`19.0` `d73810c`)**:
+  * Port đầy đủ `/api/v1/mobile/ticket/<id>/delete`, ưu tiên SQL `zalo_personal`, và kiểm tra `last_poll` TTL 5 phút cho trạng thái online sang `17.0` (`MR !129`).
+- **[TEST/AUDIT] Kiểm Định Phát Hành (`pubspec.yaml`, `docs/AUDIT_REPORT.md`)**:
+  * Nâng build number lên `2.9.42+211`.
+  * `flutter analyze --no-fatal-infos`: 0 errors, 0 warnings; `flutter test --exclude-tags=live-server`: **1.474/1.474 PASS**.
+
 ## [v2.9.42+210] — 2026-12-18 (Xóa Ticket Odoo 19 + Mobile, Tách UI/UX Ticket Cam & Timesheet Vuốt Lazy-Load)
 
 - **[FEAT/TICKET-DELETE] Bổ Sung Chức Năng Xóa Ticket Đồng Bộ Backend Odoo 19 & Frontend (`v_mobile_19/controllers/ticket.py`, `ticket_repository.dart`, `ticket_controller.dart`, `ticket_detail_screen.dart`)**:
