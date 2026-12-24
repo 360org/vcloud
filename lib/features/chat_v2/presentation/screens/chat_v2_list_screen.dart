@@ -36,6 +36,7 @@ class ChatV2ListScreen extends ConsumerStatefulWidget {
 
 class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
   String _searchQuery = '';
   List<ChatV2Channel> _searchResults = [];
@@ -82,10 +83,20 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
     return filter;
   }
 
+  void _dismissKeyboard() {
+    if (_searchFocusNode.hasFocus) {
+      _searchFocusNode.unfocus();
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
   void _clearSearch({bool collapse = false}) {
     _searchDebounceTimer?.cancel();
     _searchRequestSeq++;
     _searchController.clear();
+    if (collapse) {
+      _dismissKeyboard();
+    }
     setState(() {
       if (collapse) _isSearchExpanded = false;
       _searchQuery = '';
@@ -228,6 +239,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
   @override
   void dispose() {
     _searchDebounceTimer?.cancel();
+    _searchFocusNode.dispose();
     _searchController.dispose();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
@@ -316,9 +328,12 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
       title: 'Trò chuyện',
       showAppBar: false,
       floatingActionButton: null,
-      body: Container(
-        color: ChatV2Colors.surface(isDark),
-        child: Center(
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: _dismissKeyboard,
+        child: Container(
+          color: ChatV2Colors.surface(isDark),
+          child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 880),
             child: Column(
@@ -381,6 +396,11 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                 setState(() {
                                   _isSearchExpanded = true;
                                 });
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  if (mounted && _isSearchExpanded) {
+                                    _searchFocusNode.requestFocus();
+                                  }
+                                });
                               }
                             },
                             child: SizedBox(
@@ -418,7 +438,14 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                           color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(isTablet ? 12 : 10),
-                            onTap: isPortal ? _openCskhChat : () => context.push('/chat/new'),
+                            onTap: () {
+                              _dismissKeyboard();
+                              if (isPortal) {
+                                _openCskhChat();
+                              } else {
+                                context.push('/chat/new');
+                              }
+                            },
                             child: SizedBox(
                               width: ChatV2Spacing.minTouchTarget,
                               height: ChatV2Spacing.minTouchTarget,
@@ -468,8 +495,11 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                 ),
                                 child: TextField(
                                   controller: _searchController,
+                                  focusNode: _searchFocusNode,
                                   onChanged: _onSearchChanged,
-                                  autofocus: _isSearchExpanded && _searchQuery.isEmpty,
+                                  onTapOutside: (_) => _dismissKeyboard(),
+                                  onSubmitted: (_) => _dismissKeyboard(),
+                                  textInputAction: TextInputAction.search,
                                   textAlignVertical: TextAlignVertical.center,
                                   style: TextStyle(
                                     fontSize: 14,
@@ -1238,6 +1268,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                     listContent = ListView.separated(
                       controller: _scrollController,
                       physics: const AlwaysScrollableScrollPhysics(),
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       addRepaintBoundaries: true,
                       addAutomaticKeepAlives: false,
                       itemCount: entries.length,
@@ -1354,6 +1385,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
         ],
       ),
           ),
+        ),
         ),
       ),
     );
@@ -2053,6 +2085,7 @@ class _ChannelListItem extends ConsumerWidget {
                 : Colors.transparent),
         child: InkWell(
           onTap: () {
+            FocusManager.instance.primaryFocus?.unfocus();
             ref.read(chatV2ReadStateProvider.notifier).markChannelAsRead(channel.id);
             context.push('/chat/${channel.id}');
           },

@@ -152,6 +152,7 @@ class _ChatV2InboxTabState extends ConsumerState<ChatV2InboxTab> {
             .loadActiveTab(refresh: true);
       },
       child: ListView.separated(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
         itemCount: items.length + (tabType == ChatV2InboxTabType.inbox ? 1 : 0),
         separatorBuilder: (_, _) => const SizedBox(height: 10),

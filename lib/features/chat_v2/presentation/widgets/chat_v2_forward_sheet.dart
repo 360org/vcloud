@@ -218,6 +218,9 @@ class _ChatV2ForwardSheetState extends ConsumerState<ChatV2ForwardSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: TextField(
               controller: _searchController,
+              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
               onChanged: (val) {
                 setState(() {
                   _query = val.trim();
@@ -264,6 +267,7 @@ class _ChatV2ForwardSheetState extends ConsumerState<ChatV2ForwardSheet> {
                     ),
                   )
                 : ListView.separated(
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: filteredChannels.length,
                     separatorBuilder: (_, _) => const Divider(

@@ -77,6 +77,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
 
   bool _isSearching = false;
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   List<String> _matchedMessageIds = [];
   int _currentMatchIndex = 0;
   Timer? _searchDebounceTimer;
@@ -218,6 +219,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
     _scrollController.dispose();
     _inputController.dispose();
     _inputFocusNode.dispose();
+    _searchFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -363,6 +365,8 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
     _searchDebounceTimer?.cancel();
     _searchRequestSeq++;
     _searchController.clear();
+    _searchFocusNode.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _isSearching = false;
       _matchedMessageIds = [];
@@ -482,6 +486,8 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
   /// Đi LÊN (tin nhắn cũ hơn trong ListView reverse: true -> tăng index)
   void _olderSearchResult() {
     if (_matchedMessageIds.isEmpty) return;
+    _searchFocusNode.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _currentMatchIndex = (_currentMatchIndex + 1) % _matchedMessageIds.length;
     });
@@ -491,6 +497,8 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
   /// Đi XUỐNG (tin nhắn mới hơn trong ListView reverse: true -> giảm index)
   void _newerSearchResult() {
     if (_matchedMessageIds.isEmpty) return;
+    _searchFocusNode.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _currentMatchIndex =
           (_currentMatchIndex - 1 + _matchedMessageIds.length) %
@@ -544,7 +552,12 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
             Expanded(
               child: TextField(
                 controller: _searchController,
+                focusNode: _searchFocusNode,
                 autofocus: true,
+                onTapOutside: (_) {
+                  _searchFocusNode.unfocus();
+                  FocusManager.instance.primaryFocus?.unfocus();
+                },
                 style: TextStyle(fontSize: 14, color: textColor),
                 cursorColor: ChatV2Colors.accent(isDark),
                 textAlignVertical: TextAlignVertical.center,
@@ -565,6 +578,8 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                   filled: false,
                 ),
                 onSubmitted: (_) {
+                  _searchFocusNode.unfocus();
+                  FocusManager.instance.primaryFocus?.unfocus();
                   if (_matchedMessageIds.isNotEmpty) {
                     _olderSearchResult();
                   }
@@ -1962,6 +1977,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                             return ListView.builder(
                               controller: _scrollController,
                               reverse: true,
+                              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
                               itemCount: messages.length,
                               itemBuilder: (context, index) {
