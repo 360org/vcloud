@@ -435,7 +435,16 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
 
         final mergedSet = <String>{...localMatchedIds};
         for (final rm in remoteMsgs) {
-          mergedSet.add(rm.id);
+          // Lọc phòng thủ client-side để tương thích ngược với server chưa hỗ trợ ?search=
+          final rmCleaned = ChatV2Message.cleanHtml(rm.content);
+          final rmText = rmCleaned.isNotEmpty
+              ? rmCleaned
+              : ChatV2Message.cleanHtml(rm.rawBody ?? '');
+          final rmMatches = containsVietnameseQuery(rmText, clean) ||
+              rm.attachments.any((a) => containsVietnameseQuery(a.name, clean));
+          if (rmMatches) {
+            mergedSet.add(rm.id);
+          }
         }
 
         // Sắp xếp theo ID giảm dần (mới nhất ở index 0 -> cũ nhất ở cuối, khớp với ListView reverse: true)
