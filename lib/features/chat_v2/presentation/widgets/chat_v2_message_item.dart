@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/api/mobile_attachment_repository.dart';
 import '../../../../core/api/odoo_api_client.dart';
 import '../../../../core/utils/local_attachment_cache.dart';
+import '../../../../core/utils/vietnamese_text.dart';
 import '../../data/models/chat_v2_channel.dart';
 import '../../data/models/chat_v2_message.dart';
 import '../screens/chat_v2_image_viewer_screen.dart';
@@ -2163,7 +2164,7 @@ class ChatV2MessageItem extends StatelessWidget {
     final matches = urlRegex.allMatches(rawText);
     final hasSearch = searchQuery != null &&
         searchQuery!.trim().isNotEmpty &&
-        rawText.toLowerCase().contains(searchQuery!.trim().toLowerCase());
+        containsVietnameseQuery(rawText, searchQuery!);
 
     if (matches.isEmpty && !rawText.contains('@')) {
       if (!hasSearch) {
@@ -2268,24 +2269,21 @@ class ChatV2MessageItem extends StatelessWidget {
       return;
     }
 
-    final queryLower = query.toLowerCase();
-    final textLower = text.toLowerCase();
-    int start = 0;
-    int index = textLower.indexOf(queryLower, start);
-
-    if (index == -1) {
+    final ranges = findVietnameseMatchRanges(text, query);
+    if (ranges.isEmpty) {
       spans.add(TextSpan(text: text, style: baseStyle));
       return;
     }
 
-    while (index != -1) {
-      if (index > start) {
+    int start = 0;
+    for (final range in ranges) {
+      if (range.start > start) {
         spans.add(TextSpan(
-          text: text.substring(start, index),
+          text: text.substring(start, range.start),
           style: baseStyle,
         ));
       }
-      final matchedText = text.substring(index, index + query.length);
+      final matchedText = text.substring(range.start, range.end);
       spans.add(TextSpan(
         text: matchedText,
         style: baseStyle.copyWith(
@@ -2298,8 +2296,7 @@ class ChatV2MessageItem extends StatelessWidget {
               : const Color(0xFF0F172A),
         ),
       ));
-      start = index + query.length;
-      index = textLower.indexOf(queryLower, start);
+      start = range.end;
     }
 
     if (start < text.length) {

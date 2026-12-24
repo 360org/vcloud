@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 
 import '../../../../core/api/odoo_api_client.dart';
+import '../../../../core/utils/vietnamese_text.dart';
 import '../../application/chat_v2_channels_controller.dart';
 import '../../application/chat_v2_inbox_controller.dart';
 import '../../application/chat_v2_messages_controller.dart';
@@ -76,8 +77,11 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
 
   bool _isSearching = false;
   final TextEditingController _searchController = TextEditingController();
-  List<int> _matchedIndices = [];
+  List<String> _matchedMessageIds = [];
   int _currentMatchIndex = 0;
+  Timer? _searchDebounceTimer;
+  int _searchRequestSeq = 0;
+  bool _isSearchingRemote = false;
 
   @override
   void initState() {
@@ -208,6 +212,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
   @override
   void dispose() {
     _highlightTimer?.cancel();
+    _searchDebounceTimer?.cancel();
     _messageKeys.clear();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
@@ -277,7 +282,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
     }
   }
 
-  void _scrollToMessageKey(String targetId, int targetIndex) {
+  void _scrollToMessageKey(String targetId, int targetIndex, {int attempt = 0}) {
     final key = _messageKeys[targetId];
 
     if (key?.currentContext != null) {
@@ -288,10 +293,23 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
         duration: const Duration(milliseconds: 350),
         curve: Curves.easeInOutCubic,
       );
-    } else if (_scrollController.hasClients) {
-      // Trường hợp 2: Widget nằm ngoài cacheExtent -> Jump ước tính để ListView build widget, rồi ensureVisible
+      _triggerHighlight(targetId);
+      return;
+    }
+
+    if (_scrollController.hasClients) {
+      // Trường hợp 2: Widget nằm ngoài cacheExtent -> Ước lượng offset và lặp tối đa 3 lần cho tin ở xa / nhiều ảnh
       final maxScroll = _scrollController.position.maxScrollExtent;
-      final estimatedOffset = (targetIndex * 80.0).clamp(0.0, maxScroll);
+      final totalMessages =
+          ref.read(chatV2MessagesProvider(widget.channelId)).valueOrNull?.length ?? 1;
+      final ratio = totalMessages > 1 ? (targetIndex / (totalMessages - 1)) : 0.0;
+      final double estimatedOffset;
+      if (attempt == 0) {
+        estimatedOffset = (targetIndex * 96.0).clamp(0.0, maxScroll);
+      } else {
+        // Khi lần đầu jump bị hụt (do nhiều ảnh/tin dài), nội suy theo tỉ lệ toàn danh sách
+        estimatedOffset = (ratio * maxScroll).clamp(0.0, maxScroll);
+      }
       _scrollController.jumpTo(estimatedOffset);
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -304,8 +322,14 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
             duration: const Duration(milliseconds: 250),
             curve: Curves.easeInOutCubic,
           );
+          _triggerHighlight(targetId);
+        } else if (attempt < 2) {
+          _scrollToMessageKey(targetId, targetIndex, attempt: attempt + 1);
+        } else {
+          _triggerHighlight(targetId);
         }
       });
+      return;
     }
 
     _triggerHighlight(targetId);
@@ -335,50 +359,135 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
     }
   }
 
+  void _closeSearch() {
+    _searchDebounceTimer?.cancel();
+    _searchRequestSeq++;
+    _searchController.clear();
+    setState(() {
+      _isSearching = false;
+      _matchedMessageIds = [];
+      _currentMatchIndex = 0;
+      _isSearchingRemote = false;
+    });
+  }
+
   void _onSearchQueryChanged(String query, List<ChatV2Message> messages) {
-    final clean = query.trim().toLowerCase();
+    final clean = query.trim();
+    _searchDebounceTimer?.cancel();
+    final seq = ++_searchRequestSeq;
+
     if (clean.isEmpty) {
       setState(() {
-        _matchedIndices = [];
+        _matchedMessageIds = [];
         _currentMatchIndex = 0;
+        _isSearchingRemote = false;
       });
       return;
     }
 
-    final matches = <int>[];
-    for (var i = 0; i < messages.length; i++) {
-      final text = ChatV2Message.cleanHtml(messages[i].content).isNotEmpty
-          ? ChatV2Message.cleanHtml(messages[i].content)
-          : ChatV2Message.cleanHtml(messages[i].rawBody ?? '');
-      if (text.toLowerCase().contains(clean)) {
-        matches.add(i);
+    _searchDebounceTimer = Timer(const Duration(milliseconds: 200), () async {
+      if (!mounted || seq != _searchRequestSeq) return;
+
+      // 1. Tìm nhanh trong danh sách tin nhắn đã nạp vào RAM (hỗ trợ tiếng Việt không dấu + tên file đính kèm)
+      final latestMessages =
+          ref.read(chatV2MessagesProvider(widget.channelId)).valueOrNull ?? messages;
+      final localMatchedIds = <String>[];
+      for (final msg in latestMessages) {
+        final cleanedContent = ChatV2Message.cleanHtml(msg.content);
+        final text = cleanedContent.isNotEmpty
+            ? cleanedContent
+            : ChatV2Message.cleanHtml(msg.rawBody ?? '');
+        final contentMatches = containsVietnameseQuery(text, clean);
+        final attachmentMatches = !contentMatches &&
+            msg.attachments.any((a) => containsVietnameseQuery(a.name, clean));
+        if (contentMatches || attachmentMatches) {
+          localMatchedIds.add(msg.id);
+        }
       }
-    }
 
-    setState(() {
-      _matchedIndices = matches;
-      _currentMatchIndex = 0;
+      final shouldSearchServer = clean.length >= 2;
+      setState(() {
+        _matchedMessageIds = localMatchedIds;
+        _currentMatchIndex = 0;
+        _isSearchingRemote = shouldSearchServer;
+      });
+
+      if (localMatchedIds.isNotEmpty) {
+        _jumpToMessage(localMatchedIds[0]);
+      }
+
+      // 2. Tìm mở rộng trên Server để không bỏ sót tin nhắn cũ ngoài RAM
+      if (!shouldSearchServer) return;
+      try {
+        final currentUser = ref.read(authControllerProvider).valueOrNull;
+        final meta = currentUser?.userMetadata;
+        final partnerId = meta?['partner_id']?.toString() ??
+            meta?['partner']?['id']?.toString();
+        final remoteMsgs = await ref.read(chatV2RepositoryProvider).getMessages(
+              widget.channelId,
+              currentPartnerId: partnerId,
+              currentUserId: currentUser?.id,
+              limit: 50,
+              search: clean,
+            );
+
+        if (!mounted || seq != _searchRequestSeq) return;
+
+        final mergedSet = <String>{...localMatchedIds};
+        for (final rm in remoteMsgs) {
+          mergedSet.add(rm.id);
+        }
+
+        // Sắp xếp theo ID giảm dần (mới nhất ở index 0 -> cũ nhất ở cuối, khớp với ListView reverse: true)
+        final mergedIds = mergedSet.toList()
+          ..sort((a, b) {
+            final ai = int.tryParse(a) ?? 0;
+            final bi = int.tryParse(b) ?? 0;
+            return bi.compareTo(ai);
+          });
+
+        final hadLocal = localMatchedIds.isNotEmpty;
+        final currentId = (_matchedMessageIds.isNotEmpty &&
+                _currentMatchIndex < _matchedMessageIds.length)
+            ? _matchedMessageIds[_currentMatchIndex]
+            : null;
+        final preservedIdx =
+            currentId != null ? mergedIds.indexOf(currentId) : -1;
+
+        setState(() {
+          _matchedMessageIds = mergedIds;
+          _currentMatchIndex = preservedIdx >= 0 ? preservedIdx : 0;
+          _isSearchingRemote = false;
+        });
+
+        if (!hadLocal && mergedIds.isNotEmpty) {
+          _jumpToMessage(mergedIds[0]);
+        }
+      } catch (_) {
+        if (!mounted || seq != _searchRequestSeq) return;
+        setState(() => _isSearchingRemote = false);
+      }
     });
-
-    if (matches.isNotEmpty) {
-      _jumpToMessage(messages[matches[0]].id);
-    }
   }
 
-  void _nextSearchResult(List<ChatV2Message> messages) {
-    if (_matchedIndices.isEmpty) return;
+  /// Đi LÊN (tin nhắn cũ hơn trong ListView reverse: true -> tăng index)
+  void _olderSearchResult() {
+    if (_matchedMessageIds.isEmpty) return;
     setState(() {
-      _currentMatchIndex = (_currentMatchIndex + 1) % _matchedIndices.length;
+      _currentMatchIndex = (_currentMatchIndex + 1) % _matchedMessageIds.length;
     });
-    _jumpToMessage(messages[_matchedIndices[_currentMatchIndex]].id);
+    _jumpToMessage(_matchedMessageIds[_currentMatchIndex]);
   }
 
-  void _prevSearchResult(List<ChatV2Message> messages) {
-    if (_matchedIndices.isEmpty) return;
+  /// Đi XUỐNG (tin nhắn mới hơn trong ListView reverse: true -> giảm index)
+  void _newerSearchResult() {
+    if (_matchedMessageIds.isEmpty) return;
     setState(() {
-      _currentMatchIndex = (_currentMatchIndex - 1 + _matchedIndices.length) % _matchedIndices.length;
+      _currentMatchIndex =
+          (_currentMatchIndex - 1 + _matchedMessageIds.length) %
+              _matchedMessageIds.length;
     });
-    _jumpToMessage(messages[_matchedIndices[_currentMatchIndex]].id);
+    _jumpToMessage(_matchedMessageIds[_currentMatchIndex]);
   }
 
   PreferredSizeWidget _buildSearchAppBar(
@@ -387,7 +496,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
     bool isDark,
   ) {
     final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final totalMatches = _matchedIndices.length;
+    final totalMatches = _matchedMessageIds.length;
     final currentIndex = totalMatches > 0 ? _currentMatchIndex + 1 : 0;
 
     return AppBar(
@@ -400,14 +509,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
       leading: IconButton(
         icon: const Icon(LucideIcons.arrowLeft, size: 22),
         color: textColor,
-        onPressed: () {
-          setState(() {
-            _isSearching = false;
-            _searchController.clear();
-            _matchedIndices = [];
-            _currentMatchIndex = 0;
-          });
-        },
+        onPressed: _closeSearch,
         tooltip: 'Đóng tìm kiếm',
       ),
       titleSpacing: 0,
@@ -454,14 +556,26 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                   filled: false,
                 ),
                 onSubmitted: (_) {
-                  if (_matchedIndices.isNotEmpty) {
-                    _nextSearchResult(messages);
+                  if (_matchedMessageIds.isNotEmpty) {
+                    _olderSearchResult();
                   }
                 },
                 onChanged: (val) => _onSearchQueryChanged(val, messages),
               ),
             ),
-            if (_searchController.text.isNotEmpty)
+            if (_isSearchingRemote)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: ChatV2Colors.accent(isDark),
+                  ),
+                ),
+              )
+            else if (_searchController.text.isNotEmpty)
               IconButton(
                 constraints: const BoxConstraints(
                   minWidth: ChatV2Spacing.minTouchTarget,
@@ -503,7 +617,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
               ),
             ),
           )
-        else if (_searchController.text.trim().isNotEmpty)
+        else if (_searchController.text.trim().isNotEmpty && !_isSearchingRemote)
           Center(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -534,8 +648,8 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
           color: totalMatches > 0
               ? textColor
               : (isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
-          onPressed: totalMatches > 0 ? () => _prevSearchResult(messages) : null,
-          tooltip: 'Kết quả trước',
+          onPressed: totalMatches > 0 ? _olderSearchResult : null,
+          tooltip: 'Kết quả cũ hơn',
         ),
         IconButton(
           visualDensity: VisualDensity.compact,
@@ -548,8 +662,8 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
           color: totalMatches > 0
               ? textColor
               : (isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
-          onPressed: totalMatches > 0 ? () => _nextSearchResult(messages) : null,
-          tooltip: 'Kết quả tiếp theo',
+          onPressed: totalMatches > 0 ? _newerSearchResult : null,
+          tooltip: 'Kết quả mới hơn',
         ),
         const SizedBox(width: 4),
       ],
@@ -1257,12 +1371,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (_isSearching) {
-          setState(() {
-            _isSearching = false;
-            _searchController.clear();
-            _matchedIndices = [];
-            _currentMatchIndex = 0;
-          });
+          _closeSearch();
           return;
         }
         ensureRetainedInCache();
@@ -1892,8 +2001,9 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                                     isHighlighted: message.id == _highlightedMessageId,
                                     searchQuery: _isSearching ? _searchController.text.trim() : null,
                                     isSearchActiveMatch: _isSearching &&
-                                        _matchedIndices.isNotEmpty &&
-                                        _matchedIndices[_currentMatchIndex] == index,
+                                        _matchedMessageIds.isNotEmpty &&
+                                        _currentMatchIndex < _matchedMessageIds.length &&
+                                        _matchedMessageIds[_currentMatchIndex] == message.id,
                                     isCskhPortal: isPortal && (isCskhGroup || isLivechat),
                                     onAvatarTap: () {
                                       if (isPortal && (isCskhGroup || isLivechat)) return;

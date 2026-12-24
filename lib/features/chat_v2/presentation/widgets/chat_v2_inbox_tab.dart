@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 
 import '../../../../core/utils/date_format.dart';
+import '../../../../core/utils/vietnamese_text.dart';
 import '../../../../shared/widgets/app_scaffold.dart';
 import '../../application/chat_v2_inbox_controller.dart';
 import '../../domain/models/chat_v2_inbox_item.dart';
@@ -13,9 +14,11 @@ class ChatV2InboxTab extends ConsumerStatefulWidget {
   const ChatV2InboxTab({
     super.key,
     required this.tabType,
+    this.searchQuery = '',
   });
 
   final ChatV2InboxTabType tabType;
+  final String searchQuery;
 
   @override
   ConsumerState<ChatV2InboxTab> createState() => _ChatV2InboxTabState();
@@ -60,13 +63,24 @@ class _ChatV2InboxTabState extends ConsumerState<ChatV2InboxTab> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tabType = widget.tabType;
 
-    final items = switch (tabType) {
+    final rawItems = switch (tabType) {
       ChatV2InboxTabType.inbox => inboxState.inboxItems,
       ChatV2InboxTabType.starred => inboxState.starredItems,
       ChatV2InboxTabType.history => inboxState.historyItems,
     };
 
-    if (inboxState.isLoading && items.isEmpty) {
+    final query = widget.searchQuery.trim();
+    final items = query.isEmpty
+        ? rawItems
+        : rawItems.where((item) {
+            return containsVietnameseQuery(item.subject, query) ||
+                containsVietnameseQuery(item.recordName, query) ||
+                containsVietnameseQuery(item.body, query) ||
+                containsVietnameseQuery(item.authorName, query) ||
+                item.attachments.any((a) => containsVietnameseQuery(a.name, query));
+          }).toList();
+
+    if (inboxState.isLoading && rawItems.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 32),
@@ -95,11 +109,38 @@ class _ChatV2InboxTabState extends ConsumerState<ChatV2InboxTab> {
       );
     }
 
-    if (inboxState.error != null && items.isEmpty) {
+    if (inboxState.error != null && rawItems.isEmpty) {
       return _buildErrorState(context, ref, isDark, inboxState.error!);
     }
 
     if (items.isEmpty) {
+      if (query.isNotEmpty) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  LucideIcons.searchX,
+                  size: 36,
+                  color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Không tìm thấy thư nào khớp "$query"',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return _buildEmptyState(context, isDark);
     }
 

@@ -335,6 +335,7 @@ class ChatV2Repository {
     String? currentUserId,
     int limit = 35,
     String? beforeId,
+    String? search,
   }) async {
     final cid = int.tryParse(channelId);
     if (cid == null || cid <= 0) return const [];
@@ -343,6 +344,9 @@ class ChatV2Repository {
     final queryParams = <String, dynamic>{'limit': limit.toString()};
     if (beforeId != null && beforeId.isNotEmpty) {
       queryParams['before_id'] = beforeId;
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      queryParams['search'] = search.trim();
     }
 
     try {

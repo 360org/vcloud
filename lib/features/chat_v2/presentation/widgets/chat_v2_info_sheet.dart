@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/api/odoo_api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/local_attachment_cache.dart';
+import '../../../../core/utils/vietnamese_text.dart';
 import '../../../../shared/models/profile.dart';
 import '../../../../shared/widgets/app_scaffold.dart';
 import '../../../../shared/widgets/app_toast.dart';
@@ -3591,16 +3592,19 @@ class _AddGroupMemberBottomSheetState
                   }).toList();
 
                   final rawQ = _searchQuery.trim();
-                  final searchQ = rawQ.startsWith('@') ? rawQ.substring(1).trim().toLowerCase() : rawQ.toLowerCase();
+                  final searchQ = rawQ.startsWith('@') ? rawQ.substring(1).trim() : rawQ;
                   final filtered = searchQ.isEmpty
                       ? availableUsers
                       : availableUsers.where((u) {
-                          final nameMatch = u.displayName.toLowerCase().contains(searchQ);
+                          final nameMatch = containsVietnameseQuery(u.displayName, searchQ);
                           final emailUser = u.email.contains('@')
-                              ? u.email.split('@').first.toLowerCase()
-                              : u.email.toLowerCase();
-                          final emailMatch = emailUser.contains(searchQ);
-                          final roleMatch = (u.isPortal ? 'khách hàng portal' : 'nội bộ nhân viên').contains(searchQ);
+                              ? u.email.split('@').first
+                              : u.email;
+                          final emailMatch = containsVietnameseQuery(emailUser, searchQ);
+                          final roleMatch = containsVietnameseQuery(
+                            u.isPortal ? 'khách hàng portal' : 'nội bộ nhân viên',
+                            searchQ,
+                          );
                           return nameMatch || emailMatch || roleMatch;
                         }).toList();
 

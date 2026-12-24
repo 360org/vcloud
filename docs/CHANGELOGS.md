@@ -2,6 +2,24 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
+## [v2.9.43+212] — 2026-12-24 (Sửa Lỗi & Tối Ưu Toàn Diện Tính Năng Tìm Kiếm Trong Chat)
+
+- **[FIX/CHAT-SEARCH] Tối Ưu & Sửa Lỗi Tìm Kiếm Danh Sách Hội Thoại & Hộp Thư (`vietnamese_text.dart`, `chat_v2_list_screen.dart`, `chat_v2_inbox_tab.dart`)**:
+  * Tạo tiện ích dùng chung `lib/core/utils/vietnamese_text.dart` chuẩn hóa bỏ dấu tiếng Việt (kể cả `đ/Đ`) và ánh xạ vị trí highlight `findVietnameseMatchRanges`.
+  * Sửa lỗi race condition bằng `_searchRequestSeq`, xóa sạch `_searchResults` khi đổi/xóa từ khóa, thêm trạng thái loading `_isSearchingRemote`, chạy song song `Future.wait` để giảm 50% độ trễ tìm kiếm server.
+  * Áp dụng đồng thời `_searchQuery` + `_selectedFilterKey`, chặn `loadMore()` danh sách gốc khi đang search, và kết nối thanh tìm kiếm với Tab **Hộp thư Odoo** (`ChatV2InboxTab`).
+- **[FIX/CHAT-ROOM-SEARCH] Sửa Lỗi Tìm Kiếm Tin Nhắn Trong Phòng Chat (`chat_v2_detail_screen.dart`, `chat_v2_message_item.dart`, `chat_v2_repository.dart`)**:
+  * Đổi `_matchedIndices` (`List<int>`) sang `_matchedMessageIds` (`List<String>`) để loại bỏ nguy cơ crash `RangeError` khi có tin nhắn realtime.
+  * Đảo đúng chiều nút mũi tên Lên (`chevronUp` -> tin cũ hơn) / Xuống (`chevronDown` -> tin mới hơn) khớp `ListView(reverse: true)`.
+  * Thêm debounce 200ms, tối ưu `cleanHtml`, hỗ trợ tìm tiếng Việt không dấu, highlight không dấu, tìm theo tên file đính kèm và tích hợp server search (`/messages?search=...`) cho tin nhắn cũ ngoài RAM.
+  * Cải thiện `_scrollToMessageKey` nội suy tối đa 3 lần cho tin ở xa.
+- **[IMPROVE/CHAT-SEARCH] Đồng Bộ Tìm Kiếm Không Dấu Cho Màn Hình Phụ (`chat_v2_forward_sheet.dart`, `new_chat_screen.dart`, `chat_v2_info_sheet.dart`)**:
+  * Áp dụng `containsVietnameseQuery` cho Chuyển tiếp tin nhắn (kèm nút xóa `X` & `getCleanName`), Tạo chat mới / Tạo nhóm, và Thêm thành viên.
+- **[BACKEND/ODOO] Nâng Cấp Tìm Kiếm Server Odoo 17 & 19 (`v_mobile_17/controllers/chat.py`, `v_mobile_19/controllers/chat.py`)**:
+  * Thêm `_has_pg_unaccent(env)` (cache theo `dbname`, fallback an toàn `ILIKE`), mở rộng `list_channels(search=...)` tìm cả tên kênh và tên thành viên/đối tác, và bổ sung tham số `search` cho `/api/v1/mobile/chat/channels/<id>/messages`.
+- **[TEST] Bổ Sung Unit Tests (`test/chat_v2_search_test.dart`)**:
+  * `flutter analyze`: 0 errors, 0 warnings; `flutter test`: 26/26 PASS.
+
 ## [v2.9.43+212] — 2026-12-23 (Bảo Toàn Tab Kênh Chat Khi Pull-to-Refresh, Khóa Nút Đã Nhận Ticket, Realtime Bus Hint & Polish Thẻ Ticket)
 
 - **[FIX/CHAT-V2] Bảo Toàn Danh Sách Kênh Theo Tab Đang Chọn Khi Kéo Làm Mới (`chat_v2_channels_controller.dart`, `chat_v2_list_screen.dart`, `PR #43`)**:

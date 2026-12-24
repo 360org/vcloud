@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 
 import '../../../core/error/failure.dart';
+import '../../../core/utils/vietnamese_text.dart';
 import '../../../shared/models/profile.dart';
 import '../../../shared/widgets/app_scaffold.dart';
 import '../../../shared/widgets/error_view.dart';
@@ -363,13 +364,16 @@ class _DirectChatListState extends State<_DirectChatList> {
     return widget.users.when(
       data: (list) {
         final rawQ = _query.trim();
-        final searchQ = rawQ.startsWith('@') ? rawQ.substring(1).trim().toLowerCase() : rawQ.toLowerCase();
+        final searchQ = rawQ.startsWith('@') ? rawQ.substring(1).trim() : rawQ;
         final filtered = searchQ.isEmpty
             ? list
             : list.where((p) {
-                final nameMatch = p.displayName.toLowerCase().contains(searchQ);
-                final emailMatch = p.email.toLowerCase().contains(searchQ);
-                final roleMatch = (p.isPortal ? 'khách hàng portal' : 'nội bộ nhân viên').contains(searchQ);
+                final nameMatch = containsVietnameseQuery(p.displayName, searchQ);
+                final emailMatch = containsVietnameseQuery(p.email, searchQ);
+                final roleMatch = containsVietnameseQuery(
+                  p.isPortal ? 'khách hàng portal' : 'nội bộ nhân viên',
+                  searchQ,
+                );
                 return nameMatch || emailMatch || roleMatch;
               }).toList();
 
@@ -596,15 +600,18 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
         }).toList();
 
         final rawQ = _query.trim();
-        final searchQ = rawQ.startsWith('@') ? rawQ.substring(1).trim().toLowerCase() : rawQ.toLowerCase();
+        final searchQ = rawQ.startsWith('@') ? rawQ.substring(1).trim() : rawQ;
         final filtered = searchQ.isEmpty
             ? list
             : list
                   .where(
                     (p) {
-                      final nameMatch = p.displayName.toLowerCase().contains(searchQ);
-                      final emailMatch = p.email.toLowerCase().contains(searchQ);
-                      final roleMatch = (p.isPortal ? 'khách hàng portal' : 'nội bộ nhân viên').contains(searchQ);
+                      final nameMatch = containsVietnameseQuery(p.displayName, searchQ);
+                      final emailMatch = containsVietnameseQuery(p.email, searchQ);
+                      final roleMatch = containsVietnameseQuery(
+                        p.isPortal ? 'khách hàng portal' : 'nội bộ nhân viên',
+                        searchQ,
+                      );
                       return nameMatch || emailMatch || roleMatch;
                     },
                   )

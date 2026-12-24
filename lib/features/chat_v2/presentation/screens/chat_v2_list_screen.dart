@@ -9,6 +9,7 @@ import '../../../../core/api/odoo_api_client.dart';
 import '../../data/chat_v2_repository.dart';
 
 import '../../../../core/utils/date_format.dart';
+import '../../../../core/utils/vietnamese_text.dart';
 import '../../../../shared/widgets/app_scaffold.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../application/chat_v2_channels_controller.dart';
@@ -24,32 +25,6 @@ import '../widgets/chat_v2_mute_duration_sheet.dart';
 import '../widgets/chat_v2_sync_status_banner.dart';
 import '../../../livechat/presentation/widgets/livechat_selection_bottom_sheet.dart';
 
-String _stripVietnameseDiacritics(String str) {
-  const vietnameseMap = {
-    'a': 'áàảãạăắằẳẵặâấầẩẫậ',
-    'A': 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬ',
-    'd': 'đ',
-    'D': 'Đ',
-    'e': 'éèẻẽẹêếềểễệ',
-    'E': 'ÉÈẺẼẸÊẾỀỂỄỆ',
-    'i': 'íìỉĩị',
-    'I': 'ÍÌỈĨỊ',
-    'o': 'óòỏõọôốồổỗộơớờởỡợ',
-    'O': 'ÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢ',
-    'u': 'úùủũụưứừửữự',
-    'U': 'ÚÙỦŨỤƯỨỪỬỮỰ',
-    'y': 'ýỳỷỹỵ',
-    'Y': 'ÝỲỶỸỴ',
-  };
-  var result = str;
-  vietnameseMap.forEach((nonAccent, accents) {
-    for (int i = 0; i < accents.length; i++) {
-      result = result.replaceAll(accents[i], nonAccent);
-    }
-  });
-  return result;
-}
-
 class ChatV2ListScreen extends ConsumerStatefulWidget {
   const ChatV2ListScreen({super.key, this.initialFilter});
 
@@ -64,6 +39,8 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
   final ScrollController _scrollController = ScrollController();
   String _searchQuery = '';
   List<ChatV2Channel> _searchResults = [];
+  int _searchRequestSeq = 0;
+  bool _isSearchingRemote = false;
   int _activeMainTab = 0; // 0: 💬 Hội thoại, 1: 📥 Hộp thư Odoo
   String? _selectedFilterKey; // null: Mặc định (Tất cả), 'unread': Chưa đọc, dynamic: 'chat', 'channel', 'zalo_oa', 'zalo', 'livechat'...
   Timer? _searchDebounceTimer;
@@ -105,58 +82,108 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
     return filter;
   }
 
+  void _clearSearch({bool collapse = false}) {
+    _searchDebounceTimer?.cancel();
+    _searchRequestSeq++;
+    _searchController.clear();
+    setState(() {
+      if (collapse) _isSearchExpanded = false;
+      _searchQuery = '';
+      _searchResults = [];
+      _isSearchingRemote = false;
+    });
+  }
+
   void _onSearchChanged(String val) {
     final query = val.trim();
-    setState(() => _searchQuery = query);
-
     _searchDebounceTimer?.cancel();
-    if (query.isNotEmpty) {
-      _searchDebounceTimer = Timer(const Duration(milliseconds: 300), () async {
-        try {
-          final queryNorm = _stripVietnameseDiacritics(query);
-          final searchQueries = <String>{query};
-          if (queryNorm != query) {
-            searchQueries.add(queryNorm);
-          }
+    final seq = ++_searchRequestSeq;
 
-          final allResults = <ChatV2Channel>[];
-          final seenIds = <String>{};
-          for (final q in searchQueries) {
-            final res = await ref.read(chatV2RepositoryProvider).getChannels(
-                  search: q,
-                  limit: 50,
-                );
-            for (final ch in res) {
-              if (seenIds.add(ch.id)) {
-                allResults.add(ch);
-              }
-            }
-          }
-
-          if (mounted && allResults.isNotEmpty) {
-            _searchResults = allResults;
-            final currentUser = ref.read(authControllerProvider).valueOrNull;
-            final meta = currentUser?.userMetadata;
-            final currentUserName = (meta?['name'] ??
-                    meta?['display_name'] ??
-                    meta?['partner_name'] ??
-                    meta?['partner']?['name']) as String?;
-            for (final c in allResults) {
-              if (c.isInternalDirect(currentUserName) || c.channelType == 'chat') {
-                ChatV2ChannelLocalCache.pinDirectChannel(c);
-              }
-            }
-            final current = List<ChatV2Channel>.from(ChatV2ChannelLocalCache.cached);
-            final existingIds = current.map((c) => c.id).toSet();
-            final toAdd = allResults.where((c) => !existingIds.contains(c.id)).toList();
-            if (toAdd.isNotEmpty) {
-              ChatV2ChannelLocalCache.set([...current, ...toAdd]);
-            }
-            setState(() {});
-          }
-        } catch (_) {}
+    if (query.isEmpty) {
+      setState(() {
+        _searchQuery = '';
+        _searchResults = [];
+        _isSearchingRemote = false;
       });
+      return;
     }
+
+    // Tab Hộp thư Odoo: lọc trực tiếp trên inbox items, không gọi API getChannels lãng phí
+    if (_activeMainTab == 1) {
+      setState(() {
+        _searchQuery = query;
+        _isSearchingRemote = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _searchQuery = query;
+      _isSearchingRemote = true;
+    });
+
+    _searchDebounceTimer = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final queryNorm = stripVietnameseDiacritics(query);
+        final searchQueries = <String>{query};
+        if (queryNorm != query) {
+          searchQueries.add(queryNorm);
+        }
+
+        final repo = ref.read(chatV2RepositoryProvider);
+        final activeFilter = _selectedFilterKey;
+        // Chạy song song các biến thể từ khóa để tương thích ngược server chưa bật unaccent mà không tăng gấp đôi độ trễ
+        final batches = await Future.wait(
+          searchQueries.map(
+            (q) => repo.getChannels(
+              search: q,
+              filter: activeFilter,
+              limit: 50,
+            ),
+          ),
+        );
+
+        if (!mounted || seq != _searchRequestSeq) return;
+
+        final allResults = <ChatV2Channel>[];
+        final seenIds = <String>{};
+        for (final res in batches) {
+          for (final ch in res) {
+            if (seenIds.add(ch.id)) {
+              allResults.add(ch);
+            }
+          }
+        }
+
+        _searchResults = allResults;
+        _isSearchingRemote = false;
+        if (allResults.isNotEmpty) {
+          final currentUser = ref.read(authControllerProvider).valueOrNull;
+          final meta = currentUser?.userMetadata;
+          final currentUserName = (meta?['name'] ??
+                  meta?['display_name'] ??
+                  meta?['partner_name'] ??
+                  meta?['partner']?['name']) as String?;
+          for (final c in allResults) {
+            if (c.isInternalDirect(currentUserName) || c.channelType == 'chat') {
+              ChatV2ChannelLocalCache.pinDirectChannel(c);
+            }
+          }
+          final current = List<ChatV2Channel>.from(ChatV2ChannelLocalCache.cached);
+          final existingIds = current.map((c) => c.id).toSet();
+          final toAdd = allResults.where((c) => !existingIds.contains(c.id)).toList();
+          if (toAdd.isNotEmpty) {
+            ChatV2ChannelLocalCache.set([...current, ...toAdd]);
+          }
+        }
+        setState(() {});
+      } catch (_) {
+        if (!mounted || seq != _searchRequestSeq) return;
+        setState(() {
+          _isSearchingRemote = false;
+        });
+      }
+    });
   }
 
   @override
@@ -209,6 +236,8 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
+    // Không gọi loadMore danh sách gốc khi đang ở chế độ tìm kiếm
+    if (_searchQuery.isNotEmpty) return;
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 300) {
       if (_selectedFilterKey == 'unread') {
@@ -346,16 +375,13 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(isTablet ? 12 : 10),
                             onTap: () {
-                              setState(() {
-                                if (_isSearchExpanded) {
-                                  _isSearchExpanded = false;
-                                  _searchController.clear();
-                                  _searchQuery = '';
-                                  _searchResults = [];
-                                } else {
+                              if (_isSearchExpanded) {
+                                _clearSearch(collapse: true);
+                              } else {
+                                setState(() {
                                   _isSearchExpanded = true;
-                                }
-                              });
+                                });
+                              }
                             },
                             child: SizedBox(
                               width: ChatV2Spacing.minTouchTarget,
@@ -451,7 +477,9 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                   ),
                                   decoration: InputDecoration(
                                     isDense: true,
-                                    hintText: 'Tìm kiếm cuộc trò chuyện...',
+                                    hintText: _activeMainTab == 1
+                                        ? 'Tìm kiếm trong hộp thư...'
+                                        : 'Tìm kiếm cuộc trò chuyện...',
                                     hintStyle: TextStyle(
                                       fontSize: 13.5,
                                       color: isDark
@@ -469,21 +497,27 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                       minWidth: 38,
                                       minHeight: 40,
                                     ),
-                                    suffixIcon: _searchQuery.isNotEmpty
-                                        ? IconButton(
-                                            icon: const Icon(LucideIcons.x, size: 15),
-                                            color: isDark
-                                                ? Colors.white54
-                                                : const Color(0xFF94A3B8),
-                                            onPressed: () {
-                                              _searchController.clear();
-                                              setState(() {
-                                                _searchQuery = '';
-                                                _searchResults = [];
-                                              });
-                                            },
+                                    suffixIcon: _isSearchingRemote
+                                        ? Padding(
+                                            padding: const EdgeInsets.all(11),
+                                            child: SizedBox(
+                                              width: 14,
+                                              height: 14,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: ChatV2Colors.accent(isDark),
+                                              ),
+                                            ),
                                           )
-                                        : null,
+                                        : (_searchQuery.isNotEmpty
+                                            ? IconButton(
+                                                icon: const Icon(LucideIcons.x, size: 15),
+                                                color: isDark
+                                                    ? Colors.white54
+                                                    : const Color(0xFF94A3B8),
+                                                onPressed: () => _clearSearch(),
+                                              )
+                                            : null),
                                     suffixIconConstraints: const BoxConstraints(
                                       minWidth: 34,
                                       minHeight: 40,
@@ -773,6 +807,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
             Expanded(
               child: ChatV2InboxTab(
                 tabType: inboxState.activeTab,
+                searchQuery: _searchQuery,
               ),
             )
           else
@@ -947,25 +982,19 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                     final cleanName = c.getCleanName(currentUserName, isPortal: isPortal);
 
                     if (_searchQuery.isNotEmpty) {
-                      final qRaw = _searchQuery.replaceAll('#', '').trim().toLowerCase();
-                      final qNorm = _stripVietnameseDiacritics(qRaw);
-
-                      bool matches(String text) {
-                        final tLower = text.toLowerCase();
-                        if (tLower.contains(qRaw)) return true;
-                        return _stripVietnameseDiacritics(tLower).contains(qNorm);
-                      }
-
-                      final matchCleanName = matches(cleanName.replaceAll('#', ''));
-                      final matchRawName = matches(c.displayName.replaceAll('#', ''));
-                      final matchMsg = matches(c.lastMessage ?? '');
-                      final matchMembers = c.memberNames.any((m) => matches(m));
-                      final matchDirect = matches(c.directPartnerName ?? '');
+                      final qRaw = _searchQuery.replaceAll('#', '').trim();
+                      final matchCleanName = containsVietnameseQuery(cleanName.replaceAll('#', ''), qRaw);
+                      final matchRawName = containsVietnameseQuery(c.displayName.replaceAll('#', ''), qRaw);
+                      final matchMsg = containsVietnameseQuery(c.lastMessage ?? '', qRaw);
+                      final matchMembers = c.memberNames.any((m) => containsVietnameseQuery(m, qRaw));
+                      final matchDirect = containsVietnameseQuery(c.directPartnerName ?? '', qRaw);
 
                       if (!matchCleanName && !matchRawName && !matchMsg && !matchMembers && !matchDirect) {
                         return false;
                       }
-                    } else if (_selectedFilterKey != null) {
+                    }
+
+                    if (_selectedFilterKey != null) {
                       if (_selectedFilterKey == 'unread') {
                         // 'unread': Chưa đọc
                         final cachedMsgs = ChatV2MessageLocalCache.get(c.id);
@@ -1036,7 +1065,30 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                   });
 
                   final Widget listContent;
-                  if (filtered.isEmpty &&
+                  if (filtered.isEmpty && _searchQuery.isNotEmpty && _isSearchingRemote) {
+                    listContent = ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                            height: MediaQuery.of(context).size.height * 0.22),
+                        Center(
+                          child: CircularProgressIndicator(
+                            color: ChatV2Colors.accent(isDark),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Đang tìm kiếm cuộc trò chuyện...',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    );
+                  } else if (filtered.isEmpty &&
                       _selectedFilterKey == 'unread' &&
                       _isFetchingUnread &&
                       _searchQuery.isEmpty) {
@@ -1120,10 +1172,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                           const SizedBox(height: 8),
                           Center(
                             child: TextButton(
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
+                              onPressed: () => _clearSearch(),
                               child: Text(
                                 'Xóa tìm kiếm',
                                 style: TextStyle(color: ChatV2Colors.accent(isDark)),

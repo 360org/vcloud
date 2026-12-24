@@ -4,6 +4,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 
 import '../../../../core/api/odoo_api_client.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/vietnamese_text.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../application/chat_v2_channels_controller.dart';
 import '../../application/chat_v2_messages_controller.dart';
@@ -118,13 +119,24 @@ class _ChatV2ForwardSheetState extends ConsumerState<ChatV2ForwardSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final channelsAsync = ref.watch(chatV2ChannelsProvider);
+    final currentUser = ref.watch(authControllerProvider).valueOrNull;
+    final meta = currentUser?.userMetadata;
+    final currentUserName = (meta?['name'] ??
+            meta?['display_name'] ??
+            meta?['partner_name'] ??
+            meta?['partner']?['name']) as String?;
+    final isPortal = currentUser?.isPortal == true;
     final allChannels = channelsAsync.valueOrNull ?? ChatV2ChannelLocalCache.cached;
 
     final filteredChannels = allChannels.where((c) {
       if (c.id == widget.message.channelId) return false;
+      if (c.channelType == 'ai_chat' || c.effectiveCategory == 'ai_chat') return false;
       if (_query.isEmpty) return true;
-      final name = c.name.toLowerCase();
-      return name.contains(_query.toLowerCase());
+      final cleanName = c.getCleanName(currentUserName, isPortal: isPortal);
+      return containsVietnameseQuery(cleanName, _query) ||
+          containsVietnameseQuery(c.displayName, _query) ||
+          containsVietnameseQuery(c.directPartnerName ?? '', _query) ||
+          c.memberNames.any((m) => containsVietnameseQuery(m, _query));
     }).toList();
 
     return Container(
@@ -218,6 +230,15 @@ class _ChatV2ForwardSheetState extends ConsumerState<ChatV2ForwardSheet> {
                   color: isDark ? Colors.white38 : Colors.black38,
                 ),
                 prefixIcon: const Icon(LucideIcons.search, size: 18),
+                suffixIcon: _query.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(LucideIcons.x, size: 16),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                      )
+                    : null,
                 filled: true,
                 fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
