@@ -29,7 +29,7 @@ void main() {
       ChatV2AttachmentImage.clearImageCache();
     });
 
-    test('P0-1: OdooBusService.buildWsUrl nhận diện cổng 1910 (vuahethong_1212) là Odoo 19.0-2', () {
+    test('P0-1: OdooBusService.buildWsUrl map cổng 1910 sang gevent 1912 và nhận diện Odoo 19.0-2', () {
       final session = OdooSession(
         accessToken: 'tok_1910',
         uid: 3514,
@@ -42,7 +42,7 @@ void main() {
         baseUrl: 'http://192.168.1.100:1910',
         session: session,
       );
-      expect(url, contains('ws://192.168.1.100:1910/websocket'));
+      expect(url, contains('ws://192.168.1.100:1912/websocket'));
       expect(url, contains('db=vuahethong_1212'));
       expect(url, contains('version=19.0-2'));
     });

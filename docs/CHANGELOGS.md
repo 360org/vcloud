@@ -5,7 +5,7 @@ Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend*
 ## [v2.9.43+212] — 2026-12-28 (Audit Chat V2: Fix Realtime/Unread Không Cần Vuốt, Tối Ưu Cache LRU & Polish Unslop)
 
 - **[FIX/CHAT-REALTIME] Khắc Phục Tin Mới & Tin Chưa Đọc Chỉ Hiện Khi Pull-to-Refresh (`odoo_bus_service.dart`, `chat_v2_channels_controller.dart`, `chat_v2_read_state_controller.dart`, `chat_v2_list_screen.dart`, `chat_v2_detail_screen.dart`, `app.dart`)**:
-  * `OdooBusService`: nhận diện cổng LAN `1910` (`vuahethong_1212`) là Odoo `19.0-2`, bỏ giới hạn dừng reconnect vĩnh viễn sau 5 lần (exponential backoff trần `30s`), lưu `_lastNotificationId` thay vì hardcode `'last': 0`, và thêm `subscribeChannels(ids, maxChannels: 50)` cho màn danh sách.
+  * `OdooBusService`: map cổng LAN `1910 -> 1912` (gevent WebSocket `tan_v19_prod1212_odoo`), nhận diện `vuahethong_1212` là Odoo `19.0-2`, bỏ giới hạn dừng reconnect vĩnh viễn sau 5 lần (exponential backoff trần `30s`), lưu `_lastNotificationId` thay vì hardcode `'last': 0`, và thêm `subscribeChannels(ids, maxChannels: 50)` cho màn danh sách.
   * `ChatV2ChannelsNotifier`: tự động gọi nền `fetchUnreadChannels(force: true)` khi `meta.maxMessageId` tăng hoặc `meta.unreadChannelsCount` thay đổi (kéo cả kênh chưa đọc nằm ngoài top-20 của `strict_limit=1`), thêm `_pendingTrailingRefresh` chống drop bus hint đang in-flight, và subscribe tối đa 50 kênh hiển thị lên Bus.
   * `ChatV2ReadStateNotifier`: bổ sung `lastMessageDate` server-anchored cho `markChannelAsRead(...)` để triệt tiêu lệch đồng hồ thiết bị vs server; giữ an toàn khi `markChannelAsUnread` thiếu timestamp.
   * Chỉ tạm dừng polling ở `paused`/`detached` (không ngắt khi `inactive` tạm thời).

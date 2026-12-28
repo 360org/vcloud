@@ -61,6 +61,8 @@ class OdooBusService {
     if (wsPort != null && wsPort != 80 && wsPort != 443) {
       if (wsPort == 1900) {
         wsPort = 1972;
+      } else if (wsPort == 1910) {
+        wsPort = 1912;
       } else if (wsPort == 1700) {
         wsPort = 1772;
       } else if (wsPort >= 1400 && wsPort <= 1900 && wsPort % 100 == 0) {
