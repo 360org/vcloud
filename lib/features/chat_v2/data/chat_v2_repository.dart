@@ -143,9 +143,25 @@ class ChatV2Repository {
   static final Set<String> _resolvedAttachmentMsgIds = <String>{};
   static final Set<String> _resolvedParentMsgIds = <String>{};
   static final Map<String, List<ChatV2Attachment>> _cachedAttachmentsByMsgId = <String, List<ChatV2Attachment>>{};
+  static const int _maxStaticCacheEntries = 500;
   static int? _lastChannelsCount;
   static String? _lastChannelsChecksum;
   ChatV2ChannelsMeta? _lastChannelsMeta;
+
+  static void _rememberResolvedId(Set<String> target, String id) {
+    if (target.length >= _maxStaticCacheEntries && !target.contains(id)) {
+      target.remove(target.first);
+    }
+    target.add(id);
+  }
+
+  static void _putCachedAttachments(String msgId, List<ChatV2Attachment> atts) {
+    _cachedAttachmentsByMsgId.remove(msgId);
+    while (_cachedAttachmentsByMsgId.length >= _maxStaticCacheEntries) {
+      _cachedAttachmentsByMsgId.remove(_cachedAttachmentsByMsgId.keys.first);
+    }
+    _cachedAttachmentsByMsgId[msgId] = atts;
+  }
 
   ChatV2ChannelsMeta? get lastChannelsMeta => _lastChannelsMeta;
 
@@ -577,13 +593,16 @@ class ChatV2Repository {
                         ))
                     .toList();
                 messages[i] = msg.copyWith(attachments: attachedList);
-                _cachedAttachmentsByMsgId[msg.id] = attachedList;
+                _putCachedAttachments(msg.id, attachedList);
               }
             }
           }
         }
-        _resolvedAttachmentMsgIds.addAll(targetRpcMsgIds.map((e) => e.toString()));
-        _resolvedParentMsgIds.addAll(targetRpcMsgIds.map((e) => e.toString()));
+        for (final mid in targetRpcMsgIds) {
+          final midStr = mid.toString();
+          _rememberResolvedId(_resolvedAttachmentMsgIds, midStr);
+          _rememberResolvedId(_resolvedParentMsgIds, midStr);
+        }
       } catch (_) {}
     }
 

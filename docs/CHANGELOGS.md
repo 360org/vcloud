@@ -2,6 +2,23 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
+## [v2.9.43+212] — 2026-12-28 (Audit Chat V2: Fix Realtime/Unread Không Cần Vuốt, Tối Ưu Cache LRU & Polish Unslop)
+
+- **[FIX/CHAT-REALTIME] Khắc Phục Tin Mới & Tin Chưa Đọc Chỉ Hiện Khi Pull-to-Refresh (`odoo_bus_service.dart`, `chat_v2_channels_controller.dart`, `chat_v2_read_state_controller.dart`, `chat_v2_list_screen.dart`, `chat_v2_detail_screen.dart`, `app.dart`)**:
+  * `OdooBusService`: nhận diện cổng LAN `1910` (`vuahethong_1212`) là Odoo `19.0-2`, bỏ giới hạn dừng reconnect vĩnh viễn sau 5 lần (exponential backoff trần `30s`), lưu `_lastNotificationId` thay vì hardcode `'last': 0`, và thêm `subscribeChannels(ids, maxChannels: 50)` cho màn danh sách.
+  * `ChatV2ChannelsNotifier`: tự động gọi nền `fetchUnreadChannels(force: true)` khi `meta.maxMessageId` tăng hoặc `meta.unreadChannelsCount` thay đổi (kéo cả kênh chưa đọc nằm ngoài top-20 của `strict_limit=1`), thêm `_pendingTrailingRefresh` chống drop bus hint đang in-flight, và subscribe tối đa 50 kênh hiển thị lên Bus.
+  * `ChatV2ReadStateNotifier`: bổ sung `lastMessageDate` server-anchored cho `markChannelAsRead(...)` để triệt tiêu lệch đồng hồ thiết bị vs server; giữ an toàn khi `markChannelAsUnread` thiếu timestamp.
+  * Chỉ tạm dừng polling ở `paused`/`detached` (không ngắt khi `inactive` tạm thời).
+- **[PERF/CACHE] Tối Ưu Toàn Diện RAM & I/O Cache (`local_attachment_cache.dart`, `chat_v2_message_item.dart`, `chat_v2_repository.dart`, `chat_v2_messages_controller.dart`, `chat_v2_channels_controller.dart`)**:
+  * Áp trần LRU cho `LocalAttachmentCache._memCache` (60 entry / 32 MB, không cache RAM file > 8 MB, bỏ lưu trùng 2 key, dọn disk 150 MB / 30 ngày) và `ChatV2AttachmentImage.imageCache` (40 ảnh / 24 MB).
+  * Giới hạn 500 entry cho 3 static cache trong `ChatV2Repository`.
+  * `ChatV2MessageLocalCache`: chỉ nạp sẵn 30 kênh mới nhất khi khởi động + `ensureChannelLoaded()` lazy-load, sửa tách path trên Windows (`/` & `\`), ép trần 200 tin cho `prepend()`/`append()`, debounce ghi disk 400ms, thêm `getLatestMessage()` O(N) thay thế sort toàn bộ khi poll.
+  * `ChatV2ChannelLocalCache`: debounce ghi `FlutterSecureStorage` 500ms (kèm guard `_initialized`), hạ trần lưu disk `300 → 200` kênh, clear `_recentlyDeletedChannelIds` khi logout.
+- **[UI/UNSLOP] Polish Giao Diện Nhẹ (`chat_v2_list_screen.dart`, `chat_v2_call_listener.dart`, `chat_v2_avatar_action_sheet.dart`, `chat_v2_info_sheet.dart`, `chat_v2_call_screen.dart`)**:
+  * Bỏ colored glow shadows và gradient thừa trên avatar/nút gọi, chuẩn hóa lưới spacing 4px (`48`, `64`, `56`, `8/2`, `4px` vạch unread) và giảm độ đậm badge chưa đọc (`w700 → w600`).
+- **[TEST] Bổ Sung 6 Test Hồi Quy (`test/features/chat_v2/chat_v2_audit_p0_p1_test.dart`)**:
+  * `flutter analyze`: 0 errors, 0 warnings; `flutter test -j 1`: **52/52 PASS**.
+
 ## [v2.9.43+212] — 2026-12-24 (Sửa Lỗi & Tối Ưu Toàn Diện Tính Năng Tìm Kiếm Trong Chat)
 
 - **[FIX/CHAT-SEARCH] Tối Ưu & Sửa Lỗi Tìm Kiếm Danh Sách Hội Thoại & Hộp Thư (`vietnamese_text.dart`, `chat_v2_list_screen.dart`, `chat_v2_inbox_tab.dart`)**:

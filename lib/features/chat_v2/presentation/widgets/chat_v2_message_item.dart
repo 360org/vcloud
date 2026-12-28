@@ -2662,18 +2662,39 @@ class ChatV2AttachmentImage extends StatefulWidget {
   final Widget? imageOverlay;
 
   static final Map<String, Uint8List> imageCache = {};
+  static int _imageCacheBytes = 0;
+  static const int _maxImageCacheEntries = 40;
+  static const int _maxImageCacheBytes = 24 * 1024 * 1024; // 24 MB RAM cap
 
   /// Xóa sạch cache ảnh đính kèm trong RAM khi logout / switch user.
   static void clearImageCache() {
     imageCache.clear();
+    _imageCacheBytes = 0;
   }
 
   static void cacheBytes(String key, Uint8List bytes) {
-    if (key.isNotEmpty &&
-        bytes.isNotEmpty &&
-        !LocalAttachmentCache.isGenericKey(key)) {
-      imageCache[key] = bytes;
+    if (key.isEmpty ||
+        bytes.isEmpty ||
+        LocalAttachmentCache.isGenericKey(key) ||
+        bytes.length > 6 * 1024 * 1024) {
+      return;
     }
+    final prev = imageCache.remove(key);
+    if (prev != null) {
+      _imageCacheBytes -= prev.length;
+    }
+    imageCache[key] = bytes;
+    _imageCacheBytes += bytes.length;
+    while (imageCache.length > _maxImageCacheEntries ||
+        _imageCacheBytes > _maxImageCacheBytes) {
+      if (imageCache.isEmpty) break;
+      final oldestKey = imageCache.keys.first;
+      final removed = imageCache.remove(oldestKey);
+      if (removed != null) {
+        _imageCacheBytes -= removed.length;
+      }
+    }
+    if (_imageCacheBytes < 0) _imageCacheBytes = 0;
   }
 
   @override
@@ -2713,9 +2734,10 @@ class _ChatV2AttachmentImageState extends State<ChatV2AttachmentImage> {
       return;
     }
 
-    // 2. Synchronously check in-memory RAM cache with unique key
-    final inMemory = ChatV2AttachmentImage.imageCache[key];
+    // 2. Synchronously check in-memory RAM cache with unique key (LRU touch)
+    final inMemory = ChatV2AttachmentImage.imageCache.remove(key);
     if (inMemory != null && inMemory.isNotEmpty) {
+      ChatV2AttachmentImage.imageCache[key] = inMemory;
       _bytes = inMemory;
       _loading = false;
       return;

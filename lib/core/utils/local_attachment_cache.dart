@@ -11,7 +11,84 @@ class LocalAttachmentCache {
   LocalAttachmentCache._();
 
   static final Map<String, Uint8List> _memCache = <String, Uint8List>{};
+  static int _memCacheBytes = 0;
+  static const int _maxMemEntries = 60;
+  static const int _maxMemBytes = 32 * 1024 * 1024; // 32 MB RAM cap
+  static const int _maxDiskBytes = 150 * 1024 * 1024; // 150 MB disk cap
+  static const Duration _diskMaxAge = Duration(days: 30);
+  static bool _diskPruneScheduled = false;
   static String? _mobileDirPath;
+
+  static void _putMemCache(String key, Uint8List bytes) {
+    final prev = _memCache.remove(key);
+    if (prev != null) {
+      _memCacheBytes -= prev.length;
+    }
+    // Bỏ qua file quá lớn (> 8 MB) khỏi RAM cache để tránh OOM khi xem 1-2 file nặng
+    if (bytes.length > 8 * 1024 * 1024) return;
+    _memCache[key] = bytes;
+    _memCacheBytes += bytes.length;
+    while (_memCache.length > _maxMemEntries || _memCacheBytes > _maxMemBytes) {
+      if (_memCache.isEmpty) break;
+      final oldestKey = _memCache.keys.first;
+      final removed = _memCache.remove(oldestKey);
+      if (removed != null) {
+        _memCacheBytes -= removed.length;
+      }
+    }
+    if (_memCacheBytes < 0) _memCacheBytes = 0;
+  }
+
+  static Uint8List? _touchMemCache(String key) {
+    final val = _memCache.remove(key);
+    if (val != null) {
+      _memCache[key] = val; // Move to MRU position
+    }
+    return val;
+  }
+
+  static void _scheduleDiskPrune() {
+    if (kIsWeb || _diskPruneScheduled) return;
+    _diskPruneScheduled = true;
+    Future<void>.delayed(const Duration(seconds: 10), () async {
+      try {
+        final dirPath = await _getMobileDirPath();
+        if (dirPath == null) return;
+        final dir = Directory(dirPath);
+        if (!dir.existsSync()) return;
+        final now = DateTime.now();
+        final files = <({File file, int size, DateTime modified})>[];
+        int totalBytes = 0;
+        for (final entity in dir.listSync()) {
+          if (entity is File && entity.path.endsWith('.bin')) {
+            try {
+              final stat = entity.statSync();
+              if (now.difference(stat.modified) > _diskMaxAge) {
+                entity.deleteSync();
+              } else {
+                files.add((file: entity, size: stat.size, modified: stat.modified));
+                totalBytes += stat.size;
+              }
+            } catch (_) {}
+          }
+        }
+        if (totalBytes > _maxDiskBytes) {
+          files.sort((a, b) => a.modified.compareTo(b.modified));
+          for (final entry in files) {
+            if (totalBytes <= _maxDiskBytes) break;
+            try {
+              entry.file.deleteSync();
+              totalBytes -= entry.size;
+            } catch (_) {}
+          }
+        }
+      } catch (e) {
+        debugPrint('LocalAttachmentCache disk prune error: $e');
+      } finally {
+        _diskPruneScheduled = false;
+      }
+    });
+  }
 
   /// Kiểm tra các tên file chung chung dễ gây xung đột giữa các kênh
   static bool isGenericKey(String key) {
@@ -86,14 +163,14 @@ class LocalAttachmentCache {
     }
 
     final clean = _cleanKey(key);
-    _memCache[clean] = bytes;
-    _memCache[key.trim()] = bytes;
+    _putMemCache(clean, bytes);
 
     if (kIsWeb) {
       saveToWebLocalStorage(clean, bytes);
     } else if (_mobileDirPath != null) {
       // Mobile Environment (iOS/Android): Save physical file under app documents directory.
       _saveMobileFile(clean, bytes);
+      _scheduleDiskPrune();
     }
   }
 
@@ -118,16 +195,15 @@ class LocalAttachmentCache {
     ];
 
     for (final k in keysToTry) {
-      // 1. Check RAM memory cache first
-      if (_memCache.containsKey(k)) {
-        final cached = _memCache[k];
-        if (cached != null) {
-          final effectiveName = altKey ?? key ?? '';
-          if (MagicBytesValidator.isMistakenImagePayloadForDocument(effectiveName, cached)) {
-            _memCache.remove(k);
-          } else {
-            return cached;
-          }
+      // 1. Check RAM memory cache first (LRU touch)
+      final cached = _touchMemCache(k);
+      if (cached != null) {
+        final effectiveName = altKey ?? key ?? '';
+        if (MagicBytesValidator.isMistakenImagePayloadForDocument(effectiveName, cached)) {
+          _memCache.remove(k);
+          _memCacheBytes = (_memCacheBytes - cached.length).clamp(0, 1 << 30);
+        } else {
+          return cached;
         }
       }
 
@@ -139,7 +215,7 @@ class LocalAttachmentCache {
           if (MagicBytesValidator.isMistakenImagePayloadForDocument(effectiveName, bytes)) {
             removeFromWebLocalStorage(k);
           } else {
-            _memCache[k] = bytes; // Populate RAM cache for future accesses
+            _putMemCache(k, bytes); // Populate bounded LRU RAM cache
             return bytes;
           }
         }
@@ -184,7 +260,7 @@ class LocalAttachmentCache {
               await file.delete();
             } catch (_) {}
           } else {
-            _memCache[k] = bytes; // Populate RAM cache
+            _putMemCache(k, bytes); // Populate bounded LRU RAM cache
             return bytes;
           }
         }
@@ -235,6 +311,7 @@ class LocalAttachmentCache {
   /// Clear all cached attachments in RAM memory and platform persistent storage.
   static Future<void> clearAllCache() async {
     _memCache.clear();
+    _memCacheBytes = 0;
 
     if (kIsWeb) {
       clearWebLocalStorage();

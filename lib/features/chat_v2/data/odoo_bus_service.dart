@@ -23,7 +23,9 @@ class OdooBusService {
   bool _isConnected = false;
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
-  static const int _maxReconnectAttempts = 5;
+  int _lastNotificationId = 0;
+  bool _manualDisconnect = false;
+  static const int _maxBackoffSeconds = 30;
 
   final Set<String> _subscribedChannels = {};
 
@@ -68,8 +70,9 @@ class OdooBusService {
     final portSuffix = (wsPort != null && wsPort != 80 && wsPort != 443) ? ':$wsPort' : '';
     final dbParam = session.db.isNotEmpty ? '&db=${session.db}' : '';
 
-    final isOdoo19 = (uri.hasPort && (uri.port == 1900 || uri.port == 1972)) ||
+    final isOdoo19 = (uri.hasPort && (uri.port == 1900 || uri.port == 1910 || uri.port == 1972)) ||
         baseUrl.contains('1900') ||
+        baseUrl.contains(':1910') ||
         baseUrl.contains('1972') ||
         session.db.contains('19') ||
         session.db.contains('v19');
@@ -84,6 +87,7 @@ class OdooBusService {
 
     final session = odooApiClient.session;
     if (session == null) return;
+    _manualDisconnect = false;
 
     try {
       final base = odooApiClient.absoluteUrl('');
@@ -145,6 +149,23 @@ class OdooBusService {
     }
   }
 
+  /// Đăng ký hàng loạt phòng chat (tối đa 50) trong 1 frame subscribe duy nhất
+  void subscribeChannels(Iterable<int> channelIds, {int maxChannels = 50}) {
+    bool changed = false;
+    int count = 0;
+    for (final channelId in channelIds) {
+      if (channelId <= 0) continue;
+      if (count >= maxChannels) break;
+      count++;
+      if (_subscribedChannels.add('discuss.channel_$channelId')) {
+        changed = true;
+      }
+    }
+    if (changed && _isConnected) {
+      _sendSubscribe();
+    }
+  }
+
   /// Gửi bản tin đăng ký nhận notifications từ Odoo Bus
   void _sendSubscribe() {
     if (_channel == null) return;
@@ -153,7 +174,7 @@ class OdooBusService {
         'event_name': 'subscribe',
         'data': {
           'channels': _subscribedChannels.toList(),
-          'last': 0,
+          'last': _lastNotificationId,
         },
       });
       _channel!.sink.add(msg);
@@ -185,6 +206,12 @@ class OdooBusService {
 
   void _processBusNotification(dynamic item) {
     if (item is! Map) return;
+
+    final rawBusId = item['id'];
+    final busId = rawBusId is num ? rawBusId.toInt() : int.tryParse(rawBusId?.toString() ?? '');
+    if (busId != null && busId > _lastNotificationId) {
+      _lastNotificationId = busId;
+    }
 
     final type = item['type']?.toString();
     final payload = item['payload'];
@@ -789,22 +816,24 @@ class OdooBusService {
     _sub?.cancel();
     _sub = null;
 
-    // Tự động kết nối lại với exponential backoff tối đa 5 lần
+    // Tự động kết nối lại với exponential backoff có trần 30s (không bỏ cuộc vĩnh viễn)
     _reconnectTimer?.cancel();
-    if (_reconnectAttempts < _maxReconnectAttempts) {
-      _reconnectAttempts++;
-      final delaySeconds = (_reconnectAttempts * 2).clamp(2, 30);
-      _reconnectTimer = Timer(Duration(seconds: delaySeconds), () {
-        if (odooApiClient.session != null) {
-          connect();
-        }
-      });
-    }
+    if (_manualDisconnect || odooApiClient.session == null) return;
+    _reconnectAttempts++;
+    final exp = (_reconnectAttempts - 1).clamp(0, 4);
+    final delaySeconds = (2 << exp).clamp(2, _maxBackoffSeconds);
+    _reconnectTimer = Timer(Duration(seconds: delaySeconds), () {
+      if (!_manualDisconnect && odooApiClient.session != null) {
+        connect();
+      }
+    });
   }
 
   void disconnect() {
+    _manualDisconnect = true;
     _reconnectTimer?.cancel();
     _reconnectAttempts = 0;
+    _lastNotificationId = 0;
     _isConnected = false;
     _sub?.cancel();
     _sub = null;

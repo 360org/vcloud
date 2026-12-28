@@ -219,21 +219,18 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
     }
     _selectedFilterKey = _resolveFilterKey(widget.initialFilter);
     _scrollController.addListener(_onScroll);
-    if (_selectedFilterKey == 'unread') {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          unawaited(_ensureUnreadChannelsLoaded());
-        }
-      });
-    }
-    if (!ChatV2ChannelLocalCache.hasFullServerList &&
-        ChatV2ChannelLocalCache.cached.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !ref.read(chatV2ChannelsProvider).isLoading) {
-          ref.read(chatV2ChannelsProvider.notifier).resumeRefresh();
-        }
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final notifier = ref.read(chatV2ChannelsProvider.notifier);
+      notifier.setUnreadTabActive(_selectedFilterKey == 'unread');
+      if (_selectedFilterKey == 'unread') {
+        unawaited(_ensureUnreadChannelsLoaded());
+      }
+      if (ChatV2ChannelLocalCache.cached.isNotEmpty &&
+          !ref.read(chatV2ChannelsProvider).isLoading) {
+        notifier.resumeRefresh();
+      }
+    });
   }
 
   @override
@@ -267,12 +264,15 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
       final f = widget.initialFilter?.toLowerCase();
       if (f == 'inbox' || f == 'hopthuden' || f == 'needaction') {
         setState(() => _activeMainTab = 1);
+        ref.read(chatV2ChannelsProvider.notifier).setUnreadTabActive(false);
         ref.read(chatV2InboxControllerProvider.notifier).switchTab(ChatV2InboxTabType.inbox);
       } else if (f == 'starred' || f == 'gansao' || f == 'star') {
         setState(() => _activeMainTab = 1);
+        ref.read(chatV2ChannelsProvider.notifier).setUnreadTabActive(false);
         ref.read(chatV2InboxControllerProvider.notifier).switchTab(ChatV2InboxTabType.starred);
       } else if (f == 'history' || f == 'lichsu') {
         setState(() => _activeMainTab = 1);
+        ref.read(chatV2ChannelsProvider.notifier).setUnreadTabActive(false);
         ref.read(chatV2InboxControllerProvider.notifier).switchTab(ChatV2InboxTabType.history);
       } else {
         final nextKey = _resolveFilterKey(widget.initialFilter);
@@ -280,6 +280,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
           _selectedFilterKey = nextKey;
           _activeMainTab = 0;
         });
+        ref.read(chatV2ChannelsProvider.notifier).setUnreadTabActive(nextKey == 'unread');
         if (nextKey == 'unread') {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
@@ -706,7 +707,10 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                   countText: allCountText,
                                   isSelected: _selectedFilterKey == null,
                                   isDark: isDark,
-                                  onTap: () => setState(() => _selectedFilterKey = null),
+                                  onTap: () {
+                                    setState(() => _selectedFilterKey = null);
+                                    ref.read(chatV2ChannelsProvider.notifier).setUnreadTabActive(false);
+                                  },
                                 ),
                                 const SizedBox(width: 8),
                                 _buildChip(
@@ -716,6 +720,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                   isDark: isDark,
                                   onTap: () {
                                     setState(() => _selectedFilterKey = 'unread');
+                                    ref.read(chatV2ChannelsProvider.notifier).setUnreadTabActive(true);
                                     unawaited(_ensureUnreadChannelsLoaded());
                                   },
                                 ),
@@ -728,6 +733,7 @@ class _ChatV2ListScreenState extends ConsumerState<ChatV2ListScreen> {
                                     isDark: isDark,
                                     onTap: () {
                                       setState(() => _selectedFilterKey = cat);
+                                      ref.read(chatV2ChannelsProvider.notifier).setUnreadTabActive(false);
                                       final inRamCount = channels
                                           .where((c) => c.effectiveCategory == cat)
                                           .length;
@@ -2086,7 +2092,9 @@ class _ChannelListItem extends ConsumerWidget {
         child: InkWell(
           onTap: () {
             FocusManager.instance.primaryFocus?.unfocus();
-            ref.read(chatV2ReadStateProvider.notifier).markChannelAsRead(channel.id);
+            ref
+                .read(chatV2ReadStateProvider.notifier)
+                .markChannelAsRead(channel.id, lastMessageDate: effectiveLastDate);
             context.push('/chat/${channel.id}');
           },
           onLongPress: () => _showChannelContextMenu(context, ref, isDark, hasUnread),
@@ -2096,7 +2104,7 @@ class _ChannelListItem extends ConsumerWidget {
                 ? Border(
                     left: BorderSide(
                       color: ChatV2Colors.accent(isDark),
-                      width: 3.5,
+                      width: 4,
                     ),
                   )
                 : null,
@@ -2111,19 +2119,14 @@ class _ChannelListItem extends ConsumerWidget {
               Stack(
                 children: [
                   Container(
-                    width: 50,
-                    height: 50,
+                    width: 48,
+                    height: 48,
                     decoration: BoxDecoration(
-                      gradient: (isPortal && (channel.isCskhChannel || isLivechat))
-                          ? null
-                          : LinearGradient(
-                              colors: avatarGrad,
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
                       color: (isPortal && isLivechat)
                           ? livechatColor
-                          : ((channel.isCskhChannel && isPortal) ? Colors.white : null),
+                          : ((channel.isCskhChannel && isPortal)
+                              ? Colors.white
+                              : avatarGrad.first),
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
@@ -2505,7 +2508,7 @@ class _ChannelListItem extends ConsumerWidget {
                           Container(
                             margin: const EdgeInsets.only(left: 8),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 7.5, vertical: 2.5),
+                                horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
                               color: ChatV2Colors.danger,
                               borderRadius: BorderRadius.circular(12),
@@ -2518,8 +2521,8 @@ class _ChannelListItem extends ConsumerWidget {
                                       : '1'),
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
@@ -3023,7 +3026,9 @@ class _ChannelListItem extends ConsumerWidget {
                 onTap: () {
                   Navigator.pop(sheetContext);
                   if (hasUnread) {
-                    ref.read(chatV2ReadStateProvider.notifier).markChannelAsRead(channel.id);
+                    ref
+                        .read(chatV2ReadStateProvider.notifier)
+                        .markChannelAsRead(channel.id, lastMessageDate: channel.lastMessageDate);
                   } else {
                     ref.read(chatV2ReadStateProvider.notifier).markChannelAsUnread(channel.id);
                     ref.read(chatV2RepositoryProvider).markAsUnread(channel.id);

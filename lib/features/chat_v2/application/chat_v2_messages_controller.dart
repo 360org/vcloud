@@ -79,9 +79,12 @@ class ChatV2PinnedMessagesNotifier
 
 class ChatV2MessageLocalCache {
   static final Map<String, Map<String, ChatV2Message>> _cache = {};
+  static final Map<String, Timer> _persistTimers = {};
   static bool _initialized = false;
   static Directory? _cacheDir;
   static String _activeScope = '';
+  static const int _maxEagerChannelsOnStartup = 30;
+  static const Duration _persistDebounce = Duration(milliseconds: 400);
 
   /// Kiểm tra tin nhắn tạm temp_* đã quá hạn (TTL 5 phút) để dọn dẹp khỏi cache
   static bool isStaleTempMessage(
@@ -125,31 +128,44 @@ class ChatV2MessageLocalCache {
         await _cacheDir!.create(recursive: true);
       }
 
-      final files = _cacheDir!.listSync();
-      int totalMessagesLoaded = 0;
-      for (final file in files) {
-        if (file is File && file.path.endsWith('.json')) {
-          final channelId = file.path.split('/').last.replaceAll('.json', '');
+      final jsonFiles = _cacheDir!
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.json'))
+          .toList();
+      // Chỉ nạp sẵn 30 kênh hoạt động gần nhất khi mở app để giảm RAM và tăng tốc khởi động
+      if (jsonFiles.length > _maxEagerChannelsOnStartup) {
+        jsonFiles.sort((a, b) {
           try {
-            final content = await file.readAsString();
-            final List<dynamic> jsonList = jsonDecode(content);
-            final messages = jsonList
-                .map((e) => ChatV2Message.fromMap(e as Map<String, dynamic>, currentUserId: null))
-                .where((m) => !isStaleTempMessage(m))
-                .toList();
-
-            final map = <String, ChatV2Message>{};
-            for (final m in messages) {
-              map[m.id] = m;
-            }
-            _cache[channelId] = map;
-            totalMessagesLoaded += messages.length;
-            if (messages.length < jsonList.length) {
-              _persist(channelId);
-            }
-          } catch (e) {
-            debugPrint('Error loading chat messages for channel $channelId: $e');
+            return b.statSync().modified.compareTo(a.statSync().modified);
+          } catch (_) {
+            return 0;
           }
+        });
+      }
+      final eagerFiles = jsonFiles.take(_maxEagerChannelsOnStartup);
+      int totalMessagesLoaded = 0;
+      for (final file in eagerFiles) {
+        final channelId = file.path.split(RegExp(r'[/\\]')).last.replaceAll('.json', '');
+        try {
+          final content = await file.readAsString();
+          final List<dynamic> jsonList = jsonDecode(content);
+          final messages = jsonList
+              .map((e) => ChatV2Message.fromMap(e as Map<String, dynamic>, currentUserId: null))
+              .where((m) => !isStaleTempMessage(m))
+              .toList();
+
+          final map = <String, ChatV2Message>{};
+          for (final m in messages.take(_maxMessagesPerChannel)) {
+            map[m.id] = m;
+          }
+          _cache[channelId] = map;
+          totalMessagesLoaded += map.length;
+          if (messages.length < jsonList.length) {
+            _persist(channelId);
+          }
+        } catch (e) {
+          debugPrint('Error loading chat messages for channel $channelId: $e');
         }
       }
       stopwatch.stop();
@@ -158,6 +174,46 @@ class ChatV2MessageLocalCache {
     } catch (e) {
       debugPrint('Error init ChatV2MessageLocalCache: $e');
     }
+  }
+
+  /// Lazy-load cache đĩa cho 1 kênh cụ thể nếu chưa nằm trong top 30 đã nạp sẵn khi khởi động
+  static Future<void> ensureChannelLoaded(String channelId) async {
+    if (!_initialized || _cacheDir == null || kIsWeb) return;
+    if (_cache.containsKey(channelId)) return;
+    final file = File('${_cacheDir!.path}/$channelId.json');
+    if (!await file.exists()) return;
+    try {
+      final content = await file.readAsString();
+      final List<dynamic> jsonList = jsonDecode(content);
+      final messages = jsonList
+          .map((e) => ChatV2Message.fromMap(e as Map<String, dynamic>, currentUserId: null))
+          .where((m) => !isStaleTempMessage(m))
+          .toList();
+      final map = <String, ChatV2Message>{};
+      for (final m in messages.take(_maxMessagesPerChannel)) {
+        map[m.id] = m;
+      }
+      _cache[channelId] = map;
+    } catch (e) {
+      debugPrint('Error lazy-loading chat messages for channel $channelId: $e');
+    }
+  }
+
+  /// Trả về tin nhắn mới nhất của kênh bằng quét tuyến tính O(N) — không copy/sort toàn bộ danh sách
+  static ChatV2Message? getLatestMessage(String channelId) {
+    final map = _cache[channelId];
+    if (map == null || map.isEmpty) return null;
+    ChatV2Message? latest;
+    DateTime? latestTime;
+    for (final m in map.values) {
+      if (isStaleTempMessage(m)) continue;
+      final t = m.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      if (latest == null || t.isAfter(latestTime!)) {
+        latest = m;
+        latestTime = t;
+      }
+    }
+    return latest;
   }
 
   static List<ChatV2Message>? get(String channelId) {
@@ -170,16 +226,30 @@ class ChatV2MessageLocalCache {
     });
   }
 
-  static Future<void> _persist(String channelId) async {
+  static void _persist(String channelId) {
     if (!_initialized || _cacheDir == null || kIsWeb) return;
-    try {
-      final messages = (get(channelId) ?? []).where((m) => !isStaleTempMessage(m)).toList();
-      final file = File('${_cacheDir!.path}/$channelId.json');
-      final jsonStr = jsonEncode(messages.map((m) => m.toMap()).toList());
-      await file.writeAsString(jsonStr);
-    } catch (e) {
-      debugPrint('Error persisting chat messages: $e');
-    }
+    _persistTimers[channelId]?.cancel();
+    _persistTimers[channelId] = Timer(_persistDebounce, () async {
+      _persistTimers.remove(channelId);
+      if (!_initialized || _cacheDir == null || kIsWeb) return;
+      try {
+        final messages = (get(channelId) ?? []).where((m) => !isStaleTempMessage(m)).toList();
+        final file = File('${_cacheDir!.path}/$channelId.json');
+        final jsonStr = jsonEncode(messages.map((m) => m.toMap()).toList());
+        await file.writeAsString(jsonStr);
+      } catch (e) {
+        debugPrint('Error persisting chat messages: $e');
+      }
+    });
+  }
+
+  static void _enforceChannelCap(Map<String, ChatV2Message> map) {
+    if (map.length <= _maxMessagesPerChannel) return;
+    final sorted = map.values.toList()
+      ..sort((a, b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+    final keepIds = sorted.take(_maxMessagesPerChannel).map((m) => m.id).toSet();
+    map.removeWhere((id, _) => !keepIds.contains(id));
   }
 
   static const int _maxMessagesPerChannel = 200;
@@ -209,7 +279,9 @@ class ChatV2MessageLocalCache {
     if (map == null) {
       _cache[channelId] = {msg.id: msg};
     } else {
-      _cache[channelId] = {msg.id: msg, ...map};
+      final next = {msg.id: msg, ...map};
+      _enforceChannelCap(next);
+      _cache[channelId] = next;
     }
     if (persist) _persist(channelId);
   }
@@ -217,6 +289,7 @@ class ChatV2MessageLocalCache {
   static void append(String channelId, ChatV2Message msg, {bool persist = true}) {
     final map = _cache.putIfAbsent(channelId, () => <String, ChatV2Message>{});
     map[msg.id] = msg;
+    _enforceChannelCap(map);
     if (persist) _persist(channelId);
   }
 
@@ -229,6 +302,7 @@ class ChatV2MessageLocalCache {
   }
 
   static void remove(String channelId) {
+    _persistTimers.remove(channelId)?.cancel();
     _cache.remove(channelId);
     if (_initialized && _cacheDir != null && !kIsWeb) {
       try {
@@ -239,6 +313,10 @@ class ChatV2MessageLocalCache {
   }
 
   static void clear() {
+    for (final timer in _persistTimers.values) {
+      timer.cancel();
+    }
+    _persistTimers.clear();
     _cache.clear();
     _initialized = false;
     _activeScope = '';
@@ -276,6 +354,7 @@ class ChatV2MessagesNotifier
     final currentDb = odooApiClient.session?.db;
     final currentUid = user?.id ?? odooApiClient.session?.uid.toString();
     await ChatV2MessageLocalCache.init(db: currentDb, userId: currentUid);
+    await ChatV2MessageLocalCache.ensureChannelLoaded(channelId);
 
     final meta = user?.userMetadata;
     final partnerId = meta?['partner_id']?.toString() ??

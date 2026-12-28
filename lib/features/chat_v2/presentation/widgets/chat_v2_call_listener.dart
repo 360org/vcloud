@@ -156,24 +156,19 @@ class _ChatV2CallListenerState extends ConsumerState<ChatV2CallListener> {
         child: GestureDetector(
           onTap: _navigateToCallScreen,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: const Color(0xFF1E293B).withValues(alpha: 0.97),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: const Color(0xFF10B981).withValues(alpha: 0.5),
-                width: 1.5,
+                color: Colors.white.withValues(alpha: 0.10),
+                width: 1,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.4),
-                  blurRadius: 24,
+                  color: Colors.black.withValues(alpha: 0.36),
+                  blurRadius: 20,
                   offset: const Offset(0, 8),
-                ),
-                BoxShadow(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                  blurRadius: 16,
-                  offset: const Offset(0, 2),
                 ),
               ],
             ),

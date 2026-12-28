@@ -124,6 +124,9 @@ class ChatV2ChannelLocalCache {
   static void resetUnreadDeltaSinceMeta() {
     _unreadDeltaSinceMeta = 0;
   }
+  static Timer? _channelsPersistTimer;
+  static const Duration _persistDebounce = Duration(milliseconds: 500);
+  static const int _maxPersistedChannels = 200;
   static final Set<String> _recentlyDeletedChannelIds = {};
 
   static void markMessageDeleted(String channelId) {
@@ -156,10 +159,8 @@ class ChatV2ChannelLocalCache {
 
   static DateTime? _mergeLastMessageDate(ChatV2Channel local, ChatV2Channel api) {
     final isDeleted = _recentlyDeletedChannelIds.contains(local.id);
-    final cachedMsgs = ChatV2MessageLocalCache.get(local.id);
-    final cachedDate = (!isDeleted && cachedMsgs != null && cachedMsgs.isNotEmpty)
-        ? cachedMsgs.first.createdAt
-        : null;
+    final cachedFirst = isDeleted ? null : ChatV2MessageLocalCache.getLatestMessage(local.id);
+    final cachedDate = cachedFirst?.createdAt;
 
     final localDate = cachedDate ?? local.lastMessageDate;
     if (api.lastMessageDate == null) return isDeleted ? null : localDate;
@@ -572,14 +573,24 @@ class ChatV2ChannelLocalCache {
     } catch (_) {}
   }
 
-  static Future<void> _saveCachedChannelsToStorage() async {
-    try {
-      final topChannels = _cached.take(300).map((c) => c.toMap()).toList();
-      await _storage.write(key: _channelsCacheKey, value: jsonEncode(topChannels));
-      if (_lastKnownUnread > 0) {
-        await _storage.write(key: _unreadCacheKey, value: _lastKnownUnread.toString());
-      }
-    } catch (_) {}
+  static void _saveCachedChannelsToStorage() {
+    if (!_initialized) return;
+    _channelsPersistTimer?.cancel();
+    final scopeSnapshot = _activeScope;
+    final keySnapshot = _channelsCacheKey;
+    final unreadKeySnapshot = _unreadCacheKey;
+    _channelsPersistTimer = Timer(_persistDebounce, () async {
+      if (scopeSnapshot != _activeScope) return;
+      try {
+        final topChannels =
+            _cached.take(_maxPersistedChannels).map((c) => c.toMap()).toList();
+        await _storage.write(key: keySnapshot, value: jsonEncode(topChannels));
+        if (_lastKnownUnread > 0) {
+          await _storage.write(
+              key: unreadKeySnapshot, value: _lastKnownUnread.toString());
+        }
+      } catch (_) {}
+    });
   }
 
   static void saveUnreadCount(int unread) {
@@ -599,8 +610,7 @@ class ChatV2ChannelLocalCache {
     final currentLocalMap = {for (final ch in _cached) ch.id: ch};
 
     for (final c in channels) {
-      final cachedMsgs = ChatV2MessageLocalCache.get(c.id);
-      final cachedFirst = (cachedMsgs != null && cachedMsgs.isNotEmpty) ? cachedMsgs.first : null;
+      final cachedFirst = ChatV2MessageLocalCache.getLatestMessage(c.id);
       final cachedDate = cachedFirst?.createdAt;
       String? cachedContent;
       if (cachedDate != null && (c.lastMessageDate == null || cachedDate.toUtc().isAfter(c.lastMessageDate!.toUtc()))) {
@@ -886,6 +896,9 @@ class ChatV2ChannelLocalCache {
   }
 
   static void clear() {
+    _channelsPersistTimer?.cancel();
+    _channelsPersistTimer = null;
+    _recentlyDeletedChannelIds.clear();
     _pinnedDirectChannels.clear();
     _cached = const [];
     _userPinnedOrder = [];
@@ -898,7 +911,7 @@ class ChatV2ChannelLocalCache {
     _hasFullServerList = false;
     // Ghi rỗng đúng khóa của phiên cũ TRƯỚC khi xóa _activeScope để không để sót dữ liệu trên đĩa
     _saveToStorage();
-    _saveCachedChannelsToStorage();
+    unawaited(_storage.write(key: _channelsCacheKey, value: '[]').catchError((_) {}));
     if (_activeScope.isNotEmpty) {
       final oldUnreadKey = _unreadCacheKey;
       _storage.delete(key: oldUnreadKey).catchError((_) {});
@@ -923,6 +936,10 @@ class ChatV2ChannelsNotifier
   DateTime? _foregroundGraceUntil;
   int _resumeRetryAttempt = 0;
   bool _isResumeRefreshing = false;
+  bool _pendingTrailingRefresh = false;
+  bool _isUnreadTabActive = false;
+  int? _lastSyncedMaxMessageId;
+  int? _lastSyncedUnreadMetaCount;
   bool _isDisposed = false;
   bool _isLoadingMore = false;
   bool _hasMore = true;
@@ -944,6 +961,21 @@ class ChatV2ChannelsNotifier
   bool get hasMoreUnread => _hasMoreUnread;
   bool get isUnreadFetched => _unreadFetched;
 
+  void setUnreadTabActive(bool active) {
+    _isUnreadTabActive = active;
+  }
+
+  void _subscribeVisibleChannelsToBus(Iterable<ChatV2Channel> channels) {
+    try {
+      final busService = ref.read(odooBusServiceProvider);
+      final ids = channels
+          .map((c) => int.tryParse(c.id))
+          .whereType<int>()
+          .where((id) => id > 0);
+      busService.subscribeChannels(ids);
+    } catch (_) {}
+  }
+
   static Duration pollIntervalForBus({required bool isConnected}) =>
       isConnected ? const Duration(seconds: 25) : const Duration(seconds: 12);
 
@@ -963,6 +995,9 @@ class ChatV2ChannelsNotifier
   Future<List<ChatV2Channel>> build() async {
     ref.keepAlive();
     _isDisposed = false;
+    _pendingTrailingRefresh = false;
+    _lastSyncedMaxMessageId = null;
+    _lastSyncedUnreadMetaCount = null;
     _fetchedCategories.clear();
     _channelsMeta = null;
     _isLoadingUnread = false;
@@ -1129,7 +1164,11 @@ class ChatV2ChannelsNotifier
       if (_isDisposed) return;
       _activityHintDebounceTimer?.cancel();
       _activityHintDebounceTimer = Timer(const Duration(milliseconds: 500), () {
-        if (_isDisposed || state.isLoading || _isResumeRefreshing) return;
+        if (_isDisposed || state.isLoading) return;
+        if (_isResumeRefreshing) {
+          _pendingTrailingRefresh = true;
+          return;
+        }
         unawaited(_executeResumeRefresh());
       });
     });
@@ -1203,6 +1242,9 @@ class ChatV2ChannelsNotifier
           : fresh.length >= kInitialChannelsLimit;
 
       ChatV2ChannelLocalCache.set(fresh, fromServerFullList: true);
+      _lastSyncedMaxMessageId = _channelsMeta?.maxMessageId;
+      _lastSyncedUnreadMetaCount = _channelsMeta?.unreadChannelsCount;
+      _subscribeVisibleChannelsToBus(fresh);
       syncStatusNotifier.state = ChatV2SyncStatus.synced;
       if (hasVMobile) {
         _scheduleNextPoll();
@@ -1327,8 +1369,12 @@ class ChatV2ChannelsNotifier
       return;
     }
 
-    if (state.isLoading || _isResumeRefreshing) {
-      // Single-flight lock: Chặn Double API Call khi build() đang chạy hoặc đang có worker refresh
+    if (state.isLoading) {
+      return;
+    }
+    if (_isResumeRefreshing) {
+      // Đánh dấu trailing refresh để không bỏ sót tin nhắn mới vừa tới khi request trước đang chạy
+      _pendingTrailingRefresh = true;
       return;
     }
     _resumeRetryTimer?.cancel();
@@ -1380,7 +1426,27 @@ class ChatV2ChannelsNotifier
         fromServerFullList: true,
         mergeWithExisting: true,
       );
+      _subscribeVisibleChannelsToBus(fresh);
       state = AsyncData(ChatV2ChannelLocalCache.cached);
+
+      // Phát hiện tin mới / kênh chưa đọc nằm ngoài top-20 (strict_limit=1 bỏ qua SQL boost unread)
+      final newMaxMsgId = page.meta?.maxMessageId ?? _channelsMeta?.maxMessageId;
+      final newUnreadMeta = page.meta?.unreadChannelsCount ?? _channelsMeta?.unreadChannelsCount;
+      final maxMsgAdvanced = newMaxMsgId != null &&
+          _lastSyncedMaxMessageId != null &&
+          newMaxMsgId > _lastSyncedMaxMessageId!;
+      final unreadMetaChanged = newUnreadMeta != null &&
+          _lastSyncedUnreadMetaCount != null &&
+          newUnreadMeta != _lastSyncedUnreadMetaCount!;
+      if (newMaxMsgId != null) _lastSyncedMaxMessageId = newMaxMsgId;
+      if (newUnreadMeta != null) _lastSyncedUnreadMetaCount = newUnreadMeta;
+
+      if ((maxMsgAdvanced && (newUnreadMeta == null || newUnreadMeta > 0)) ||
+          unreadMetaChanged ||
+          (_isUnreadTabActive && (maxMsgAdvanced || unreadMetaChanged))) {
+        unawaited(fetchUnreadChannels(force: true));
+      }
+
       _resumeRetryAttempt = 0;
       ref.read(chatV2SyncStatusProvider.notifier).state = ChatV2SyncStatus.synced;
     } catch (e) {
@@ -1414,6 +1480,10 @@ class ChatV2ChannelsNotifier
       }
     } finally {
       _isResumeRefreshing = false;
+      if (_pendingTrailingRefresh && !_isDisposed) {
+        _pendingTrailingRefresh = false;
+        unawaited(Future<void>.microtask(_executeResumeRefresh));
+      }
     }
   }
 
@@ -1458,6 +1528,9 @@ class ChatV2ChannelsNotifier
           : fresh.length >= kInitialChannelsLimit;
 
       ChatV2ChannelLocalCache.set(fresh, fromServerFullList: true);
+      _lastSyncedMaxMessageId = _channelsMeta?.maxMessageId;
+      _lastSyncedUnreadMetaCount = _channelsMeta?.unreadChannelsCount;
+      _subscribeVisibleChannelsToBus(fresh);
       if (shouldFetchActiveCat) {
         _fetchedCategories.add(normalizedCat);
         if (categoryExtra.isNotEmpty) {
@@ -1934,21 +2007,17 @@ final chatV2TotalUnreadProvider = Provider<int>((ref) {
   return channelsState.maybeWhen(
     data: (channels) {
       final ramUnread = channels.where((c) {
-        final cachedMsgs = ChatV2MessageLocalCache.get(c.id);
+        final cachedFirst = ChatV2MessageLocalCache.getLatestMessage(c.id);
         final effectiveLastMsg = (c.lastMessage != null && c.lastMessage!.isNotEmpty)
             ? c.lastMessage
-            : (cachedMsgs != null && cachedMsgs.isNotEmpty
-                ? cachedMsgs.first.content
-                : null);
+            : cachedFirst?.content;
 
         // Kênh chưa có tin nhắn nào thì không tính vào badge chưa đọc
         if (effectiveLastMsg == null || effectiveLastMsg.trim().isEmpty) {
           return false;
         }
 
-        final isFirstMsgMine = cachedMsgs != null &&
-            cachedMsgs.isNotEmpty &&
-            cachedMsgs.first.isMine;
+        final isFirstMsgMine = cachedFirst?.isMine ?? false;
         final lastSentText = lastSentMap[c.id];
         final isMineFromTracker = lastSentText != null &&
             c.lastMessage?.trim() == lastSentText.trim();

@@ -12,10 +12,12 @@ final chatV2ReadStateProvider =
 
 class ChatV2ReadStateNotifier extends Notifier<Map<String, DateTime>> {
   static final Map<String, DateTime> _memoryCache = {};
+  static final Set<String> _serverAnchoredChannels = {};
 
   /// Xóa sạch bộ nhớ đệm trạng thái đã đọc trong RAM khi logout / switch user (Protocol V2.1).
   static void clearMemoryCache() {
     _memoryCache.clear();
+    _serverAnchoredChannels.clear();
   }
 
   @override
@@ -23,14 +25,20 @@ class ChatV2ReadStateNotifier extends Notifier<Map<String, DateTime>> {
     return _memoryCache;
   }
 
-  /// Đánh dấu kênh đã được xem vào thời điểm hiện tại
-  void markChannelAsRead(String channelId) {
-    final now = DateTime.now();
+  /// Đánh dấu kênh đã được xem.
+  /// Ưu tiên [lastMessageDate] từ server làm mốc so sánh để triệt tiêu lệch đồng hồ thiết bị vs server.
+  void markChannelAsRead(String channelId, {DateTime? lastMessageDate}) {
+    final anchor = lastMessageDate ?? DateTime.now();
+    if (lastMessageDate != null) {
+      _serverAnchoredChannels.add(channelId);
+    } else {
+      _serverAnchoredChannels.remove(channelId);
+    }
     final updated = {
       ...state,
-      channelId: now,
+      channelId: anchor,
     };
-    _memoryCache[channelId] = now;
+    _memoryCache[channelId] = anchor;
     state = updated;
 
     // Cập nhật tức thì local cache channels
@@ -47,6 +55,7 @@ class ChatV2ReadStateNotifier extends Notifier<Map<String, DateTime>> {
   /// Đánh dấu kênh chưa đọc (chuyển sang trạng thái chưa đọc)
   void markChannelAsUnread(String channelId) {
     final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+    _serverAnchoredChannels.remove(channelId);
     _memoryCache[channelId] = epoch;
     state = {
       ...state,
@@ -66,10 +75,17 @@ class ChatV2ReadStateNotifier extends Notifier<Map<String, DateTime>> {
     // 1. Ưu tiên Local State: Nếu đã click xem trong phiên làm việc này
     if (lastSeen != null) {
       if (lastMessageDate != null) {
-        // Chỉ tính là chưa đọc nếu có tin nhắn gửi ĐẾN SAU thời điểm mình vừa xem (> 2 giây buffer)
-        if (lastMessageDate.toUtc().isAfter(lastSeen.toUtc().add(const Duration(seconds: 2)))) {
+        final isServerAnchor = _serverAnchoredChannels.contains(channelId);
+        // Nếu mốc seen lấy từ server -> so sánh trực tiếp (không bị lệch đồng hồ điện thoại).
+        // Nếu fallback lấy từ DateTime.now() local -> giữ buffer 2s như cũ.
+        final threshold = isServerAnchor
+            ? lastSeen.toUtc()
+            : lastSeen.toUtc().add(const Duration(seconds: 2));
+        if (lastMessageDate.toUtc().isAfter(threshold)) {
           return true;
         }
+      } else if (lastSeen.millisecondsSinceEpoch == 0 && serverUnreadCount > 0) {
+        return true;
       }
       // Nếu tin nhắn cuối đã cũ hơn hoặc bằng thời điểm mình xem -> Chắc chắn ĐÃ ĐỌC
       return false;

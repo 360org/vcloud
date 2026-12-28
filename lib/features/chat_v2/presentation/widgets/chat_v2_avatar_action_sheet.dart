@@ -467,19 +467,8 @@ class _ChatV2AvatarActionSheetState
                             width: 76,
                             height: 76,
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: colors,
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
+                              color: colors.first,
                               shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: colors.first.withValues(alpha: 0.3),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
                             ),
                             child: ClipOval(
                               child: Stack(

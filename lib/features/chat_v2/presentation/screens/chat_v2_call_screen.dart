@@ -437,22 +437,15 @@ class _ChatV2CallScreenState extends ConsumerState<ChatV2CallScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 68,
-            height: 68,
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: color,
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.45),
-                  blurRadius: 18,
-                  spreadRadius: 2,
-                ),
-              ],
             ),
             child: Icon(
               icon,
-              size: 30,
+              size: 28,
               color: Colors.white,
             ),
           ),
@@ -501,8 +494,8 @@ class _ChatV2CallScreenState extends ConsumerState<ChatV2CallScreen> {
             onTap: onPressed,
             borderRadius: BorderRadius.circular(32),
             child: Container(
-              width: 58,
-              height: 58,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: isActive
@@ -545,22 +538,15 @@ class _ChatV2CallScreenState extends ConsumerState<ChatV2CallScreen> {
             onTap: onPressed,
             borderRadius: BorderRadius.circular(36),
             child: Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
+              width: 64,
+              height: 64,
+              decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFEF4444), // Red 500
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.4),
-                    blurRadius: 16,
-                    spreadRadius: 2,
-                  ),
-                ],
+                color: Color(0xFFEF4444), // Red 500
               ),
               child: const Icon(
                 LucideIcons.phoneOff,
-                size: 30,
+                size: 28,
                 color: Colors.white,
               ),
             ),

@@ -91,7 +91,12 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
     _scrollController.addListener(_onScroll);
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      ref.read(chatV2ReadStateProvider.notifier).markChannelAsRead(widget.channelId);
+      final initialCh = ref.read(chatV2ChannelsProvider.select(
+        (async) => async.valueOrNull?.where((c) => c.id == widget.channelId).firstOrNull,
+      ));
+      ref
+          .read(chatV2ReadStateProvider.notifier)
+          .markChannelAsRead(widget.channelId, lastMessageDate: initialCh?.lastMessageDate);
 
       final cleanTitle = widget.title != null ? ChatV2Channel.cleanChannelName(widget.title!) : null;
       final titleLower = (cleanTitle ?? widget.title ?? '').toLowerCase();

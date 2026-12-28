@@ -1629,19 +1629,8 @@ class _ChatV2InfoSheetState extends ConsumerState<ChatV2InfoSheet> {
                             width: 84,
                             height: 84,
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: avatarGrad,
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
+                              color: avatarGrad.first,
                               shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: avatarGrad.first.withValues(alpha: 0.3),
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
                             ),
                             alignment: Alignment.center,
                             child: ClipOval(

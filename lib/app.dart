@@ -149,7 +149,6 @@ class _VCloudAppState extends ConsumerState<VCloudApp>
       final currentBadge = ref.read(appIconBadgeCountProvider);
       AppBadgeService.instance.updateBadge(currentBadge);
     } else if (state == AppLifecycleState.paused ||
-               state == AppLifecycleState.inactive ||
                state == AppLifecycleState.detached) {
       ref.read(isAppForegroundProvider.notifier).state = false;
       if (!kIsWeb) {
