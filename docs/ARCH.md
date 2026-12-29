@@ -244,3 +244,9 @@ Odoo uses integer IDs and snake_case fields. Existing Flutter models keep their 
 
 ## Security
 Secrets and environment-specific hostnames stay out of committed code. JWTs are stored only in secure storage.
+
+## Hybrid WebView Architecture (`odoo_webview_screen.dart`)
+- **Warm Engine Pool (`_OdooWarmWebViewPool`)**: single reusable authenticated WebView per `(baseUrl|db|uid)`, warmed lightly during idle time on Wi-Fi (`AppScaffold.scheduleIdlePrewarm`, preferring `project_todo` over Discuss/native screens).
+- **SPA Navigation & Visual-Ready Probe**: dispatches menu/action switches through OWL `services.menu.selectMenu` / `services.action.doAction`, tracking `prevHref`, `prevCtrl`, and `prevActionChild` on `window.__vcloudSpaNav`. `_probeOwlDomReady` dismisses the Flutter skeleton overlay once a new view controller, client action (`.o_spreadsheet_dashboard_action`, `.o_website_preview`), or `.o_error_dialog` is visible.
+- **Injection Layer (`_injectOptimizationCssIntoController`)**: injects ES2023/ES2024 compatibility polyfills (`buildOdooCompatibilityPolyfillJs`: `Object.groupBy`, `Array.prototype.toSorted`), HTTP clipboard polyfill, and minified responsive CSS (`buildOdooNativeOptimizationCss`) at `progress >= 20`, `onPageFinished`, and controller attach.
+- **External Browser Handoff SSO (`resolveExternalBrowserUrl`)**: swaps the mobile JWT for a single-use 60s handoff code on the Odoo backend before invoking `launchUrl(..., mode: LaunchMode.externalApplication)`. Third-party origins never trigger handoff.

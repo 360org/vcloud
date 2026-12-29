@@ -178,3 +178,18 @@ and the rest of the app continues to run.
 - Product UI changes should be reflected in `docs/IDEA_IMPROVE.md` so later agents
   understand which ideas came from user direction and which were implementation
   refinements.
+
+## Hybrid WebView, External Browser Handoff SSO & Responsive Spec (`v2.9.43+212`)
+- **One-Time Web Handoff SSO (App → Safari/Chrome)**:
+  - Calling external browser on a same-origin Odoo URL MUST request a short-lived single-use code via `POST /api/v1/mobile/web/handoff` (`redirect`, `color_scheme`) and open `/api/v1/mobile/web/auth?handoff=<code>&db=<db>`.
+  - NEVER pass JWT `accessToken` or `session_id` in external browser query strings or logs (`sanitizeUrlForLog` redacts `token`, `access_token`, `handoff`, `session_id`).
+  - External third-party domains bypass handoff entirely and open directly.
+  - On handoff API failure, safely fall back to the clean same-origin URL (`?db=...`) without exposing `accessToken`.
+- **Native Flutter Module Sub-Menu Bar**:
+  - Reads module navigation tree from `services.menu.getMenuAsTree(app.id)` to render a `38px` horizontal native bar replacing Odoo's hidden mobile navbar, with dynamic left/right scroll fade (`24px`) and bottom-sheet multi-level sub-menus.
+- **Leading AppBar Action (`×` / `‹`)**:
+  - Shows `‹` (step back) strictly when `initialTargetSettled && userInSessionNavSteps > 0 && canWebViewGoBack`; otherwise shows `×` (close module) matching `_handlePop()` semantics.
+- **Responsive & Compatibility Guarantees**:
+  - CSS rules `#11–#14` handle stock overview stacking, `.o_bottom_sheet_spacer` height (`100%` instead of `100dvh`), `360dp–600dp` toolbar/tabs/KPI table scrolling, `.o_list_table` horizontal scroll, monetary wrap, ribbon vs `⋮` clearance, and `.o_view_nocontent` padding.
+  - ES2023/ES2024 polyfills (`Object.groupBy`, `Array.prototype.toSorted`) run before Odoo lazy bundles (`spreadsheet.o_spreadsheet`, `pivot_model.js`) on WebView Chromium `< 117` / iOS Safari `< 17.4`.
+  - `_probeOwlDomReady` recognizes `.o_spreadsheet_dashboard_action`, `.o_website_preview` (non-blank iframe), and `.o_error_dialog` so client actions and error dialogs never stall behind the skeleton overlay.
