@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show NetworkInterface, InternetAddressType;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -59,9 +60,6 @@ String buildOdooNativeOptimizationCss({required bool isDark}) {
   final colorScheme = isDark ? 'dark' : 'light';
   final bgColor = isDark ? '#0F1729' : '#FFFFFF';
   final textColor = isDark ? '#F1F5F9' : '#0F172A';
-  final navbarBg = isDark ? '#1E293B' : '#FFFFFF';
-  final navbarBorder = isDark ? '#334155' : '#E2E8F0';
-  final navbarHover = isDark ? '#334155' : '#F1F5F9';
 
   final darkModeRules = isDark
       ? '''
@@ -294,76 +292,16 @@ textarea::placeholder {
   color: $textColor !important;
 }
 
-/* 1. Giữ thanh menu con của module (.o_menu_sections trên màn rộng / .o_menu_toggle trên điện thoại),
-   chỉ ẩn các thành phần trùng với App Native */
+/* 1. Ẩn navbar web Odoo vì App đã render thanh menu con Native Flutter ngay dưới AppBar
+   (tránh bị trống 38px trên mobile khi theme backend_ui gỡ nút .o_menu_toggle và ui.isSmall ẩn .o_menu_sections) */
+.o_main_navbar,
 .o_menu_brand,
-.o_navbar_apps_menu,
-.o_menu_systray,
-.o_mobile_navbar {
-  display: none !important;
-}
-
 header.o_navbar,
-.o_main_navbar {
-  display: flex !important;
-  align-items: center !important;
-  min-height: 38px !important;
-  height: 38px !important;
-  padding: 0 8px !important;
-  background-color: $navbarBg !important;
-  color: $textColor !important;
-  border-bottom: 1px solid $navbarBorder !important;
-  box-shadow: none !important;
-  flex-wrap: nowrap !important;
-  flex-shrink: 0 !important;
-  overflow: visible !important;
-}
-
-.o_main_navbar .o_menu_sections {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  align-items: center !important;
-  gap: 2px !important;
-  overflow-x: auto !important;
-  overflow-y: hidden !important;
-  white-space: nowrap !important;
-  scrollbar-width: none !important;
-  -webkit-overflow-scrolling: touch !important;
-}
-
-.o_main_navbar .o_menu_sections::-webkit-scrollbar {
+.o_navbar_apps_menu,
+.o_menu_toggle,
+.o_mobile_navbar,
+.o_menu_systray {
   display: none !important;
-}
-
-.o_main_navbar .o_menu_sections .o-dropdown,
-.o_main_navbar .o_menu_sections > a,
-.o_main_navbar .o_menu_sections > button,
-.o_main_navbar .o_menu_sections .o_nav_entry,
-.o_main_navbar .o_menu_sections .dropdown-toggle,
-.o_main_navbar .o_menu_toggle {
-  color: $textColor !important;
-  background: transparent !important;
-  white-space: nowrap !important;
-  font-size: 13px !important;
-  font-weight: 500 !important;
-  padding: 4px 10px !important;
-  min-height: 30px !important;
-  line-height: 1.2 !important;
-  border-radius: 6px !important;
-  flex-shrink: 0 !important;
-  border: 0 !important;
-}
-
-.o_main_navbar .o_menu_toggle {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
-
-.o_main_navbar .o_menu_sections .dropdown-toggle:hover,
-.o_main_navbar .o_menu_sections .o_nav_entry:hover,
-.o_main_navbar .o_menu_sections .show > .dropdown-toggle {
-  background-color: $navbarHover !important;
 }
 
 /* 2. Loại bỏ khoảng trống thừa ở đỉnh trang và hiệu ứng tap mờ */
@@ -480,6 +418,80 @@ String getMinifiedOdooNativeOptimizationCss({required bool isDark}) {
   }
   return _cachedLightMinifiedCss ??=
       minify(buildOdooNativeOptimizationCss(isDark: false));
+}
+
+/// Mục menu con của module Odoo hiện tại (đọc từ `services.menu.getMenuAsTree`),
+/// phục vụ thanh điều hướng Native Flutter dưới AppBar (hoạt động cả khi `backend_ui`
+/// gỡ `.o_menu_toggle` và `ui.isSmall` ẩn `.o_menu_sections`).
+@visibleForTesting
+class OdooSubMenuSection {
+  const OdooSubMenuSection({
+    required this.id,
+    required this.name,
+    this.actionId,
+    this.children = const [],
+  });
+
+  final int id;
+  final String name;
+  final int? actionId;
+  final List<OdooSubMenuSection> children;
+
+  bool get hasChildren => children.isNotEmpty;
+}
+
+/// Giải mã JSON menu con trả về từ `runJavaScriptReturningResult` (tự xử lý chuỗi JSON bị bọc 2 lớp trên Android).
+@visibleForTesting
+List<OdooSubMenuSection> parseOdooSubMenuJson(Object? rawResult) {
+  if (rawResult == null) return const [];
+  dynamic decoded = rawResult;
+  for (var i = 0; i < 2; i++) {
+    if (decoded is String) {
+      final trimmed = decoded.trim();
+      if (trimmed.isEmpty || trimmed == 'null' || trimmed == 'undefined') {
+        return const [];
+      }
+      try {
+        decoded = jsonDecode(trimmed);
+      } catch (_) {
+        return const [];
+      }
+    }
+  }
+  if (decoded is! List) return const [];
+
+  OdooSubMenuSection? parseNode(dynamic item, int depth) {
+    if (item is! Map || depth > 4) return null;
+    final rawId = item['id'];
+    final id = rawId is num ? rawId.toInt() : int.tryParse(rawId?.toString() ?? '');
+    final name = item['name']?.toString().trim() ?? '';
+    if (id == null || id <= 0 || name.isEmpty) return null;
+    final rawAction = item['actionId'];
+    final actionId = rawAction is num
+        ? rawAction.toInt()
+        : int.tryParse(rawAction?.toString() ?? '');
+    final rawChildren = item['children'];
+    final children = <OdooSubMenuSection>[];
+    if (rawChildren is List) {
+      for (final c in rawChildren) {
+        final parsed = parseNode(c, depth + 1);
+        if (parsed != null) children.add(parsed);
+      }
+    }
+    return OdooSubMenuSection(
+      id: id,
+      name: name,
+      actionId: actionId,
+      children: children,
+    );
+  }
+
+  final out = <OdooSubMenuSection>[];
+  for (final item in decoded) {
+    final parsed = parseNode(item, 0);
+    if (parsed != null) out.add(parsed);
+  }
+  return out;
 }
 
 /// Trích xuất hash fragment của Odoo từ URL thô (dùng cho SPA Hash Routing tức thì)
@@ -1563,6 +1575,9 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   bool _isSlowNetworkDetected = false;
   bool _isDismissedSlowNetworkBanner = false;
   bool _isOpeningExternalBrowser = false;
+  List<OdooSubMenuSection> _moduleSubMenus = const [];
+  int? _activeSubMenuId;
+  int? _activeSubMenuAppId;
 
   void _startColdHintWatcher() {
     _coldHintTimer?.cancel();
@@ -1610,6 +1625,296 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       _isVisualReady = true;
       _isColdHintVisible = false;
     });
+    if (controller != null && !kIsWeb) {
+      final expectedMenuId = parseOdooNavigationTarget(_activeRawUrl)?.menuId;
+      unawaited(_refreshModuleSubMenus(controller, generation, expectedMenuId: expectedMenuId));
+    }
+  }
+
+  Future<void> _refreshModuleSubMenus(
+    WebViewController controller,
+    int generation, {
+    int? expectedMenuId,
+    bool isRetry = false,
+  }) async {
+    if (!mounted || generation != _navGeneration || kIsWeb) return;
+    try {
+      final raw = await controller.runJavaScriptReturningResult('''
+        (function() {
+          try {
+            var owl = window.odoo && window.odoo.__WOWL_DEBUG__ && window.odoo.__WOWL_DEBUG__.root;
+            var ms = owl && owl.env && owl.env.services && owl.env.services.menu;
+            if (!ms || !ms.getCurrentApp || !ms.getMenuAsTree) return JSON.stringify({ appId: null, sections: [] });
+            var app = ms.getCurrentApp();
+            if ((!app || !app.id) && ${expectedMenuId ?? 0} > 0) {
+              app = ms.getMenu(${expectedMenuId ?? 0});
+            }
+            if (!app || !app.id) return JSON.stringify({ appId: null, sections: [] });
+            var tree = ms.getMenuAsTree(app.id);
+            function pack(node, depth) {
+              if (!node || !node.id || !node.name || depth > 4) return null;
+              var kids = (node.childrenTree || []).map(function(c) { return pack(c, depth + 1); }).filter(Boolean);
+              return { id: node.id, name: node.name, actionId: node.actionID || null, children: kids };
+            }
+            var sections = (tree && tree.childrenTree ? tree.childrenTree : [])
+              .map(function(n) { return pack(n, 0); })
+              .filter(Boolean);
+            return JSON.stringify({ appId: app.id, sections: sections });
+          } catch (e) {
+            return JSON.stringify({ appId: null, sections: [] });
+          }
+        })()
+      ''').timeout(const Duration(seconds: 3));
+      if (!mounted || generation != _navGeneration) return;
+      dynamic decoded = raw;
+      for (var i = 0; i < 2; i++) {
+        if (decoded is String) {
+          decoded = jsonDecode(decoded.trim());
+        }
+      }
+      if (decoded is! Map) return;
+      final rawAppId = decoded['appId'];
+      final appId = rawAppId is num
+          ? rawAppId.toInt()
+          : int.tryParse(rawAppId?.toString() ?? '');
+      final sections = parseOdooSubMenuJson(decoded['sections']);
+      // Nếu selectMenu() chưa kịp đổi currentApp sang module mới, thử lại 1 lần sau 450ms.
+      if (!isRetry &&
+          expectedMenuId != null &&
+          expectedMenuId > 0 &&
+          appId != expectedMenuId) {
+        Future<void>.delayed(const Duration(milliseconds: 450), () {
+          if (mounted && generation == _navGeneration) {
+            unawaited(
+              _refreshModuleSubMenus(
+                controller,
+                generation,
+                expectedMenuId: expectedMenuId,
+                isRetry: true,
+              ),
+            );
+          }
+        });
+      }
+      final appChanged = appId != _activeSubMenuAppId;
+      final changed = appChanged ||
+          sections.length != _moduleSubMenus.length ||
+          !List.generate(
+            sections.length,
+            (i) => sections[i].id == _moduleSubMenus[i].id,
+          ).every((ok) => ok);
+      if (changed && mounted) {
+        setState(() {
+          _activeSubMenuAppId = appId;
+          _moduleSubMenus = sections;
+          if (appChanged && sections.isNotEmpty) {
+            _activeSubMenuId = sections.first.id;
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _selectOdooMenuById(int menuId, {int? parentSectionId}) async {
+    final controller = _controller;
+    if (controller == null || kIsWeb) return;
+    if (mounted) {
+      setState(() {
+        _activeSubMenuId = parentSectionId ?? menuId;
+      });
+    }
+    try {
+      await controller.runJavaScript('''
+        (function() {
+          try {
+            var owl = window.odoo && window.odoo.__WOWL_DEBUG__ && window.odoo.__WOWL_DEBUG__.root;
+            var ms = owl && owl.env && owl.env.services && owl.env.services.menu;
+            if (!ms || !ms.getMenu || !ms.selectMenu) return;
+            var menu = ms.getMenu($menuId);
+            if (menu) { ms.selectMenu(menu); }
+          } catch (_) {}
+        })();
+      ''');
+      _userInSessionNavSteps++;
+    } catch (e) {
+      debugPrint('[VCLOUD_WEBVIEW] _selectOdooMenuById error: $e');
+    }
+  }
+
+  void _onSubMenuSectionTapped(OdooSubMenuSection section, bool isDark) {
+    if (!section.hasChildren) {
+      unawaited(_selectOdooMenuById(section.id));
+      return;
+    }
+    final bg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final titleColor = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+    final mutedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+
+    final rows = <Widget>[];
+    void addTree(List<OdooSubMenuSection> nodes, int level) {
+      for (final node in nodes) {
+        if (node.hasChildren) {
+          rows.add(
+            Padding(
+              padding: EdgeInsets.fromLTRB(16 + level * 12.0, 12, 16, 4),
+              child: Text(
+                node.name.toUpperCase(),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.4,
+                  color: mutedColor,
+                ),
+              ),
+            ),
+          );
+          addTree(node.children, level + 1);
+        } else {
+          rows.add(
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16 + level * 12.0,
+              ),
+              title: Text(
+                node.name,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: titleColor,
+                ),
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                unawaited(_selectOdooMenuById(node.id, parentSectionId: section.id));
+              },
+            ),
+          );
+        }
+      }
+    }
+
+    addTree(section.children, 0);
+
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: bg,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+        ),
+        builder: (sheetCtx) {
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.65,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            section.name,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: titleColor,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(LucideIcons.x, size: 18, color: mutedColor),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, color: borderColor),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.only(bottom: 12),
+                      children: rows,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildModuleSubMenuBar(BuildContext context, bool isDark) {
+    if (_moduleSubMenus.isEmpty || kIsWeb) return const SizedBox.shrink();
+    final bg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final border = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
+    final activeBg = isDark
+        ? const Color(0xFF38BDF8).withValues(alpha: 0.16)
+        : AppColors.primary.withValues(alpha: 0.12);
+    final activeText = isDark ? const Color(0xFF38BDF8) : AppColors.primary;
+
+    return Container(
+      key: const Key('webview_module_submenu_bar'),
+      height: 38,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: bg,
+        border: Border(bottom: BorderSide(color: border, width: 1)),
+      ),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        itemCount: _moduleSubMenus.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        itemBuilder: (ctx, i) {
+          final section = _moduleSubMenus[i];
+          final isActive = section.id == _activeSubMenuId;
+          return Material(
+            color: isActive ? activeBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => _onSubMenuSectionTapped(section, isDark),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      section.name,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                        color: isActive ? activeText : textColor,
+                      ),
+                    ),
+                    if (section.hasChildren) ...[
+                      const SizedBox(width: 3),
+                      Icon(
+                        LucideIcons.chevronDown,
+                        size: 13,
+                        color: isActive ? activeText : textColor,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _probeOwlDomReady(
@@ -1918,6 +2223,9 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       _isDismissedSlowNetworkBanner = false;
       _isVisualReady = false;
       _isColdHintVisible = false;
+      _moduleSubMenus = const [];
+      _activeSubMenuId = null;
+      _activeSubMenuAppId = null;
     });
     _startColdHintWatcher();
     if (kIsWeb) {
@@ -2814,6 +3122,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
               ),
             if (_isSlowNetworkDetected && !_isDismissedSlowNetworkBanner && _isLoading && !_hasError)
               _buildSlowNetworkBanner(context, isDark),
+            if (!_hasError) _buildModuleSubMenuBar(context, isDark),
             Expanded(
               child: _hasError
                   ? Center(

@@ -280,23 +280,41 @@ void main() {
       expect(resolveLightweightPrewarmUrl(apps: nativeOnly), equals('/web'));
     });
 
-    test('17_buildOdooNativeOptimizationCss keeps module sub-menus visible and hides only duplicate chrome', () {
+    test('17_buildOdooNativeOptimizationCss hides Odoo navbar cleanly so Native Flutter sub-menu bar replaces it', () {
       final light = buildOdooNativeOptimizationCss(isDark: false);
       final dark = buildOdooNativeOptimizationCss(isDark: true);
 
       for (final css in [light, dark]) {
-        expect(css, contains('.o_menu_sections'));
-        expect(css, contains('.o_menu_toggle'));
-        expect(css, contains('display: flex !important;'));
-        expect(css, contains('display: inline-flex !important;'));
-        expect(css, contains('.o_menu_brand'));
-        expect(css, contains('.o_navbar_apps_menu'));
+        expect(css, contains('.o_main_navbar'));
+        expect(css, contains('header.o_navbar'));
         expect(css, contains('.o_menu_systray'));
-        expect(css, isNot(contains('header.o_navbar,\n.o_menu_toggle')));
-        expect(css, isNot(contains('.o_main_navbar,\n.o_menu_brand,\nheader.o_navbar,\n.o_navbar_apps_menu,\n.o_menu_toggle,\n.o_mobile_navbar {\n  display: none !important;')));
+        expect(css, contains('display: none !important;'));
+        expect(css, contains('flex: 1 1 auto !important;'));
       }
-      expect(light, contains('background-color: #FFFFFF !important;'));
-      expect(dark, contains('background-color: #1E293B !important;'));
+    });
+
+    test('18_parseOdooSubMenuJson parses direct list and double-encoded JSON from Android WebView', () {
+      const sample = '[{"id":211,"name":"Tổng quan","actionId":284,"children":[]},{"id":206,"name":"Sản phẩm","actionId":null,"children":[{"id":208,"name":"Sản phẩm","actionId":316,"children":[]}]}]';
+      final parsed1 = parseOdooSubMenuJson(sample);
+      expect(parsed1.length, equals(2));
+      expect(parsed1[0].name, equals('Tổng quan'));
+      expect(parsed1[0].hasChildren, isFalse);
+      expect(parsed1[1].name, equals('Sản phẩm'));
+      expect(parsed1[1].hasChildren, isTrue);
+      expect(parsed1[1].children.first.actionId, equals(316));
+
+      final doubleEncoded = '"${sample.replaceAll('"', '\\"')}"';
+      final parsed2 = parseOdooSubMenuJson(doubleEncoded);
+      expect(parsed2.length, equals(2));
+      expect(parsed2[1].children.first.id, equals(208));
+    });
+
+    test('19_parseOdooSubMenuJson safely ignores malformed or empty payloads', () {
+      expect(parseOdooSubMenuJson(null), isEmpty);
+      expect(parseOdooSubMenuJson(''), isEmpty);
+      expect(parseOdooSubMenuJson('null'), isEmpty);
+      expect(parseOdooSubMenuJson('{bad json'), isEmpty);
+      expect(parseOdooSubMenuJson('[{"id":0,"name":"Invalid"},{"id":12,"name":""}]'), isEmpty);
     });
   });
 }
