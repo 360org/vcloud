@@ -4,6 +4,11 @@ Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend*
 
 ## [v2.9.43+212] — 2026-12-29 (App → Trình Duyệt Ngoài Tự Đăng Nhập Bằng One-Time Handoff Code & Tối Ưu WebView An Toàn)
 
+- **[FIX/WEBVIEW-P3] Khắc Phục `Trang tổng quan`, `Partners` & Loading Overlay Client Actions (`odoo_webview_screen.dart`, `webview_safe_optimizations_test.dart`)**:
+  * **Polyfill ES2023/ES2024 (`buildOdooCompatibilityPolyfillJs`)**: bổ sung `Object.groupBy` (khắc phục lỗi `TypeError: Object.groupBy is not a function` trong `spreadsheet.o_spreadsheet` / `sunburstGroupBy` trên WebView Chromium `< 117`, ví dụ MuMuPlayer `110.0.5481.154` và thiết bị Android/iOS cũ) và `Array.prototype.toSorted` (dùng trong `web/views/pivot/pivot_model.js`).
+  * **Mở khóa nhanh SPA Probe cho Client Action & Error Dialog**: cập nhật `__vcloudSpaNav` (`prevActionChild`), `_probeOwlDomReady` và `_onOwlVisualReadyTimeout` nhận diện `.o_spreadsheet_dashboard_action` (`Trang tổng quan`), `.o_website_preview` (`Trang web`, kiểm tra iframe không trắng), và `.o_error_dialog` (không che hộp thoại lỗi thật dưới skeleton `"Đang mở..."` 15s+).
+  * **Server test `:1910` — `partner_management` (`a6309f4`, `v19.0.1.0.6`)**: fast-forward `origin/19.0` từ `6b8e238` (`19.0.1.0.1`) lên `a6309f4` khớp đúng DB `vuahethong_1212` (`19.0.1.0.6`), khôi phục đủ 4 trường `short_url`, `ai_plan_id`, `ai_trial_days`, `ai_policy_description` gây crash `Partners`.
+  * Bổ sung unit test `25`.
 - **[FIX/WEBVIEW-AUDIT] Sửa Responsive Đa Module Từ Đợt Audit 37 Module (`odoo_webview_screen.dart`, `webview_safe_optimizations_test.dart`)**:
   * **Backend `survey_categories` (`v19.0.1.0.1`, commit `23abe69`)**: xóa rule toàn cục `.col-6 { display: flex; align-items: center; }` gây dính chữ hàng loạt trên `Lịch hẹn`, `eLearning`, `Marketing trên MXH`, `Tồn kho` (cả Web desktop lẫn Mobile), scope `.o_form_label` / `.loi` vào `.o_survey_kanban`.
   * **CSS rule #14 (mọi module `<= 767.98px`)**:

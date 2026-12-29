@@ -420,5 +420,14 @@ void main() {
       expect(css, contains('.o_kanban_record:has(.ribbon) .o_dropdown_kanban'));
       expect(css, contains('.o_view_nocontent .o_nocontent_help'));
     });
+
+    test('25_buildOdooCompatibilityPolyfillJs provides Object.groupBy and Array.prototype.toSorted', () {
+      final js = buildOdooCompatibilityPolyfillJs();
+      expect(js, contains("typeof Object.groupBy !== 'function'"));
+      expect(js, contains("Object.defineProperty(Object, 'groupBy'"));
+      expect(js, contains('Object.create(null)'));
+      expect(js, contains("typeof Array.prototype.toSorted !== 'function'"));
+      expect(js, contains("Object.defineProperty(Array.prototype, 'toSorted'"));
+    });
   });
 }

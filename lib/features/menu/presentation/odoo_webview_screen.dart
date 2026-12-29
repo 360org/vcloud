@@ -881,6 +881,49 @@ String _escapeJsSingleQuoted(String input) {
       .replaceAll('\r', '');
 }
 
+/// Polyfill JS tương thích ES2023/ES2024 cho Android System WebView < 117 & iOS Safari < 17.4.
+/// - `Object.groupBy`: Odoo 19 `spreadsheet.o_spreadsheet` (sunburst/treemap/pivot) gọi trực tiếp
+///   và crash trên WebView 110 với `TypeError: Object.groupBy is not a function`.
+/// - `Array.prototype.toSorted`: Odoo 19 `web/views/pivot/pivot_model.js` gọi trực tiếp.
+String buildOdooCompatibilityPolyfillJs() {
+  return r'''
+if (typeof Object.groupBy !== 'function') {
+  Object.defineProperty(Object, 'groupBy', {
+    configurable: true,
+    writable: true,
+    value: function(items, callbackFn) {
+      if (typeof callbackFn !== 'function') {
+        throw new TypeError('callbackFn must be a function');
+      }
+      var result = Object.create(null);
+      var list = Array.from(items || []);
+      for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        var rawKey = callbackFn(item, i);
+        var key = typeof rawKey === 'symbol' ? rawKey : String(rawKey);
+        if (Object.prototype.hasOwnProperty.call(result, key)) {
+          result[key].push(item);
+        } else {
+          result[key] = [item];
+        }
+      }
+      return result;
+    }
+  });
+}
+if (typeof Array.prototype.toSorted !== 'function') {
+  Object.defineProperty(Array.prototype, 'toSorted', {
+    configurable: true,
+    writable: true,
+    enumerable: false,
+    value: function(compareFn) {
+      return Array.prototype.slice.call(this).sort(compareFn);
+    }
+  });
+}
+''';
+}
+
 Future<void> _injectOptimizationCssIntoController(
   WebViewController ctrl, {
   required bool isDark,
@@ -888,8 +931,12 @@ Future<void> _injectOptimizationCssIntoController(
   try {
     final themeKey = isDark ? 'dark' : 'light';
     final minifiedCss = getMinifiedOdooNativeOptimizationCss(isDark: isDark);
+    final compatPolyfillJs = buildOdooCompatibilityPolyfillJs();
     await ctrl.runJavaScript('''
       (function() {
+        // 0. Inject ES2023/ES2024 Polyfill cho WebView cũ (Chromium < 117 / iOS < 17.4)
+        $compatPolyfillJs
+
         // 1. Inject Clipboard Polyfill cho môi trường HTTP Non-Secure Context (Local Server IP)
         // Tránh lỗi RPCErrorDialog crash: Cannot read properties of undefined (reading 'writeText')
         if (typeof window !== 'undefined' && (!window.navigator || !window.navigator.clipboard)) {
@@ -2364,6 +2411,16 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     try {
       final result = await controller.runJavaScriptReturningResult('''
         (function() {
+          // Ưu tiên nhả overlay ngay khi Odoo đã hiện hộp thoại lỗi để người dùng thấy thông báo thật
+          var errDlg = document.querySelector('.o_dialog .o_error_dialog, .o_error_dialog');
+          if (errDlg) {
+            var eSt = window.getComputedStyle(errDlg);
+            var eRect = errDlg.getBoundingClientRect ? errDlg.getBoundingClientRect() : null;
+            if ((!eSt || (eSt.display !== 'none' && eSt.visibility !== 'hidden')) &&
+                (!eRect || (eRect.width > 0 && eRect.height > 0))) {
+              return true;
+            }
+          }
           var loading = document.querySelector('.o_loading_indicator');
           if (loading) {
             var st = window.getComputedStyle(loading);
@@ -2378,24 +2435,49 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
             }
           }
           var nav = window.__vcloudSpaNav;
-          var curCtrl = document.querySelector('.o_action_manager .o_view_controller');
+          var am = document.querySelector('.o_action_manager');
+          var curCtrl = am ? am.querySelector('.o_view_controller') : null;
+          var curActionChild = am ? am.firstElementChild : null;
           if (nav) {
+            var actionChildChanged = !!(curActionChild && curActionChild !== nav.prevActionChild);
             if (nav.prevCtrl) {
-              // Trong chuyển trang SPA: phải đợi OWL thay ViewController cũ bằng controller mới
-              if (!curCtrl || curCtrl === nav.prevCtrl) {
+              // Trong chuyển trang SPA: đợi ViewController mới HOẶC Client Action mới (Dashboard/Website) thay thế view cũ
+              if (curCtrl === nav.prevCtrl || (!curCtrl && !actionChildChanged)) {
                 return false;
               }
             } else {
               var urlChanged = (window.location.href || '') !== (nav.prevHref || '');
-              if (!curCtrl && !urlChanged) {
+              if (!curCtrl && !actionChildChanged && !urlChanged) {
                 return false;
               }
             }
           }
-          var root = curCtrl || document.querySelector('.o_calendar_view, .o_list_view, .o_kanban_view, .o_form_view, .o_home_menu, .o_portal_wrap, main');
+          var root = curCtrl || document.querySelector('.o_spreadsheet_dashboard_action, .o_website_preview, .o_calendar_view, .o_list_view, .o_kanban_view, .o_form_view, .o_home_menu, .o_portal_wrap, main');
           if (!root) return false;
           var rect = root.getBoundingClientRect ? root.getBoundingClientRect() : null;
           if (rect && rect.height <= 0) return false;
+          if (root.classList && root.classList.contains('o_website_preview')) {
+            var iframe = root.querySelector('iframe');
+            if (!iframe) return false;
+            var iRect = iframe.getBoundingClientRect ? iframe.getBoundingClientRect() : null;
+            if (!iRect || iRect.height <= 80) return false;
+            try {
+              var iDoc = iframe.contentDocument;
+              if (iDoc) {
+                var iHref = (iDoc.location && iDoc.location.href) ? iDoc.location.href : '';
+                if (!iHref || iHref === 'about:blank' || iDoc.readyState === 'loading') {
+                  return false;
+                }
+                return !!(iDoc.body && iDoc.body.innerText && iDoc.body.innerText.trim().length > 0);
+              }
+            } catch (_) {}
+            return true;
+          }
+          if (root.classList && root.classList.contains('o_spreadsheet_dashboard_action')) {
+            var hasDashContent = !!root.querySelector('.o-spreadsheet, canvas, .o-scorecard, .o_spreadsheet_dashboard_search_panel');
+            var dashText = (root.innerText || '').trim();
+            return hasDashContent || dashText.length > 0;
+          }
           if (curCtrl) {
             var contentEl = curCtrl.querySelector('.o_content');
             if (contentEl) {
@@ -2486,7 +2568,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
             return 'ready';
           }
           var hasApp = !!document.querySelector(
-            '.o_home_menu, .o_portal_wrap, main, form, table, canvas'
+            '.o_error_dialog, .o_spreadsheet_dashboard_action, .o_website_preview, .o_home_menu, .o_portal_wrap, main, form, table, canvas'
           );
           if (hasApp || rawBodyText.length > 0) return 'ready';
           if (document.querySelector('.o_action_manager')) return 'loading';
@@ -3011,10 +3093,12 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
               var resId = $resId;
               var menuId = $menuId;
               var actionParam = '$actionEsc';
-              var prevCtrl = document.querySelector('.o_action_manager .o_view_controller');
+              var am = document.querySelector('.o_action_manager');
+              var prevCtrl = am ? am.querySelector('.o_view_controller') : null;
               window.__vcloudSpaNav = {
                 prevHref: window.location.href || '',
-                prevCtrl: prevCtrl
+                prevCtrl: prevCtrl,
+                prevActionChild: am ? am.firstElementChild : null
               };
 
               if (model && resId > 0) {
@@ -3052,9 +3136,11 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
                 webClientMounted &&
                 path.indexOf('/web') === 0 &&
                 path.indexOf('/web/login') !== 0) {
+              var amHash = document.querySelector('.o_action_manager');
               window.__vcloudSpaNav = {
                 prevHref: window.location.href || '',
-                prevCtrl: document.querySelector('.o_action_manager .o_view_controller')
+                prevCtrl: amHash ? amHash.querySelector('.o_view_controller') : null,
+                prevActionChild: amHash ? amHash.firstElementChild : null
               };
               if (window.location.hash !== hashTarget) {
                 window.location.hash = hashTarget;
