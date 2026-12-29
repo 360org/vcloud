@@ -391,11 +391,6 @@ a {
   display: none !important;
 }
 
-/* 11. Chống nghẽn hiển thị phông chữ (FOIT) khi mạng 3G/4G chập chờn */
-* {
-  font-display: swap !important;
-}
-
 $darkModeRules
 ''';
 }
@@ -407,16 +402,19 @@ String? _cachedDarkMinifiedCss;
 /// nhằm loại bỏ hoàn toàn chi phí chạy RegExp lặp lại trên UI thread khi tải trang.
 @visibleForTesting
 String getMinifiedOdooNativeOptimizationCss({required bool isDark}) {
-  if (isDark) {
-    return _cachedDarkMinifiedCss ??= buildOdooNativeOptimizationCss(isDark: true)
-        .replaceAll('\n', ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .replaceAll("'", r"\'");
-  }
-  return _cachedLightMinifiedCss ??= buildOdooNativeOptimizationCss(isDark: false)
+  String minify(String raw) => raw
+      .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
       .replaceAll('\n', ' ')
       .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
       .replaceAll("'", r"\'");
+
+  if (isDark) {
+    return _cachedDarkMinifiedCss ??=
+        minify(buildOdooNativeOptimizationCss(isDark: true));
+  }
+  return _cachedLightMinifiedCss ??=
+      minify(buildOdooNativeOptimizationCss(isDark: false));
 }
 
 /// Trích xuất hash fragment của Odoo từ URL thô (dùng cho SPA Hash Routing tức thì)
@@ -545,6 +543,7 @@ Future<void> _injectOptimizationCssIntoController(
   required bool isDark,
 }) async {
   try {
+    final themeKey = isDark ? 'dark' : 'light';
     final minifiedCss = getMinifiedOdooNativeOptimizationCss(isDark: isDark);
     await ctrl.runJavaScript('''
       (function() {
@@ -575,7 +574,7 @@ Future<void> _injectOptimizationCssIntoController(
           };
         }
 
-        // 2. Inject Native Styling
+        // 2. Inject Native Styling (chỉ cập nhật DOM khi chưa gắn hoặc đổi Sáng/Tối)
         var styleId = 'vcloud-native-optimization-style';
         var existing = document.getElementById(styleId);
         var root = document.head || document.documentElement;
@@ -587,7 +586,8 @@ Future<void> _injectOptimizationCssIntoController(
         } else if (existing.parentNode !== root && root) {
           root.appendChild(existing);
         }
-        if (existing) {
+        if (existing && (existing.getAttribute('data-theme') !== '$themeKey' || !existing.textContent)) {
+          existing.setAttribute('data-theme', '$themeKey');
           existing.textContent = '$minifiedCss';
         }
       })();
@@ -600,7 +600,7 @@ Future<void> _injectOptimizationCssIntoController(
 /// Quản lý Warm WebView Engine duy nhất theo phiên đăng nhập `(baseUrl|db|uid)`.
 /// Giúp làm ấm trước OWL WebClient (10MB JS/CSS) và giữ nguyên engine giữa các lần đóng/mở màn hình,
 /// giảm thời gian mở ứng dụng/chứng từ từ ~3.2s–8.8s xuống ~100ms–300ms.
-class _OdooWarmWebViewPool {
+class _OdooWarmWebViewPool with WidgetsBindingObserver {
   _OdooWarmWebViewPool._();
 
   static final _OdooWarmWebViewPool instance = _OdooWarmWebViewPool._();
@@ -612,6 +612,7 @@ class _OdooWarmWebViewPool {
   bool _hasInjectedEagerCss = false;
   bool _hasAutoClearedCacheOnCssError = false;
   bool _lastIsDark = false;
+  bool _memoryObserverRegistered = false;
   _OdooWebViewScreenState? _activeOwner;
   Timer? _prewarmDebounceTimer;
   bool _isPrewarming = false;
@@ -619,6 +620,39 @@ class _OdooWarmWebViewPool {
   int _poolSsoRecoveryAttempts = 0;
   int _poolGeneration = 0;
   static const Duration kPrewarmDebounceDuration = OdooWebViewScreen.prewarmDebounceDuration;
+
+  void _ensureMemoryObserverRegistered() {
+    if (_memoryObserverRegistered) return;
+    try {
+      WidgetsBinding.instance.addObserver(this);
+      _memoryObserverRegistered = true;
+    } catch (_) {}
+  }
+
+  /// Giải phóng Warm WebView khi OS báo thiếu RAM và không có màn hình nào đang mở.
+  /// Không xóa cookie để tránh làm mất phiên SSO đang hợp lệ.
+  bool evictIdleForMemoryPressure() {
+    if (_isLeased || _activeOwner != null || _controller == null) {
+      return false;
+    }
+    _poolGeneration++;
+    _prewarmDebounceTimer?.cancel();
+    _prewarmDebounceTimer = null;
+    _isPrewarming = false;
+    _isPrewarmLoadInFlight = false;
+    _controller = null;
+    _sessionSignature = null;
+    _isOwlReady = false;
+    _hasInjectedEagerCss = false;
+    _hasAutoClearedCacheOnCssError = false;
+    debugPrint('[VCLOUD_WEBVIEW] 🧹 OS memory pressure -> giải phóng Warm WebView rảnh để tiết kiệm RAM');
+    return true;
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    evictIdleForMemoryPressure();
+  }
 
   bool get isPlatformSupported {
     if (kIsWeb) return false;
@@ -647,6 +681,7 @@ class _OdooWarmWebViewPool {
     bool immediate = false,
   }) async {
     if (!isPlatformSupported) return;
+    _ensureMemoryObserverRegistered();
     final session = odooApiClient.session;
     if (session == null || session.isExpired || session.scope == 'portal') {
       return;
@@ -785,6 +820,7 @@ class _OdooWarmWebViewPool {
     required OdooSession? session,
   }) async {
     _lastIsDark = isDark;
+    _ensureMemoryObserverRegistered();
     _prewarmDebounceTimer?.cancel();
     _prewarmDebounceTimer = null;
 
@@ -1096,11 +1132,14 @@ class _OdooWarmWebViewPool {
     final effectiveBaseUrl = odooApiClient.baseUrl.isNotEmpty
         ? odooApiClient.baseUrl
         : (session?.baseUrl ?? '');
-    if (uriForCookie.path.contains('/api/v1/mobile/web/auth') ||
-        !OdooWebViewScreen.isSsoAuthenticatedFor(
-          session,
-          baseUrl: effectiveBaseUrl,
-        )) {
+    if (shouldClearCookiesOnControllerInit(
+      bindToPoolCallbacks: bindToPoolCallbacks,
+      targetUri: uriForCookie,
+      isSsoAuthenticated: OdooWebViewScreen.isSsoAuthenticatedFor(
+        session,
+        baseUrl: effectiveBaseUrl,
+      ),
+    )) {
       setupTasks.add(
         WebViewCookieManager().clearCookies().catchError((Object cookieErr) {
           debugPrint('[VCLOUD_WEBVIEW] Lỗi xóa cookie cũ: $cookieErr');
@@ -1813,7 +1852,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       unawaited(_recoverFromLoginRedirect(session));
       return;
     }
-    if (!url.contains('/api/v1/mobile/web/auth') &&
+    if (!isOdooAuthBridgeUrl(url) &&
         !_isPoppingRoute &&
         !_isSteppingBackInWebView &&
         _ssoRecoveryAttempts < 2 &&
@@ -2357,7 +2396,9 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
 
   Future<void> _openInExternalBrowser() async {
     if (_isOpeningExternalBrowser) return;
-    _isOpeningExternalBrowser = true;
+    setState(() {
+      _isOpeningExternalBrowser = true;
+    });
     try {
       String candidateUrl = _activeRawUrl;
       if (!kIsWeb && _controller != null) {
@@ -2421,7 +2462,13 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     } catch (e, stack) {
       debugPrint('[VCLOUD_WEBVIEW] _openInExternalBrowser error: $e\n$stack');
     } finally {
-      _isOpeningExternalBrowser = false;
+      if (mounted) {
+        setState(() {
+          _isOpeningExternalBrowser = false;
+        });
+      } else {
+        _isOpeningExternalBrowser = false;
+      }
     }
   }
 
@@ -2501,7 +2548,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
 
     // Chỉ tính toán fullUrl trên nền tảng Flutter Web (iframe); tránh tính toán thừa mỗi lần rebuild trên Mobile
     final webIframeUrl = kIsWeb ? _buildTargetUrl() : '';
-    final isDark = Theme.of(context).brightness == Brightness.dark || _isDarkTheme;
+    final isDark = _isDarkTheme;
     final authUser = ref.watch(authControllerProvider).valueOrNull;
     final hasBottomBar = AppScaffold.shouldShowAppsDrawer(
       user: authUser,
@@ -2532,13 +2579,22 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
             onPressed: _handleReload,
           ),
           IconButton(
-            icon: const Icon(
-              LucideIcons.externalLink,
-              color: Colors.white,
-              size: 18,
-            ),
+            icon: _isOpeningExternalBrowser
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : const Icon(
+                    LucideIcons.externalLink,
+                    color: Colors.white,
+                    size: 18,
+                  ),
             tooltip: 'Mở bằng trình duyệt',
-            onPressed: _openInExternalBrowser,
+            onPressed: _isOpeningExternalBrowser ? null : _openInExternalBrowser,
           ),
         ],
         body: Padding(
@@ -2938,21 +2994,37 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   }
 }
 
-/// Kiểm tra chặt chẽ cùng Origin (scheme, host, port) giữa URL đích và Odoo server baseUrl
+/// Kiểm tra URL có thuộc cầu xác thực SSO web (`/api/v1/mobile/web/auth` hoặc alias `/vmobile/web/auth`).
+@visibleForTesting
+bool isOdooAuthBridgeUrl(String url) {
+  if (url.isEmpty) return false;
+  final lower = url.toLowerCase();
+  return lower.contains('/api/v1/mobile/web/auth') ||
+      lower.contains('/vmobile/web/auth');
+}
+
+/// Quyết định có xóa cookie trước khi nạp controller mới hay không.
+/// Controller standalone tạm (mở chồng khi route cũ đang pop) tuyệt đối không được
+/// xóa global cookie pool của Warm Controller đang giữ phiên SSO hợp lệ.
+@visibleForTesting
+bool shouldClearCookiesOnControllerInit({
+  required bool bindToPoolCallbacks,
+  required Uri targetUri,
+  required bool isSsoAuthenticated,
+}) {
+  if (!bindToPoolCallbacks) return false;
+  return isOdooAuthBridgeUrl(targetUri.path) || !isSsoAuthenticated;
+}
+
+/// Kiểm tra chặt chẽ cùng Origin (scheme, host, port chuẩn hóa 80/443) giữa URL đích và Odoo server baseUrl
 /// để ngăn rò rỉ Authorization Bearer & session_id Cookie sang scheme/port/domain khác.
 @visibleForTesting
 bool isStrictSameOdooOrigin(Uri targetUri, String baseUrl) {
   final baseUri = Uri.tryParse(baseUrl.trim());
-  if (baseUri == null ||
-      !targetUri.hasScheme ||
-      targetUri.host.isEmpty ||
-      !baseUri.hasScheme ||
-      baseUri.host.isEmpty) {
+  if (baseUri == null || baseUri.host.isEmpty) {
     return false;
   }
-  return targetUri.scheme.toLowerCase() == baseUri.scheme.toLowerCase() &&
-      targetUri.host.toLowerCase() == baseUri.host.toLowerCase() &&
-      targetUri.port == baseUri.port;
+  return _isSameOrigin(targetUri, baseUri);
 }
 
 /// ponytail: Lọc bỏ token & session_id nhạy cảm khỏi URL trước khi ghi ra console log
@@ -3036,7 +3108,7 @@ bool shouldIgnoreWebResourceError({
 bool isOdooTechnicalRedirectForPop(String url) {
   if (url.isEmpty) return false;
   final lower = url.toLowerCase();
-  return lower.contains('/api/v1/mobile/web/auth') ||
+  return isOdooAuthBridgeUrl(lower) ||
       lower.contains('/web/login') ||
       lower.contains('/web/database/selector') ||
       lower.contains('/mail/view');
@@ -3103,7 +3175,7 @@ bool isOdooCsrfOrSessionErrorPage(String pageText) {
 bool isOdooLoginRedirectUrl(String url) {
   if (url.isEmpty) return false;
   final lower = url.toLowerCase();
-  if (lower.contains('/api/v1/mobile/web/auth')) return false;
+  if (isOdooAuthBridgeUrl(lower)) return false;
   return lower.contains('/web/login') || lower.contains('/web/database/selector');
 }
 
@@ -3128,7 +3200,7 @@ bool isMainOdooClientUrl(String url, {String? baseUrl}) {
   }
 
   final path = uri.path.toLowerCase();
-  if (path.startsWith('/api/v1/mobile/web/auth') ||
+  if (isOdooAuthBridgeUrl(path) ||
       path.startsWith('/web/login') ||
       path.startsWith('/web/database') ||
       path.startsWith('/web/content') ||

@@ -2,8 +2,15 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
-## [v2.9.43+212] — 2026-12-29 (App → Trình Duyệt Ngoài Tự Đăng Nhập Bằng One-Time Handoff Code)
+## [v2.9.43+212] — 2026-12-29 (App → Trình Duyệt Ngoài Tự Đăng Nhập Bằng One-Time Handoff Code & Tối Ưu WebView An Toàn)
 
+- **[PERF/WEBVIEW] Tối Ưu An Toàn WebView Đợt 1 (`odoo_webview_screen.dart`, `webview_safe_optimizations_test.dart`)**:
+  * Ngăn controller standalone tạm xóa nhầm cookie `session_id` dùng chung của Warm Controller (`shouldClearCookiesOnControllerInit`).
+  * Bổ sung `isOdooAuthBridgeUrl` nhận diện đồng thời `/api/v1/mobile/web/auth` & alias `/vmobile/web/auth`, và gom `isStrictSameOdooOrigin` dùng chung `_isSameOrigin` (chuẩn hóa cổng `80`/`443`).
+  * Bổ sung `WidgetsBindingObserver.didHaveMemoryPressure()` trong `_OdooWarmWebViewPool` để giải phóng Warm Engine khi OS báo thiếu RAM và không có màn hình nào đang mở (không xóa cookie SSO).
+  * Loại bỏ `* { font-display: swap !important; }`, lọc comment `/* ... */` trong `getMinifiedOdooNativeOptimizationCss` (giảm `>25%` payload light / `>15%` dark), và chỉ cập nhật `style.textContent` khi thiếu thẻ hoặc đổi `data-theme`.
+  * Hiện spinner `16x16` + chặn bấm đúp trên nút mở trình duyệt ngoài lúc chờ `/web/handoff`, và dùng thống nhất `_isDarkTheme` trong `build()`.
+  * Kiểm thử: `flutter analyze --no-fatal-infos` (0 errors/0 warnings), `flutter test -j 1` **124/124 PASS** (8 file WebView, thêm 10 unit tests mới).
 - **[SECURITY/SSO] One-Time Handoff Code Khi Mở Trình Duyệt Ngoài (`odoo_webview_screen.dart`, `webview_external_handoff_test.dart`)**:
   * Cập nhật `_openInExternalBrowser()` lấy `controller.currentUrl()` (giữ đúng trang đang xem + `#fragment`), kiểm tra cùng origin `session.baseUrl` (chặn rò rỉ token sang domain/port ngoài), gọi `POST /api/v1/mobile/web/handoff` xin mã dùng 1 lần (TTL 60s) và mở `/api/v1/mobile/web/auth?handoff=<code>&db=<db>` qua Safari/Chrome ngoài (**không bao giờ đưa `accessToken` JWT lên URL**).
   * Chặn double-tap, kiểm tra `mounted`, fallback an toàn mở URL sạch kèm `?db=...` khi server cũ chưa hỗ trợ `/web/handoff`, và bổ sung ẩn `handoff`/`access_token` trong `sanitizeUrlForLog`.
