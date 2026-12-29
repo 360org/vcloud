@@ -602,6 +602,64 @@ div[name="stock_picking"] > .row > .col-6.stock-overview-links {
   }
 }
 
+/* 14. Responsive danh sách nhiều cột, card Kanban & empty-state dùng chung mọi module (<= 768px):
+   - Bảng list view cuộn ngang tự nhiên, không cắt cụt tiêu đề cột (Commissions, AI Provider, Hợp đồng, Cloud Management, Làm sạch dữ liệu)
+   - Card có số tiền không tràn viền phải (Gói đăng ký)
+   - Card có tiêu đề dài / ribbon không đè icon ⋮ (Việc cần làm, Tuyển dụng)
+   - Empty-state có khoảng đệm hai mép (Email Marketing) */
+@media (max-width: 767.98px) {
+  .o_list_renderer {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  .o_list_renderer .o_list_table {
+    width: max-content !important;
+    min-width: 100% !important;
+    table-layout: auto !important;
+  }
+  .o_list_renderer .o_list_table th,
+  .o_list_renderer .o_list_table td {
+    white-space: nowrap !important;
+  }
+  .o_list_renderer .o_list_table th .text-truncate,
+  .o_list_renderer .o_list_table th span {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: nowrap !important;
+  }
+  .o_kanban_record .d-flex:has(.o_field_monetary) {
+    gap: 8px !important;
+    align-items: flex-start !important;
+  }
+  .o_kanban_record .d-flex:has(.o_field_monetary) > :first-child {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    overflow-wrap: break-word !important;
+  }
+  .o_kanban_record .d-flex:has(.o_field_monetary) > .o_field_monetary {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+  .o_kanban_record:has(.o_dropdown_kanban) > main > div:first-child,
+  .o_kanban_record:has(.o_dropdown_kanban) > div:first-child {
+    padding-right: 28px !important;
+  }
+  .o_kanban_record:has(.ribbon) .o_dropdown_kanban {
+    top: auto !important;
+    bottom: 6px !important;
+    right: 6px !important;
+  }
+  .o_view_nocontent {
+    padding: 16px 20px !important;
+    box-sizing: border-box !important;
+  }
+  .o_view_nocontent .o_nocontent_help {
+    max-width: 100% !important;
+    padding: 0 12px !important;
+    box-sizing: border-box !important;
+  }
+}
+
 $darkModeRules
 ''';
 }
@@ -2154,7 +2212,12 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
             ListView.separated(
               controller: _subMenuScrollController,
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: EdgeInsets.fromLTRB(
+                _subMenuCanScrollLeft ? 24 : 10,
+                5,
+                _subMenuCanScrollRight ? 24 : 10,
+                5,
+              ),
               itemCount: _moduleSubMenus.length,
               separatorBuilder: (_, _) => const SizedBox(width: 6),
               itemBuilder: (ctx, i) {
@@ -2200,7 +2263,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
                 left: 0,
                 top: 0,
                 bottom: 0,
-                width: 28,
+                width: 24,
                 child: GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onTap: () {
@@ -2243,7 +2306,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
                 right: 0,
                 top: 0,
                 bottom: 0,
-                width: 28,
+                width: 24,
                 child: GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onTap: () {

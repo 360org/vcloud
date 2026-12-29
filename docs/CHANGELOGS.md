@@ -4,6 +4,15 @@ Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend*
 
 ## [v2.9.43+212] — 2026-12-29 (App → Trình Duyệt Ngoài Tự Đăng Nhập Bằng One-Time Handoff Code & Tối Ưu WebView An Toàn)
 
+- **[FIX/WEBVIEW-AUDIT] Sửa Responsive Đa Module Từ Đợt Audit 37 Module (`odoo_webview_screen.dart`, `webview_safe_optimizations_test.dart`)**:
+  * **Backend `survey_categories` (`v19.0.1.0.1`, commit `23abe69`)**: xóa rule toàn cục `.col-6 { display: flex; align-items: center; }` gây dính chữ hàng loạt trên `Lịch hẹn`, `eLearning`, `Marketing trên MXH`, `Tồn kho` (cả Web desktop lẫn Mobile), scope `.o_form_label` / `.loi` vào `.o_survey_kanban`.
+  * **CSS rule #14 (mọi module `<= 767.98px`)**:
+    - `.o_list_renderer .o_list_table`: `width: max-content` + cuộn ngang mượt, giữ nguyên nhãn `th` (hết cắt tiêu đề ở `Commissions`, `AI Provider`, `Hợp đồng`, `Cloud Management`, `Làm sạch dữ liệu`).
+    - `.o_kanban_record .d-flex:has(.o_field_monetary)`: tiêu đề tự co/xuống dòng, số tiền không tràn viền phải (`Gói đăng ký`).
+    - `.o_kanban_record:has(.o_dropdown_kanban)` & `:has(.ribbon)`: chừa đệm phải `28px` tránh chữ đè `⋮` (`Việc cần làm`) và dời `⋮` xuống góc dưới khi có ribbon góc trên phải (`Tuyển dụng`).
+    - `.o_view_nocontent`: thêm đệm hai mép (`Email Marketing`).
+  * Thanh sub-menu Native: thu hẹp fade `28px → 24px` và thêm đệm động `24px` khi có mũi tên cuộn để mép chữ cuối (`Cấu›`) không sát chevron.
+  * Bổ sung unit test `24`.
 - **[FIX/WEBVIEW-RESPONSIVE] Chống Cắt Mục Bottom Sheet `⋮` & Gọn Toolbar Đa Thiết Bị (`odoo_webview_screen.dart`, `webview_safe_optimizations_test.dart`)**:
   * **CSS rule #12 (`.o_bottom_sheet`)**: đổi `.o_bottom_sheet_spacer` từ `100dvh` (bị cộng cả vùng bottom nav nổi của Flutter gây đẩy mục thứ 4 xuống ngoài khung WebView) sang `100%`, thu gọn `--dropdown-item-padding-y` `16px → 11px`, bật `overflow-y: auto` và `padding-bottom: max(12px, env(safe-area-inset-bottom, 0px))` để mọi mục menu `⋮` trên tất cả module Odoo hiển thị trọn vẹn.
   * **CSS rule #13 (`.o_control_panel` & `.o_office_mail_dashboard`)**: ở màn `<= 767.98px` & `<= 575.98px`, giữ nút toolbar gọn 1 dòng đồng chiều cao (`min-height: 32px/30px`, `white-space: nowrap`, đồng bộ `.o_cp_action_menus .btn` với `⋮`), nén thanh tab `Tất cả / 360 Mails / Office 365` đủ chữ trên 1 hàng (`360dp` không cắt `Office 365`), và đặt `min-width: 520px` + cuộn ngang `.table-responsive` cho bảng KPI 5 cột (`td` wrap tự nhiên trong thẻ, `th` giữ `nowrap` tránh đè `EXCEPTIONS`/`DOMAINS`).

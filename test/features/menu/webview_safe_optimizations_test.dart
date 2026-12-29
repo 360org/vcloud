@@ -411,5 +411,14 @@ void main() {
       expect(css, contains('overflow-x: auto !important;'));
       expect(css, contains('min-width: 520px !important;'));
     });
+
+    test('24_buildOdooNativeOptimizationCss handles list scroll, monetary wrap, ribbon/⋮ clearance, and nocontent padding', () {
+      final css = buildOdooNativeOptimizationCss(isDark: false);
+      expect(css, contains('.o_list_renderer .o_list_table'));
+      expect(css, contains('width: max-content !important;'));
+      expect(css, contains('.o_kanban_record .d-flex:has(.o_field_monetary)'));
+      expect(css, contains('.o_kanban_record:has(.ribbon) .o_dropdown_kanban'));
+      expect(css, contains('.o_view_nocontent .o_nocontent_help'));
+    });
   });
 }
