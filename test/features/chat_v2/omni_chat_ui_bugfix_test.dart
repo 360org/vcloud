@@ -137,6 +137,7 @@ class _FakeChatRepo implements ChatV2Repository {
     String? beforeId,
     String? currentPartnerId,
     String? currentUserId,
+    String? search,
   }) async =>
       const [];
 
