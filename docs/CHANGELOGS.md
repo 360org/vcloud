@@ -2,6 +2,15 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
+## [v2.9.43+212] — 2026-12-29 (App → Trình Duyệt Ngoài Tự Đăng Nhập Bằng One-Time Handoff Code)
+
+- **[SECURITY/SSO] One-Time Handoff Code Khi Mở Trình Duyệt Ngoài (`odoo_webview_screen.dart`, `webview_external_handoff_test.dart`)**:
+  * Cập nhật `_openInExternalBrowser()` lấy `controller.currentUrl()` (giữ đúng trang đang xem + `#fragment`), kiểm tra cùng origin `session.baseUrl` (chặn rò rỉ token sang domain/port ngoài), gọi `POST /api/v1/mobile/web/handoff` xin mã dùng 1 lần (TTL 60s) và mở `/api/v1/mobile/web/auth?handoff=<code>&db=<db>` qua Safari/Chrome ngoài (**không bao giờ đưa `accessToken` JWT lên URL**).
+  * Chặn double-tap, kiểm tra `mounted`, fallback an toàn mở URL sạch kèm `?db=...` khi server cũ chưa hỗ trợ `/web/handoff`, và bổ sung ẩn `handoff`/`access_token` trong `sanitizeUrlForLog`.
+  * Bổ sung 13 unit tests (`webview_external_handoff_test.dart`, **48/48** WebView tests PASS, `flutter analyze`: 0 errors/0 warnings).
+- **[BACKEND/SSO] Đồng Bộ Odoo 19 (`v19.0.1.2.83`) & Odoo 17 (`v17.0.2.5.56`)**:
+  * Thêm `mobile.api.web_handoff_token` (SHA-256 hash, TTL 60s, atomic single-use consume, `@api.autovacuum`, chặn open-redirect) + endpoint `POST /api/v1/mobile/web/handoff` + nhánh `?handoff=` trong `GET /api/v1/mobile/web/auth` kèm `Cache-Control: no-store` & `Referrer-Policy: no-referrer`; đồng bộ bỏ `session_id` khỏi redirect query string trên Odoo 17.
+
 ## [v2.9.43+212] — 2026-12-28 (Audit Chat V2: Fix Realtime/Unread Không Cần Vuốt, Tối Ưu Cache LRU & Polish Unslop)
 
 - **[FIX/CHAT-REALTIME] Khắc Phục Tin Mới & Tin Chưa Đọc Chỉ Hiện Khi Pull-to-Refresh (`odoo_bus_service.dart`, `chat_v2_channels_controller.dart`, `chat_v2_read_state_controller.dart`, `chat_v2_list_screen.dart`, `chat_v2_detail_screen.dart`, `app.dart`)**:

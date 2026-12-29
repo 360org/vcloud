@@ -1328,6 +1328,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   Timer? _owlDomSafetyTimer;
   bool _isSlowNetworkDetected = false;
   bool _isDismissedSlowNetworkBanner = false;
+  bool _isOpeningExternalBrowser = false;
 
   void _startColdHintWatcher() {
     _coldHintTimer?.cancel();
@@ -2355,16 +2356,72 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   }
 
   Future<void> _openInExternalBrowser() async {
+    if (_isOpeningExternalBrowser) return;
+    _isOpeningExternalBrowser = true;
     try {
-      final fullUrl = _buildTargetUrl();
-      debugPrint('[VCLOUD_WEBVIEW] Mở trình duyệt ngoài: ${sanitizeUrlForLog(fullUrl)}');
-      final uri = Uri.parse(fullUrl);
+      String candidateUrl = _activeRawUrl;
+      if (!kIsWeb && _controller != null) {
+        try {
+          final current = await _controller!.currentUrl();
+          if (current != null &&
+              current.trim().isNotEmpty &&
+              !isOdooTechnicalRedirectForPop(current)) {
+            candidateUrl = current.trim();
+          }
+        } catch (_) {}
+      }
+
+      final session = odooApiClient.session;
+      final baseUrl = session?.baseUrl.isNotEmpty == true
+          ? session!.baseUrl
+          : odooApiClient.baseUrl;
+      final colorScheme = _isDarkTheme ? 'dark' : 'light';
+
+      final result = await resolveExternalBrowserUrl(
+        candidateUrl: candidateUrl,
+        session: session,
+        baseUrl: baseUrl,
+        colorScheme: colorScheme,
+        requestHandoff: (redirectPath, scheme) async {
+          final res = await odooApiClient
+              .post(
+                '/api/v1/mobile/web/handoff',
+                body: {
+                  'redirect': redirectPath,
+                  if (scheme != null && scheme.isNotEmpty) 'color_scheme': scheme,
+                },
+              )
+              .timeout(const Duration(seconds: 6));
+          if (res is Map) {
+            return Map<String, dynamic>.from(res);
+          }
+          return null;
+        },
+      );
+
+      if (!mounted) return;
+      final uri = Uri.tryParse(result.url);
+      if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+        debugPrint('[VCLOUD_WEBVIEW] Bỏ qua URL trình duyệt ngoài không hợp lệ');
+        return;
+      }
+
+      debugPrint('[VCLOUD_WEBVIEW] Mở trình duyệt ngoài (sso=${result.usedHandoff}, fallback=${result.usedFallback}): ${sanitizeUrlForLog(result.url)}');
       final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched) {
         debugPrint('[VCLOUD_WEBVIEW] launchUrl trả về false cho uri=${sanitizeUrlForLog(uri.toString())}');
+      } else if (result.usedFallback && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Chưa tạo được phiên đăng nhập tự động, đang mở trực tiếp trang web'),
+            duration: Duration(seconds: 3),
+          ),
+        );
       }
     } catch (e, stack) {
       debugPrint('[VCLOUD_WEBVIEW] _openInExternalBrowser error: $e\n$stack');
+    } finally {
+      _isOpeningExternalBrowser = false;
     }
   }
 
@@ -2903,10 +2960,14 @@ String sanitizeUrlForLog(String url) {
   try {
     final uri = Uri.parse(url);
     final hasSensitive = uri.queryParameters.containsKey('token') ||
+        uri.queryParameters.containsKey('access_token') ||
+        uri.queryParameters.containsKey('handoff') ||
         uri.queryParameters.containsKey('session_id');
     if (hasSensitive) {
       final qp = Map<String, String>.from(uri.queryParameters);
       if (qp.containsKey('token')) qp['token'] = '***REDACTED***';
+      if (qp.containsKey('access_token')) qp['access_token'] = '***REDACTED***';
+      if (qp.containsKey('handoff')) qp['handoff'] = '***REDACTED***';
       if (qp.containsKey('session_id')) qp['session_id'] = '***REDACTED***';
       return uri.replace(queryParameters: qp).toString();
     }
@@ -2914,6 +2975,8 @@ String sanitizeUrlForLog(String url) {
   } catch (_) {
     return url
         .replaceAll(RegExp(r'token=[^&]+'), 'token=***REDACTED***')
+        .replaceAll(RegExp(r'access_token=[^&]+'), 'access_token=***REDACTED***')
+        .replaceAll(RegExp(r'handoff=[^&]+'), 'handoff=***REDACTED***')
         .replaceAll(RegExp(r'session_id=[^&]+'), 'session_id=***REDACTED***');
   }
 }
@@ -3171,4 +3234,205 @@ String buildTargetWebViewUrl({
     debugPrint('[VCLOUD_WEBVIEW] Fatal error in buildTargetWebViewUrl: $e\n$stack');
     return rawUrl;
   }
+}
+
+const _externalSensitiveQueryKeys = <String>{
+  'token',
+  'access_token',
+  'handoff',
+  'session_id',
+};
+
+const _externalBlockedAuthPaths = <String>[
+  '/web/login',
+  '/web/database/selector',
+  '/api/v1/mobile/web/auth',
+  '/vmobile/web/auth',
+  '/api/v1/mobile/web/handoff',
+  '/vmobile/web/handoff',
+];
+
+int _effectiveUriPort(Uri uri) =>
+    uri.hasPort ? uri.port : (uri.scheme.toLowerCase() == 'https' ? 443 : 80);
+
+bool _isSameOrigin(Uri a, Uri b) {
+  final schemeA = a.scheme.toLowerCase();
+  final schemeB = b.scheme.toLowerCase();
+  if (schemeA != 'http' && schemeA != 'https') return false;
+  if (schemeA != schemeB) return false;
+  if (a.host.toLowerCase() != b.host.toLowerCase()) return false;
+  return _effectiveUriPort(a) == _effectiveUriPort(b);
+}
+
+String _stripSensitiveParamsFromUri(Uri uri, {String? ensureDb}) {
+  final kept = <String, List<String>>{};
+  uri.queryParametersAll.forEach((k, values) {
+    if (!_externalSensitiveQueryKeys.contains(k.toLowerCase())) {
+      kept[k] = values;
+    }
+  });
+  if (ensureDb != null && ensureDb.isNotEmpty && !kept.containsKey('db')) {
+    kept['db'] = [ensureDb];
+  }
+  final queryPairs = <String>[];
+  kept.forEach((k, values) {
+    for (final v in values) {
+      queryPairs.add('${Uri.encodeQueryComponent(k)}=${Uri.encodeQueryComponent(v)}');
+    }
+  });
+  final path = uri.path.isEmpty ? '/web' : uri.path;
+  final query = queryPairs.isEmpty ? '' : '?${queryPairs.join('&')}';
+  final fragment = uri.hasFragment && uri.fragment.isNotEmpty ? '#${uri.fragment}' : '';
+  return '$path$query$fragment';
+}
+
+/// Rút relative path an toàn cùng origin để gửi cho API `/api/v1/mobile/web/handoff`.
+/// Trả về `null` nếu [candidateUrl] thuộc domain/cổng khác [baseUrl] (tuyệt đối không SSO ra ngoài).
+String? extractSameOriginRelativePath({
+  required String candidateUrl,
+  required String baseUrl,
+}) {
+  final trimmed = candidateUrl.trim();
+  final trimmedBase = baseUrl.trim();
+  if (trimmedBase.isEmpty) return null;
+
+  final baseUri = Uri.tryParse(trimmedBase);
+  if (baseUri == null || baseUri.host.isEmpty) return null;
+
+  if (trimmed.isEmpty) return '/web';
+
+  Uri? targetUri;
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    targetUri = Uri.tryParse(trimmed);
+  } else if (trimmed.startsWith('//')) {
+    return null;
+  } else {
+    final normalized = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    targetUri = Uri.tryParse('$trimmedBase$normalized');
+  }
+
+  if (targetUri == null || !_isSameOrigin(targetUri, baseUri)) {
+    return null;
+  }
+
+  final path = targetUri.path.isEmpty ? '/web' : targetUri.path;
+  for (final blocked in _externalBlockedAuthPaths) {
+    if (path == blocked || path.startsWith('$blocked/')) {
+      return '/web';
+    }
+  }
+
+  return _stripSensitiveParamsFromUri(targetUri);
+}
+
+/// Kết quả tạo URL mở trình duyệt ngoài (Safari/Chrome) từ WebView.
+class ExternalBrowserUrlResult {
+  const ExternalBrowserUrlResult({
+    required this.url,
+    this.usedHandoff = false,
+    this.usedFallback = false,
+  });
+
+  final String url;
+  final bool usedHandoff;
+  final bool usedFallback;
+}
+
+/// Tạo URL mở trình duyệt ngoài kèm One-Time Handoff Code (không bao giờ lộ JWT `accessToken`).
+Future<ExternalBrowserUrlResult> resolveExternalBrowserUrl({
+  required String candidateUrl,
+  required OdooSession? session,
+  required String baseUrl,
+  String? colorScheme,
+  required Future<Map<String, dynamic>?> Function(
+    String redirectPath,
+    String? colorScheme,
+  ) requestHandoff,
+}) async {
+  final resolvedBase = baseUrl.trim().isNotEmpty
+      ? baseUrl.trim().replaceFirst(RegExp(r'/+$'), '')
+      : (session?.baseUrl.trim().replaceFirst(RegExp(r'/+$'), '') ?? '');
+  final db = (session != null && session.db.isNotEmpty)
+      ? session.db
+      : (resolvedBase.isNotEmpty ? OdooApiClient.resolveDefaultDbForUrl(resolvedBase) : '');
+
+  String buildCleanDirectUrl(String? sameOriginRelative) {
+    if (sameOriginRelative != null && resolvedBase.isNotEmpty) {
+      final parsed = Uri.tryParse('$resolvedBase$sameOriginRelative');
+      if (parsed != null) {
+        return '$resolvedBase${_stripSensitiveParamsFromUri(parsed, ensureDb: db)}';
+      }
+      return '$resolvedBase$sameOriginRelative';
+    }
+    return candidateUrl.trim();
+  }
+
+  final relativePath = resolvedBase.isNotEmpty
+      ? extractSameOriginRelativePath(
+          candidateUrl: candidateUrl,
+          baseUrl: resolvedBase,
+        )
+      : null;
+
+  // Domain ngoài hoặc chưa đăng nhập -> mở thẳng, tuyệt đối không gọi handoff API.
+  if (relativePath == null ||
+      session == null ||
+      session.accessToken.isEmpty ||
+      session.isExpired) {
+    return ExternalBrowserUrlResult(
+      url: buildCleanDirectUrl(relativePath),
+      usedHandoff: false,
+      usedFallback: false,
+    );
+  }
+
+  try {
+    final res = await requestHandoff(relativePath, colorScheme);
+    final baseUri = Uri.tryParse(resolvedBase);
+    if (res != null && baseUri != null) {
+      final rawAuthUrl = res['auth_url']?.toString().trim();
+      final code = res['code']?.toString().trim();
+      final respDb = res['db']?.toString().trim();
+
+      String? candidateAuthUrl;
+      if (rawAuthUrl != null && rawAuthUrl.isNotEmpty) {
+        if (rawAuthUrl.startsWith('/')) {
+          candidateAuthUrl = '$resolvedBase$rawAuthUrl';
+        } else if (rawAuthUrl.startsWith('http://') || rawAuthUrl.startsWith('https://')) {
+          final parsedAuth = Uri.tryParse(rawAuthUrl);
+          if (parsedAuth != null && _isSameOrigin(parsedAuth, baseUri)) {
+            candidateAuthUrl = rawAuthUrl;
+          }
+        }
+      } else if (code != null && code.isNotEmpty) {
+        final effectiveDb = (respDb != null && respDb.isNotEmpty) ? respDb : db;
+        final uri = Uri(
+          path: '/api/v1/mobile/web/auth',
+          queryParameters: {
+            'handoff': code,
+            if (effectiveDb.isNotEmpty) 'db': effectiveDb,
+          },
+        );
+        candidateAuthUrl = '$resolvedBase$uri';
+      }
+
+      if (candidateAuthUrl != null &&
+          !candidateAuthUrl.contains(session.accessToken)) {
+        return ExternalBrowserUrlResult(
+          url: candidateAuthUrl,
+          usedHandoff: true,
+          usedFallback: false,
+        );
+      }
+    }
+  } catch (e) {
+    debugPrint('[VCLOUD_WEBVIEW] Handoff API fallback: $e');
+  }
+
+  // Fallback an toàn: mở URL sạch trực tiếp kèm ?db=..., KHÔNG lộ accessToken trên URL Safari.
+  return ExternalBrowserUrlResult(
+    url: buildCleanDirectUrl(relativePath),
+    usedHandoff: false,
+    usedFallback: true,
+  );
 }
