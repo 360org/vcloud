@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vcloud/features/menu/application/menu_controller.dart';
 import 'package:vcloud/features/menu/data/menu_item_model.dart';
 import 'package:vcloud/features/menu/presentation/odoo_webview_screen.dart';
+import 'package:vcloud/shared/widgets/app_scaffold.dart';
 
 void main() {
   group('WebView Safe Optimizations (Batch 1)', () {
@@ -315,6 +316,88 @@ void main() {
       expect(parseOdooSubMenuJson('null'), isEmpty);
       expect(parseOdooSubMenuJson('{bad json'), isEmpty);
       expect(parseOdooSubMenuJson('[{"id":0,"name":"Invalid"},{"id":12,"name":""}]'), isEmpty);
+    });
+
+    test('20_buildOdooNativeOptimizationCss prevents stock overview label/count overlap', () {
+      final css = buildOdooNativeOptimizationCss(isDark: false);
+      expect(css, contains('flex-direction: column !important;'));
+      expect(css, contains('.stock-overview-links > .row > a'));
+      expect(css, contains('justify-content: space-between !important;'));
+      expect(css, contains('margin-left: 0 !important;'));
+      expect(css, contains('margin-left: auto !important;'));
+      expect(css, contains('text-overflow: ellipsis !important;'));
+      expect(css, contains('white-space: nowrap !important;'));
+      expect(css, contains('flex: 1 1 0% !important;'));
+    });
+
+    test('21_OdooWebViewScreen.shouldShowStepBack matches _handlePop semantics', () {
+      expect(
+        OdooWebViewScreen.shouldShowStepBack(
+          isWeb: false,
+          hasController: true,
+          initialTargetSettled: true,
+          userInSessionNavSteps: 1,
+          canWebViewGoBack: true,
+        ),
+        isTrue,
+      );
+      expect(
+        OdooWebViewScreen.shouldShowStepBack(
+          isWeb: false,
+          hasController: true,
+          initialTargetSettled: true,
+          userInSessionNavSteps: 1,
+          canWebViewGoBack: false,
+        ),
+        isFalse,
+      );
+      expect(
+        OdooWebViewScreen.shouldShowStepBack(
+          isWeb: false,
+          hasController: true,
+          initialTargetSettled: true,
+          userInSessionNavSteps: 0,
+          canWebViewGoBack: true,
+        ),
+        isFalse,
+      );
+      expect(
+        OdooWebViewScreen.shouldShowStepBack(
+          isWeb: false,
+          hasController: true,
+          initialTargetSettled: false,
+          userInSessionNavSteps: 2,
+          canWebViewGoBack: true,
+        ),
+        isFalse,
+      );
+      expect(
+        OdooWebViewScreen.shouldShowStepBack(
+          isWeb: true,
+          hasController: true,
+          initialTargetSettled: true,
+          userInSessionNavSteps: 2,
+          canWebViewGoBack: true,
+        ),
+        isFalse,
+      );
+      expect(
+        OdooWebViewScreen.shouldShowStepBack(
+          isWeb: false,
+          hasController: false,
+          initialTargetSettled: true,
+          userInSessionNavSteps: 2,
+          canWebViewGoBack: true,
+        ),
+        isFalse,
+      );
+    });
+
+    test('22_AppScaffold.resolveActionIconSize keeps leading and action icons symmetric', () {
+      expect(AppScaffold.resolveActionIconSize(320), equals(16.0));
+      expect(AppScaffold.resolveActionIconSize(390), equals(18.0));
+      expect(AppScaffold.resolveActionIconSize(600), equals(20.0));
+      expect(AppScaffold.resolveActionIconSize(900), equals(20.0));
     });
   });
 }

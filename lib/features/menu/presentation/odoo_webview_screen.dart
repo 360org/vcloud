@@ -394,6 +394,85 @@ a {
   display: none !important;
 }
 
+/* 11. Sửa lỗi chồng/dính chữ trong thẻ Tổng quan Tồn kho (.stock-overview-links)
+   (do CSS toàn cục .col-6 { display: flex; align-items: center; } từ survey_categories
+    ép các hàng link xếp ngang thành 1 dòng + offset-4/col-8/col-6/col-2 của stock Kanban) */
+div[name="stock_picking"] > .row {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+div[name="stock_picking"] > .row > .col-6:first-child {
+  display: block !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: 50% !important;
+  padding: 0 !important;
+}
+div[name="stock_picking"] > .row > .col-6.stock-overview-links {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  flex: 1 1 0% !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 200px !important;
+  height: auto !important;
+  min-height: 5.5rem !important;
+  margin-left: auto !important;
+  padding: 0 !important;
+}
+.stock-overview-links > .row {
+  display: block !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+.stock-overview-links > .row > a {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  padding: 2px 0 !important;
+  display: block !important;
+  overflow: visible !important;
+}
+.stock-overview-links > .row > a > .row {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+.stock-overview-links > .row > a > .row > span {
+  display: block !important;
+  width: auto !important;
+  max-width: none !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.stock-overview-links > .row > a > .row > .o_field_widget {
+  display: inline-block !important;
+  width: auto !important;
+  max-width: none !important;
+  flex: 0 0 auto !important;
+  min-width: 18px !important;
+  padding: 0 !important;
+  font-weight: 600 !important;
+  text-align: right !important;
+  white-space: nowrap !important;
+}
+
 $darkModeRules
 ''';
 }
@@ -1454,6 +1533,23 @@ class OdooWebViewScreen extends ConsumerStatefulWidget {
     }
   }
 
+  /// Trả về true khi nút trái trên AppBar nên hiện `‹` (lùi trang trong WebView)
+  /// thay vì `×` (đóng module về màn native trước đó).
+  @visibleForTesting
+  static bool shouldShowStepBack({
+    required bool isWeb,
+    required bool hasController,
+    required bool initialTargetSettled,
+    required int userInSessionNavSteps,
+    required bool canWebViewGoBack,
+  }) {
+    return !isWeb &&
+        hasController &&
+        initialTargetSettled &&
+        userInSessionNavSteps > 0 &&
+        canWebViewGoBack;
+  }
+
   /// Quyết định có nên kích hoạt prewarm ngầm trên loại mạng này hay không.
   /// Chỉ làm ấm ngầm khi kết nối Wi-Fi hoặc Ethernet.
   /// Hoãn làm ấm khi đang kết nối Mạng di động (3G/4G/Cellular) để nhường toàn bộ băng thông cho App Native.
@@ -1559,6 +1655,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   String? _settledUrl;
   int _userInSessionNavSteps = 0;
   bool _initialTargetSettled = false;
+  bool _canWebViewGoBack = false;
   bool _isPoppingRoute = false;
   bool _isSteppingBackInWebView = false;
   Timer? _backStepSettleTimer;
@@ -1578,6 +1675,24 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   List<OdooSubMenuSection> _moduleSubMenus = const [];
   int? _activeSubMenuId;
   int? _activeSubMenuAppId;
+  final ScrollController _subMenuScrollController = ScrollController();
+  bool _subMenuCanScrollLeft = false;
+  bool _subMenuCanScrollRight = false;
+
+  void _updateSubMenuScrollHints() {
+    if (!mounted || !_subMenuScrollController.hasClients) return;
+    final pos = _subMenuScrollController.position;
+    final canLeft = pos.maxScrollExtent > 0 && pos.pixels > 4;
+    final canRight =
+        pos.maxScrollExtent > 0 && pos.pixels < pos.maxScrollExtent - 4;
+    if (canLeft != _subMenuCanScrollLeft ||
+        canRight != _subMenuCanScrollRight) {
+      setState(() {
+        _subMenuCanScrollLeft = canLeft;
+        _subMenuCanScrollRight = canRight;
+      });
+    }
+  }
 
   void _startColdHintWatcher() {
     _coldHintTimer?.cancel();
@@ -1612,9 +1727,14 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       );
       unawaited(
         controller.currentUrl().then((cur) {
-          if (mounted && generation == _navGeneration && cur != null) {
+          if (mounted &&
+              generation == _navGeneration &&
+              !_initialTargetSettled &&
+              cur != null &&
+              !isOdooTechnicalRedirectForPop(cur)) {
             _initialTargetSettled = true;
             _settledUrl = _normalizeUrlForBackCheck(cur);
+            unawaited(_refreshCanGoBack(controller));
           }
         }).catchError((_) {}),
       );
@@ -1710,6 +1830,14 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
           if (appChanged && sections.isNotEmpty) {
             _activeSubMenuId = sections.first.id;
           }
+          _subMenuCanScrollLeft = false;
+          _subMenuCanScrollRight = false;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_subMenuScrollController.hasClients) {
+            _subMenuScrollController.jumpTo(0);
+          }
+          _updateSubMenuScrollHints();
         });
       }
     } catch (_) {}
@@ -1735,7 +1863,6 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
           } catch (_) {}
         })();
       ''');
-      _userInSessionNavSteps++;
     } catch (e) {
       debugPrint('[VCLOUD_WEBVIEW] _selectOdooMenuById error: $e');
     }
@@ -1814,8 +1941,19 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(top: 10),
+                      decoration: BoxDecoration(
+                        color: borderColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                     child: Row(
                       children: [
                         Expanded(
@@ -1841,7 +1979,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
                   Flexible(
                     child: ListView(
                       shrinkWrap: true,
-                      padding: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.only(bottom: 18),
                       children: rows,
                     ),
                   ),
@@ -1872,47 +2010,150 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
         color: bg,
         border: Border(bottom: BorderSide(color: border, width: 1)),
       ),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        itemCount: _moduleSubMenus.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
-        itemBuilder: (ctx, i) {
-          final section = _moduleSubMenus[i];
-          final isActive = section.id == _activeSubMenuId;
-          return Material(
-            color: isActive ? activeBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(6),
-              onTap: () => _onSubMenuSectionTapped(section, isDark),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      section.name,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                        color: isActive ? activeText : textColor,
+      child: NotificationListener<Notification>(
+        onNotification: (notification) {
+          if (notification is ScrollNotification ||
+              notification is ScrollMetricsNotification) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _updateSubMenuScrollHints();
+            });
+          }
+          return false;
+        },
+        child: Stack(
+          children: [
+            ListView.separated(
+              controller: _subMenuScrollController,
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              itemCount: _moduleSubMenus.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (ctx, i) {
+                final section = _moduleSubMenus[i];
+                final isActive = section.id == _activeSubMenuId;
+                return Material(
+                  color: isActive ? activeBg : Colors.transparent,
+                  borderRadius: BorderRadius.circular(6),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => _onSubMenuSectionTapped(section, isDark),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            section.name,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight:
+                                  isActive ? FontWeight.w600 : FontWeight.w500,
+                              color: isActive ? activeText : textColor,
+                            ),
+                          ),
+                          if (section.hasChildren) ...[
+                            const SizedBox(width: 3),
+                            Icon(
+                              LucideIcons.chevronDown,
+                              size: 13,
+                              color: isActive ? activeText : textColor,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    if (section.hasChildren) ...[
-                      const SizedBox(width: 3),
-                      Icon(
-                        LucideIcons.chevronDown,
-                        size: 13,
-                        color: isActive ? activeText : textColor,
+                  ),
+                );
+              },
+            ),
+            if (_subMenuCanScrollLeft)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 28,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () {
+                    if (!_subMenuScrollController.hasClients) return;
+                    final next = (_subMenuScrollController.offset - 160)
+                        .clamp(0.0, _subMenuScrollController.position.maxScrollExtent);
+                    _subMenuScrollController.animateTo(
+                      next,
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOut,
+                    );
+                  },
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        stops: const [0.0, 0.45, 1.0],
+                        colors: [bg, bg.withValues(alpha: 0.88), bg.withValues(alpha: 0)],
                       ),
-                    ],
-                  ],
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 2),
+                        child: Icon(
+                          LucideIcons.chevronLeft,
+                          size: 15,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          );
-        },
+            if (_subMenuCanScrollRight)
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: 28,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () {
+                    if (!_subMenuScrollController.hasClients) return;
+                    final next = (_subMenuScrollController.offset + 160)
+                        .clamp(0.0, _subMenuScrollController.position.maxScrollExtent);
+                    _subMenuScrollController.animateTo(
+                      next,
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOut,
+                    );
+                  },
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerRight,
+                        end: Alignment.centerLeft,
+                        stops: const [0.0, 0.45, 1.0],
+                        colors: [bg, bg.withValues(alpha: 0.88), bg.withValues(alpha: 0)],
+                      ),
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 2),
+                        child: Icon(
+                          LucideIcons.chevronRight,
+                          size: 15,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -2173,8 +2414,36 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     _settledUrl = null;
     _userInSessionNavSteps = 0;
     _initialTargetSettled = false;
+    _canWebViewGoBack = false;
     _isPoppingRoute = false;
     _isSteppingBackInWebView = false;
+  }
+
+  Future<void> _refreshCanGoBack([WebViewController? target]) async {
+    if (kIsWeb || !mounted) return;
+    final ctrl = target ?? _controller;
+    if (ctrl == null) return;
+    try {
+      final canBack = await ctrl.canGoBack();
+      if (!mounted || ctrl != _controller) return;
+      if (canBack != _canWebViewGoBack) {
+        setState(() {
+          _canWebViewGoBack = canBack;
+        });
+      }
+    } catch (_) {}
+  }
+
+  void _setInSessionNavSteps(int next) {
+    final safe = next < 0 ? 0 : next;
+    final wasStepBack =
+        _initialTargetSettled && _userInSessionNavSteps > 0 && _canWebViewGoBack;
+    _userInSessionNavSteps = safe;
+    final isStepBack =
+        _initialTargetSettled && _userInSessionNavSteps > 0 && _canWebViewGoBack;
+    if (wasStepBack != isStepBack && mounted) {
+      setState(() {});
+    }
   }
 
   bool get _isDarkTheme {
@@ -2291,10 +2560,12 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
         return;
       }
       _settledUrl = _normalizeUrlForBackCheck(url);
+      unawaited(_refreshCanGoBack());
       _backStepSettleTimer?.cancel();
       _backStepSettleTimer = Timer(const Duration(milliseconds: 400), () {
         if (mounted && !_isLoading) {
           _isSteppingBackInWebView = false;
+          unawaited(_refreshCanGoBack());
         }
       });
       return;
@@ -2304,8 +2575,9 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     }
     final norm = _normalizeUrlForBackCheck(url);
     if (norm != null && norm != _settledUrl) {
-      _userInSessionNavSteps++;
+      _setInSessionNavSteps(_userInSessionNavSteps + 1);
       _settledUrl = norm;
+      unawaited(_refreshCanGoBack());
     }
   }
 
@@ -2328,6 +2600,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
         return;
       }
       _settledUrl = _normalizeUrlForBackCheck(url);
+      unawaited(_refreshCanGoBack());
       if (mounted) {
         _progressNotifier.value = 1.0;
         if (_isLoading) {
@@ -2387,13 +2660,13 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     }
     if (!isOdooTechnicalRedirectForPop(url)) {
       _ssoRecoveryAttempts = 0;
-      final norm = _normalizeUrlForBackCheck(url);
-      if (!_initialTargetSettled) {
-        _initialTargetSettled = true;
-        _settledUrl = norm;
-      } else if (norm != null && norm != _settledUrl) {
-        _userInSessionNavSteps++;
-        _settledUrl = norm;
+      if (_initialTargetSettled) {
+        final norm = _normalizeUrlForBackCheck(url);
+        if (norm != null && norm != _settledUrl) {
+          _setInSessionNavSteps(_userInSessionNavSteps + 1);
+          _settledUrl = norm;
+        }
+        unawaited(_refreshCanGoBack());
       }
     }
     if (_hasPendingPrewarmTarget && isMainOdooClientUrl(url)) {
@@ -2708,6 +2981,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     _webTimeoutTimer?.cancel();
     _fastSpaSettleTimer?.cancel();
     _backStepSettleTimer?.cancel();
+    _subMenuScrollController.dispose();
     _progressNotifier.dispose();
     super.dispose();
     if (_ownsWarmLease) {
@@ -2873,9 +3147,9 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
           _popWebViewRoute();
           return;
         }
-        if (await controller.canGoBack()) {
-          _userInSessionNavSteps =
-              _userInSessionNavSteps > 0 ? _userInSessionNavSteps - 1 : 0;
+        final canBack = await controller.canGoBack();
+        if (canBack) {
+          _setInSessionNavSteps(_userInSessionNavSteps - 1);
           _isSteppingBackInWebView = true;
           await controller.goBack();
           final postBackUrl = await controller.currentUrl();
@@ -2884,7 +3158,9 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
             _isSteppingBackInWebView = false;
             _backStepSettleTimer?.cancel();
             _popWebViewRoute();
+            return;
           }
+          unawaited(_refreshCanGoBack(controller));
           return;
         }
       }
@@ -3059,6 +3335,16 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
     );
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final bottomInset = hasBottomBar ? (74.0 + safeBottom) : safeBottom;
+    final actionIconSize = AppScaffold.resolveActionIconSize(
+      MediaQuery.sizeOf(context).width,
+    );
+    final showStepBack = OdooWebViewScreen.shouldShowStepBack(
+      isWeb: kIsWeb,
+      hasController: _controller != null,
+      initialTargetSettled: _initialTargetSettled,
+      userInSessionNavSteps: _userInSessionNavSteps,
+      canWebViewGoBack: _canWebViewGoBack,
+    );
 
     return PopScope(
       canPop: false,
@@ -3068,33 +3354,40 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
       },
       child: AppScaffold(
         title: _activeTitle,
-        showBackButton: true,
-        onBack: _handlePop,
+        leading: IconButton(
+          icon: Icon(
+            showStepBack ? LucideIcons.chevronLeft : LucideIcons.x,
+            color: Colors.white,
+            size: actionIconSize,
+          ),
+          tooltip: showStepBack ? 'Quay lại trang trước' : 'Đóng',
+          onPressed: _handlePop,
+        ),
         wrapSafeArea: false,
         actions: [
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               LucideIcons.rotateCw,
               color: Colors.white,
-              size: 18,
+              size: actionIconSize,
             ),
             tooltip: 'Tải lại',
             onPressed: _handleReload,
           ),
           IconButton(
             icon: _isOpeningExternalBrowser
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
+                ? SizedBox(
+                    width: actionIconSize - 2,
+                    height: actionIconSize - 2,
+                    child: const CircularProgressIndicator(
                       strokeWidth: 2,
                       valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                     ),
                   )
-                : const Icon(
+                : Icon(
                     LucideIcons.externalLink,
                     color: Colors.white,
-                    size: 18,
+                    size: actionIconSize,
                   ),
             tooltip: 'Mở bằng trình duyệt',
             onPressed: _isOpeningExternalBrowser ? null : _openInExternalBrowser,

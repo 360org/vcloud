@@ -223,10 +223,20 @@ void main() {
       expect(find.byIcon(LucideIcons.signalLow), findsOneWidget);
       expect(find.text('Thử lại'), findsOneWidget);
       expect(find.text('Mở ngoài'), findsOneWidget);
-      expect(find.byIcon(LucideIcons.x), findsOneWidget);
+      // AppBar có nút Đóng (x) khi ở gốc module, banner có nút đóng riêng (x)
+      final bannerRow = find.ancestor(
+        of: find.text('Mạng yếu, đang tải dữ liệu hệ thống...'),
+        matching: find.byType(Row),
+      );
+      final bannerDismissIcon = find.descendant(
+        of: bannerRow,
+        matching: find.byIcon(LucideIcons.x),
+      );
+      expect(find.byTooltip('Đóng'), findsOneWidget);
+      expect(bannerDismissIcon, findsOneWidget);
 
       // Bấm nút [x] để đóng banner
-      await tester.tap(find.byIcon(LucideIcons.x));
+      await tester.tap(bannerDismissIcon);
       await tester.pump();
 
       // Banner đã bị đóng

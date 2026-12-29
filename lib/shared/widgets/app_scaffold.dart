@@ -58,6 +58,13 @@ class AppScaffold extends ConsumerWidget {
     _TabSpec(label: 'Ticket', path: '/tickets', icon: LucideIcons.ticket),
   ];
 
+  /// Kích thước icon đồng bộ cho nút leading và actions trên AppBar theo bề rộng màn hình.
+  static double resolveActionIconSize(double screenWidth) {
+    if (screenWidth < 360) return 16.0;
+    if (screenWidth < 600) return 18.0;
+    return 20.0;
+  }
+
   /// Nút "Ứng dụng" chỉ được phép hiển thị khi đã đăng nhập và KHÔNG phải là Portal user.
   static bool shouldShowAppsDrawer({AuthUser? user, String? sessionScope}) {
     if (user == null) return false;
@@ -116,19 +123,16 @@ class AppScaffold extends ConsumerWidget {
     final screenWidth = MediaQuery.of(context).size.width;
     final double toolbarHeight;
     final double titleFontSize;
-    final double actionIconSize;
+    final actionIconSize = resolveActionIconSize(screenWidth);
     if (screenWidth < 360) {
       toolbarHeight = 40.0;
       titleFontSize = 14.0;
-      actionIconSize = 16.0;
     } else if (screenWidth < 600) {
       toolbarHeight = 44.0;
       titleFontSize = 15.0;
-      actionIconSize = 18.0;
     } else {
       toolbarHeight = 52.0;
       titleFontSize = 17.0;
-      actionIconSize = 20.0;
     }
 
     final effectiveShowBack = showBackButton ?? (activeIndex == null);
