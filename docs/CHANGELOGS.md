@@ -2,6 +2,13 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
+## [v2.9.44+213] — 2026-12-29 (One-Time Web Handoff SSO, Tối Ưu WebView Đa Module & Sửa Bộ Test CI)
+
+- **[RELEASE/SUMMARY]** Tự đăng nhập khi mở trang Odoo ra trình duyệt ngoài bằng mã 1 lần 60s (không lộ token), bổ sung thanh menu con Native, tối ưu responsive/bảng cuộn ngang cho 37 module WebView, sửa lỗi Trang tổng quan trên WebView cũ (`Object.groupBy`/`toSorted`) và tối ưu bộ nhớ cache Chat V2.
+- **[FIX/CI]** Cập nhật 3 mock `getMessages` (`String? search`) và test trần LRU 200 tin/kênh (`1.523/1.523` tests PASS, `flutter analyze --no-fatal-infos` 0 errors/warnings).
+
+---
+
 ## [v2.9.43+212] — 2026-12-29 (App → Trình Duyệt Ngoài Tự Đăng Nhập Bằng One-Time Handoff Code & Tối Ưu WebView An Toàn)
 
 - **[FIX/WEBVIEW-P3] Khắc Phục `Trang tổng quan`, `Partners` & Loading Overlay Client Actions (`odoo_webview_screen.dart`, `webview_safe_optimizations_test.dart`)**:

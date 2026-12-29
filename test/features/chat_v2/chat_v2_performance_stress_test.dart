@@ -62,7 +62,9 @@ void main() {
       }
       stopwatch.stop();
 
-      expect(ChatV2MessageLocalCache.get(channelId)!.length, equals(1000));
+      // Bounded LRU cap keeps the 200 most recent messages per channel
+      expect(ChatV2MessageLocalCache.get(channelId)!.length, equals(200));
+      expect(ChatV2MessageLocalCache.get(channelId)!.first.id, equals('ws_msg_999'));
       expect(stopwatch.elapsedMilliseconds, lessThan(80),
           reason: 'Appending 1000 WebSocket messages must take under 80ms');
     });

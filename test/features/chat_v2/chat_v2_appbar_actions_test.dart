@@ -33,6 +33,7 @@ class _FakeChatV2Repository extends Fake implements ChatV2Repository {
     String? currentUserId,
     int limit = 35,
     String? beforeId,
+    String? search,
   }) async {
     return const [];
   }
