@@ -473,6 +473,135 @@ div[name="stock_picking"] > .row > .col-6.stock-overview-links {
   white-space: nowrap !important;
 }
 
+/* 12. Responsive Odoo 19 mobile bottom sheet (menu ⋮):
+   dùng 100% thay 100dvh để không lệch chiều cao dưới thanh bottom bar nổi Flutter,
+   thu gọn khoảng đệm mỗi mục và không bao giờ cắt mất mục cuối */
+.o_bottom_sheet .o_bottom_sheet_spacer {
+  height: calc(100% - var(--sheet-height, 50%)) !important;
+}
+.o_bottom_sheet .o_bottom_sheet_sheet {
+  max-height: 82% !important;
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
+  box-sizing: border-box !important;
+}
+.o_bottom_sheet .o_bottom_sheet_sheet .o_bottom_sheet_body {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  max-height: calc(82vh - 44px) !important;
+  max-height: calc(82dvh - 44px) !important;
+  padding-top: 4px !important;
+  padding-bottom: 12px !important;
+}
+.o_bottom_sheet .o_bottom_sheet_sheet .dropdown-item,
+.o_bottom_sheet .o_bottom_sheet_sheet .dropdown-header {
+  --dropdown-item-padding-y: 11px !important;
+  min-height: 44px !important;
+  white-space: normal !important;
+  line-height: 1.35 !important;
+}
+.o_bottom_sheet .o_bottom_sheet_sheet .dropdown-item .btn,
+.o_bottom_sheet .o_bottom_sheet_sheet .dropdown-item .o-dropdown-item {
+  white-space: normal !important;
+  text-align: left !important;
+}
+
+/* 13. Responsive thanh toolbar Control Panel (.o_control_panel) & tabs trên đa thiết bị (<= 768px):
+   giữ nút gọn 1 dòng đồng chiều cao, không kéo lệch ⚙/⋮, không cắt chữ */
+@media (max-width: 767.98px) {
+  .o_control_panel_main {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .o_control_panel_main_buttons {
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+    max-width: 100% !important;
+  }
+  .o_control_panel_main_buttons .btn {
+    white-space: nowrap !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    min-height: 32px !important;
+    height: auto !important;
+    padding: 5px 8px !important;
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+  }
+  .o_control_panel_main_buttons .btn > span {
+    white-space: nowrap !important;
+  }
+  .o_control_panel_actions .btn,
+  .o_control_panel_navigation .btn,
+  .o_cp_action_menus .btn {
+    min-height: 32px !important;
+    height: 32px !important;
+    padding: 4px 8px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+  }
+  .o_office_mail_dashboard .table-responsive {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  .o_office_mail_dashboard .o_dashboard_kpi_table th {
+    padding: 4px !important;
+    white-space: nowrap !important;
+  }
+  .o_office_mail_dashboard .o_dashboard_kpi_table td {
+    padding: 4px !important;
+    white-space: normal !important;
+    word-break: normal !important;
+  }
+  .o_office_mail_dashboard .o_dashboard_provider_tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+  }
+  .o_office_mail_dashboard .o_dashboard_provider_tabs::-webkit-scrollbar {
+    display: none !important;
+  }
+  .o_office_mail_dashboard .o_dashboard_provider_tabs .nav-link {
+    white-space: nowrap !important;
+    padding: 6px 10px !important;
+    font-size: 12.5px !important;
+  }
+}
+@media (max-width: 575.98px) {
+  .o_control_panel_main_buttons {
+    gap: 3px !important;
+  }
+  .o_control_panel_main_buttons .btn {
+    padding: 4px 6px !important;
+    font-size: 11px !important;
+    min-height: 30px !important;
+  }
+  .o_control_panel_actions .btn,
+  .o_control_panel_navigation .btn,
+  .o_cp_action_menus .btn {
+    min-height: 30px !important;
+    height: 30px !important;
+    padding: 3px 6px !important;
+  }
+  .o_office_mail_dashboard .o_dashboard_provider_tabs .nav-link {
+    padding: 5px 6px !important;
+    font-size: 11px !important;
+  }
+  .o_office_mail_dashboard .o_dashboard_provider_tabs .badge {
+    font-size: 9.5px !important;
+    padding: 2px 4px !important;
+  }
+  .o_office_mail_dashboard .o_dashboard_kpi_table {
+    min-width: 520px !important;
+  }
+}
+
 $darkModeRules
 ''';
 }

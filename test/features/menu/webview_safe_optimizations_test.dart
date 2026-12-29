@@ -399,5 +399,17 @@ void main() {
       expect(AppScaffold.resolveActionIconSize(600), equals(20.0));
       expect(AppScaffold.resolveActionIconSize(900), equals(20.0));
     });
+
+    test('23_buildOdooNativeOptimizationCss fixes mobile bottom sheet clipping and toolbar wrapping', () {
+      final css = buildOdooNativeOptimizationCss(isDark: false);
+      expect(css, contains('.o_bottom_sheet .o_bottom_sheet_spacer'));
+      expect(css, contains('height: calc(100% - var(--sheet-height, 50%)) !important;'));
+      expect(css, contains('--dropdown-item-padding-y: 11px !important;'));
+      expect(css, contains('.o_control_panel_main_buttons .btn'));
+      expect(css, contains('min-height: 32px !important;'));
+      expect(css, contains('.o_office_mail_dashboard .o_dashboard_provider_tabs'));
+      expect(css, contains('overflow-x: auto !important;'));
+      expect(css, contains('min-width: 520px !important;'));
+    });
   });
 }
