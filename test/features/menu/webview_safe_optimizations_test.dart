@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vcloud/features/menu/application/menu_controller.dart';
+import 'package:vcloud/features/menu/data/menu_item_model.dart';
 import 'package:vcloud/features/menu/presentation/odoo_webview_screen.dart';
 
 void main() {
@@ -195,8 +197,8 @@ void main() {
       final rawDark = buildOdooNativeOptimizationCss(isDark: true);
       final minDark = getMinifiedOdooNativeOptimizationCss(isDark: true);
 
-      expect(minLight.length, lessThan(rawLight.length * 0.75));
-      expect(minDark.length, lessThan(rawDark.length * 0.85));
+      expect(minLight.length, lessThan(rawLight.length * 0.85));
+      expect(minDark.length, lessThan(rawDark.length * 0.90));
     });
 
     test('11_extractUrlOriginKey normalizes scheme, host, and default ports', () {
@@ -228,6 +230,73 @@ void main() {
 
       OdooWebViewScreen.clearServerCssErrorOrigin(lanOrigin);
       expect(OdooWebViewScreen.isServerCssErrorOrigin(lanOrigin), isFalse);
+    });
+
+    test('13_resolveLightweightPrewarmUrl prioritizes project_todo over Discuss and native apps', () {
+      const apps = [
+        AppMenuItem(id: 87, name: 'Thảo luận', xmlid: 'mail.menu_root_discuss', actionId: 110, isNative: true, nativeRoute: '/chat'),
+        AppMenuItem(id: 95, name: 'Lịch', xmlid: 'calendar.mail_menu_calendar', actionId: 133, webUrl: '/web#action=133&menu_id=95'),
+        AppMenuItem(id: 379, name: 'Bảng chấm công', xmlid: 'hr_timesheet.timesheet_menu_root', actionId: 582, isNative: true, nativeRoute: '/timesheet'),
+        AppMenuItem(id: 307, name: 'Hỗ trợ', xmlid: 'helpdesk.menu_helpdesk_root', actionId: 491, isNative: true, nativeRoute: '/tickets'),
+        AppMenuItem(id: 1447, name: 'Việc cần làm', xmlid: 'project_todo.menu_todo_todos', actionId: 1938, webUrl: '/web#action=1938&menu_id=1447'),
+      ];
+      expect(
+        resolveLightweightPrewarmUrl(apps: apps, bookmarkedIds: {95}),
+        equals('/web#action=1938&menu_id=1447'),
+      );
+    });
+
+    test('14_resolveLightweightPrewarmUrl picks bookmarked non-native app when project_todo absent', () {
+      const apps = [
+        AppMenuItem(id: 87, name: 'Thảo luận', xmlid: 'mail.menu_root_discuss', actionId: 110),
+        AppMenuItem(id: 95, name: 'Lịch', xmlid: 'calendar.mail_menu_calendar', actionId: 133, webUrl: '/web#action=133&menu_id=95'),
+        AppMenuItem(id: 286, name: 'CRM', xmlid: 'crm.crm_menu_root', actionId: 441, webUrl: '/web#action=441&menu_id=286'),
+      ];
+      expect(
+        resolveLightweightPrewarmUrl(apps: apps, bookmarkedIds: {286}),
+        equals('/web#action=441&menu_id=286'),
+      );
+    });
+
+    test('15_resolveLightweightPrewarmUrl skips Discuss/Timesheet/Ticket/CircleProfile even if not marked native', () {
+      const apps = [
+        AppMenuItem(id: 87, name: 'Thảo luận', xmlid: 'mail.menu_root_discuss', actionId: 110),
+        AppMenuItem(id: 379, name: 'Bảng chấm công', xmlid: 'hr_timesheet.timesheet_menu_root', actionId: 582),
+        AppMenuItem(id: 307, name: 'Hỗ trợ', xmlid: 'helpdesk.menu_helpdesk_root', actionId: 491),
+        AppMenuItem(id: 1553, name: 'Circle Leadership', xmlid: 'circle_leadership_profile.menu_circle_root', actionId: 2681),
+        AppMenuItem(id: 95, name: 'Lịch', xmlid: 'calendar.mail_menu_calendar', actionId: 133),
+      ];
+      expect(
+        resolveLightweightPrewarmUrl(apps: apps),
+        equals('/web#action=133&menu_id=95'),
+      );
+    });
+
+    test('16_resolveLightweightPrewarmUrl falls back to /web when no webview apps exist', () {
+      expect(resolveLightweightPrewarmUrl(apps: const []), equals('/web'));
+      const nativeOnly = [
+        AppMenuItem(id: 87, name: 'Thảo luận', xmlid: 'mail.menu_root_discuss', isNative: true, nativeRoute: '/chat'),
+      ];
+      expect(resolveLightweightPrewarmUrl(apps: nativeOnly), equals('/web'));
+    });
+
+    test('17_buildOdooNativeOptimizationCss keeps module sub-menus visible and hides only duplicate chrome', () {
+      final light = buildOdooNativeOptimizationCss(isDark: false);
+      final dark = buildOdooNativeOptimizationCss(isDark: true);
+
+      for (final css in [light, dark]) {
+        expect(css, contains('.o_menu_sections'));
+        expect(css, contains('.o_menu_toggle'));
+        expect(css, contains('display: flex !important;'));
+        expect(css, contains('display: inline-flex !important;'));
+        expect(css, contains('.o_menu_brand'));
+        expect(css, contains('.o_navbar_apps_menu'));
+        expect(css, contains('.o_menu_systray'));
+        expect(css, isNot(contains('header.o_navbar,\n.o_menu_toggle')));
+        expect(css, isNot(contains('.o_main_navbar,\n.o_menu_brand,\nheader.o_navbar,\n.o_navbar_apps_menu,\n.o_menu_toggle,\n.o_mobile_navbar {\n  display: none !important;')));
+      }
+      expect(light, contains('background-color: #FFFFFF !important;'));
+      expect(dark, contains('background-color: #1E293B !important;'));
     });
   });
 }

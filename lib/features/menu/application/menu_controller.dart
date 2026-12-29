@@ -276,6 +276,66 @@ class MenuController extends StateNotifier<MenuState> {
   }
 }
 
+/// Chọn URL WebView nhẹ nhất để làm ấm trước OWL WebClient, tránh tải mặc định `/web`
+/// (bị Odoo chuyển vào `mail.action_discuss` và gọi `POST /mail/data` mất ~1,3s dù app đã có Chat Native).
+String resolveLightweightPrewarmUrl({
+  required List<AppMenuItem> apps,
+  Set<int> bookmarkedIds = const {},
+}) {
+  bool isExcludedFromWebPrewarm(AppMenuItem app) {
+    if (app.isNative) return true;
+    final xml = (app.xmlid ?? '').toLowerCase();
+    final name = app.name.trim().toLowerCase();
+    return xml.contains('mail.menu_root_discuss') ||
+        xml.contains('mail_discuss') ||
+        xml.contains('hr_timesheet') ||
+        xml.contains('hr_attendance') ||
+        xml.contains('helpdesk') ||
+        xml.contains('circle_leadership_profile') ||
+        name == 'thảo luận' ||
+        name == 'discuss' ||
+        name == 'bảng chấm công' ||
+        name == 'timesheets' ||
+        name == 'hỗ trợ' ||
+        name == 'helpdesk';
+  }
+
+  String? toWebUrl(AppMenuItem app) {
+    final raw = app.webUrl?.trim();
+    if (raw != null && raw.isNotEmpty) return raw;
+    if (app.actionId != null && app.actionId! > 0) {
+      return '/web#action=${app.actionId}&menu_id=${app.id}';
+    }
+    return null;
+  }
+
+  final candidates = apps
+      .where((a) => !isExcludedFromWebPrewarm(a) && toWebUrl(a) != null)
+      .toList(growable: false);
+  if (candidates.isEmpty) return '/web';
+
+  // 1. Ưu tiên To-do / Việc cần làm (bảng cá nhân rất nhẹ, không tải inbox mail).
+  for (final app in candidates) {
+    final xml = (app.xmlid ?? '').toLowerCase();
+    final name = app.name.trim().toLowerCase();
+    if (xml.contains('project_todo') || name == 'to-do' || name == 'việc cần làm') {
+      return toWebUrl(app)!;
+    }
+  }
+
+  // 2. Ưu tiên ứng dụng WebView người dùng đã ghim (mở đúng app luôn, bỏ qua cả bước đổi SPA).
+  if (bookmarkedIds.isNotEmpty) {
+    for (final app in candidates) {
+      if (bookmarkedIds.contains(app.id)) {
+        return toWebUrl(app)!;
+      }
+    }
+  }
+
+  // 3. Dự phòng: ứng dụng WebView nhẹ đầu tiên trong menu.
+  return toWebUrl(candidates.first)!;
+}
+
 final menuControllerProvider =
     StateNotifierProvider<MenuController, MenuState>((ref) {
   final repo = ref.watch(menuRepositoryProvider);

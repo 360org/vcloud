@@ -28,7 +28,6 @@ import '../../chat_v2/application/chat_v2_channels_controller.dart';
 import '../../livechat/application/livechat_controller.dart';
 import '../../livechat/data/models/livechat_channel_model.dart';
 import '../../livechat/presentation/widgets/livechat_selection_bottom_sheet.dart';
-import '../../menu/presentation/odoo_webview_screen.dart';
 import '../../timesheet/application/task_controller.dart';
 import 'widgets/mobile_notification_sheet.dart';
 
@@ -48,11 +47,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  static const Duration _kWebViewIdlePrewarmDelay = Duration(milliseconds: 500);
-
   bool _statusBusy = false;
   final GlobalKey _fireworksChildKey = GlobalKey();
-  Timer? _webviewPrewarmTimer;
 
   @override
   void initState() {
@@ -65,27 +61,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           debugPrint('Silent push registration error on home load: $e');
           return null;
         });
-        _scheduleWebViewIdlePrewarm();
       }
     });
-  }
-
-  void _scheduleWebViewIdlePrewarm() {
-    _webviewPrewarmTimer?.cancel();
-    _webviewPrewarmTimer = Timer(_kWebViewIdlePrewarmDelay, () {
-      if (!mounted) return;
-      final user = ref.read(authControllerProvider).valueOrNull;
-      if (user == null || user.isPortal) return;
-      final isDark = Theme.of(context).brightness == Brightness.dark;
-      unawaited(OdooWebViewScreen.prewarm(isDark: isDark, immediate: true));
-    });
-  }
-
-  @override
-  void dispose() {
-    _webviewPrewarmTimer?.cancel();
-    _webviewPrewarmTimer = null;
-    super.dispose();
   }
 
   Future<void> _refreshAllHomeData() async {
@@ -215,9 +192,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (prevUser?.id != nextUser?.id) {
         debugPrint('[HomeScreen] Auth user changed (${prevUser?.id} -> ${nextUser?.id}), auto refreshing all home widgets...');
         _refreshAllHomeData();
-        if (nextUser != null) {
-          _scheduleWebViewIdlePrewarm();
-        }
       }
     });
 

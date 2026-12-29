@@ -12,7 +12,9 @@ import '../../core/api/odoo_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/chat_v2/application/chat_v2_channels_controller.dart';
+import '../../features/menu/application/menu_controller.dart';
 import '../../features/menu/presentation/app_drawer_bottom_sheet.dart';
+import '../../features/menu/presentation/odoo_webview_screen.dart';
 
 /// Standard scaffold for top-level tabs (Home/Chat/...). Draws the
 /// app bar and the bottom-nav shell. The shell auto-detects which tab is
@@ -147,6 +149,36 @@ class AppScaffold extends ConsumerWidget {
             : null);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isProfileRoute = loc == '/profile' || loc.startsWith('/profile/');
+    if (showAppsDrawer && !isWebview && (activeIndex != null || isProfileRoute)) {
+      final delay = (loc == '/home' || loc.startsWith('/home/'))
+          ? const Duration(milliseconds: 500)
+          : const Duration(milliseconds: 1800);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        final container = ProviderScope.containerOf(context, listen: false);
+        OdooWebViewScreen.scheduleIdlePrewarm(
+          isDark: isDark,
+          delay: delay,
+          resolveTargetUrl: () async {
+            var menuState = container.read(menuControllerProvider);
+            if (menuState.apps.isEmpty && menuState.error == null) {
+              try {
+                await container
+                    .read(menuControllerProvider.notifier)
+                    .loadMenu()
+                    .timeout(const Duration(milliseconds: 1500));
+                menuState = container.read(menuControllerProvider);
+              } catch (_) {}
+            }
+            return resolveLightweightPrewarmUrl(
+              apps: menuState.apps,
+              bookmarkedIds: menuState.bookmarkedIds,
+            );
+          },
+        );
+      });
+    }
     final overlayStyle = showAppBar
         ? SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent)
         : (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)

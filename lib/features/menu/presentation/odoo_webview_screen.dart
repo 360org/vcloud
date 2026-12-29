@@ -59,6 +59,9 @@ String buildOdooNativeOptimizationCss({required bool isDark}) {
   final colorScheme = isDark ? 'dark' : 'light';
   final bgColor = isDark ? '#0F1729' : '#FFFFFF';
   final textColor = isDark ? '#F1F5F9' : '#0F172A';
+  final navbarBg = isDark ? '#1E293B' : '#FFFFFF';
+  final navbarBorder = isDark ? '#334155' : '#E2E8F0';
+  final navbarHover = isDark ? '#334155' : '#F1F5F9';
 
   final darkModeRules = isDark
       ? '''
@@ -291,14 +294,76 @@ textarea::placeholder {
   color: $textColor !important;
 }
 
-/* 1. Ẩn triệt để toàn bộ navbar web Odoo để tránh 2 tầng menu */
-.o_main_navbar,
+/* 1. Giữ thanh menu con của module (.o_menu_sections trên màn rộng / .o_menu_toggle trên điện thoại),
+   chỉ ẩn các thành phần trùng với App Native */
 .o_menu_brand,
-header.o_navbar,
 .o_navbar_apps_menu,
-.o_menu_toggle,
+.o_menu_systray,
 .o_mobile_navbar {
   display: none !important;
+}
+
+header.o_navbar,
+.o_main_navbar {
+  display: flex !important;
+  align-items: center !important;
+  min-height: 38px !important;
+  height: 38px !important;
+  padding: 0 8px !important;
+  background-color: $navbarBg !important;
+  color: $textColor !important;
+  border-bottom: 1px solid $navbarBorder !important;
+  box-shadow: none !important;
+  flex-wrap: nowrap !important;
+  flex-shrink: 0 !important;
+  overflow: visible !important;
+}
+
+.o_main_navbar .o_menu_sections {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 2px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  white-space: nowrap !important;
+  scrollbar-width: none !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+.o_main_navbar .o_menu_sections::-webkit-scrollbar {
+  display: none !important;
+}
+
+.o_main_navbar .o_menu_sections .o-dropdown,
+.o_main_navbar .o_menu_sections > a,
+.o_main_navbar .o_menu_sections > button,
+.o_main_navbar .o_menu_sections .o_nav_entry,
+.o_main_navbar .o_menu_sections .dropdown-toggle,
+.o_main_navbar .o_menu_toggle {
+  color: $textColor !important;
+  background: transparent !important;
+  white-space: nowrap !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  padding: 4px 10px !important;
+  min-height: 30px !important;
+  line-height: 1.2 !important;
+  border-radius: 6px !important;
+  flex-shrink: 0 !important;
+  border: 0 !important;
+}
+
+.o_main_navbar .o_menu_toggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.o_main_navbar .o_menu_sections .dropdown-toggle:hover,
+.o_main_navbar .o_menu_sections .o_nav_entry:hover,
+.o_main_navbar .o_menu_sections .show > .dropdown-toggle {
+  background-color: $navbarHover !important;
 }
 
 /* 2. Loại bỏ khoảng trống thừa ở đỉnh trang và hiệu ứng tap mờ */
@@ -313,8 +378,8 @@ html, body {
 
 /* 3. Tối ưu phân cấp cuộn mượt mà: Triệt tiêu xung đột nested scroll giữa action_manager và content */
 .o_action_manager {
-  top: 0 !important;
-  height: 100% !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
   overflow: hidden !important;
   background-color: $bgColor !important;
 }
@@ -616,6 +681,9 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
   bool _memoryObserverRegistered = false;
   _OdooWebViewScreenState? _activeOwner;
   Timer? _prewarmDebounceTimer;
+  Timer? _idlePrewarmTimer;
+  DateTime? _idlePrewarmFireAt;
+  String _lastPrewarmTargetUrl = '/web';
   bool _isPrewarming = false;
   bool _isPrewarmLoadInFlight = false;
   int _poolSsoRecoveryAttempts = 0;
@@ -639,6 +707,9 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
     _poolGeneration++;
     _prewarmDebounceTimer?.cancel();
     _prewarmDebounceTimer = null;
+    _idlePrewarmTimer?.cancel();
+    _idlePrewarmTimer = null;
+    _idlePrewarmFireAt = null;
     _isPrewarming = false;
     _isPrewarmLoadInFlight = false;
     _controller = null;
@@ -674,13 +745,55 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
 
   bool _isMainOdooClientUrl(String url) => isMainOdooClientUrl(url);
 
-  /// Làm ấm ngầm WebView Engine ngay khi người dùng mở ngăn kéo "Ứng dụng" hoặc "Hoạt động".
+  /// Lên lịch làm ấm WebView ngầm dùng chung cho mọi màn Native (Chat, Home, Timesheet, Ticket, Hồ sơ).
+  /// Không đặt lại timer nếu đã lên lịch sớm hơn, và chỉ nạp trên Wi-Fi/Ethernet.
+  void scheduleIdlePrewarm({
+    required bool isDark,
+    required Duration delay,
+    FutureOr<String> Function()? resolveTargetUrl,
+  }) {
+    if (!isPlatformSupported) return;
+    _ensureMemoryObserverRegistered();
+    final session = odooApiClient.session;
+    if (session == null || session.isExpired || session.scope == 'portal') {
+      return;
+    }
+    final sig = _computeSignature(session, odooApiClient.baseUrl);
+    if ((_controller != null && _sessionSignature == sig) || _isPrewarming) {
+      return;
+    }
+    final desiredFireAt = DateTime.now().add(delay);
+    if (_idlePrewarmTimer != null &&
+        _idlePrewarmFireAt != null &&
+        !desiredFireAt.isBefore(_idlePrewarmFireAt!)) {
+      return;
+    }
+    _idlePrewarmTimer?.cancel();
+    _idlePrewarmFireAt = desiredFireAt;
+    _idlePrewarmTimer = Timer(delay, () {
+      _idlePrewarmTimer = null;
+      _idlePrewarmFireAt = null;
+      unawaited(() async {
+        String targetUrl = '/web';
+        if (resolveTargetUrl != null) {
+          try {
+            final resolved = (await resolveTargetUrl()).trim();
+            if (resolved.isNotEmpty) targetUrl = resolved;
+          } catch (_) {}
+        }
+        await prewarm(isDark: isDark, immediate: true, targetUrl: targetUrl);
+      }());
+    });
+  }
+
+  /// Làm ấm ngầm WebView Engine ngay khi người dùng mở ngăn kéo "Ứng dụng" hoặc từ màn Native lúc rảnh.
   /// Kết hợp Smart Prewarm Guard (chỉ tải ngầm khi có Wi-Fi/Ethernet trừ khi `force = true`),
   /// Smart Debounce 350ms (`immediate = false`) & Concurrency Guard để bảo vệ băng thông 3G/4G.
   Future<void> prewarm({
     bool isDark = false,
     bool force = false,
     bool immediate = false,
+    String targetUrl = '/web',
   }) async {
     if (!isPlatformSupported) return;
     _ensureMemoryObserverRegistered();
@@ -715,12 +828,25 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
       return;
     }
 
+    final normalizedTarget = targetUrl.trim().isNotEmpty ? targetUrl.trim() : '/web';
     _prewarmDebounceTimer?.cancel();
     if (immediate) {
-      await _executePrewarm(isDark: isDark, session: session, sig: sig);
+      await _executePrewarm(
+        isDark: isDark,
+        session: session,
+        sig: sig,
+        targetUrl: normalizedTarget,
+      );
     } else {
       _prewarmDebounceTimer = Timer(kPrewarmDebounceDuration, () {
-        unawaited(_executePrewarm(isDark: isDark, session: session, sig: sig));
+        unawaited(
+          _executePrewarm(
+            isDark: isDark,
+            session: session,
+            sig: sig,
+            targetUrl: normalizedTarget,
+          ),
+        );
       });
     }
   }
@@ -729,14 +855,16 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
     required bool isDark,
     required OdooSession session,
     required String sig,
+    String targetUrl = '/web',
   }) async {
     if (_isPrewarming || (_controller != null && _sessionSignature == sig)) return;
     final poolGen = _poolGeneration;
     _isPrewarming = true;
     try {
       _lastIsDark = isDark;
+      _lastPrewarmTargetUrl = targetUrl;
       final warmUrl = buildTargetWebViewUrl(
-        rawUrl: '/web',
+        rawUrl: targetUrl,
         session: session,
         baseUrl: odooApiClient.baseUrl,
         colorScheme: isDark ? 'dark' : 'light',
@@ -795,7 +923,7 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
       return;
     }
     final ssoUrl = buildTargetWebViewUrl(
-      rawUrl: '/web',
+      rawUrl: _lastPrewarmTargetUrl,
       session: currentSession,
       baseUrl: odooApiClient.baseUrl,
       colorScheme: _lastIsDark ? 'dark' : 'light',
@@ -924,6 +1052,9 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
     _poolGeneration++;
     _prewarmDebounceTimer?.cancel();
     _prewarmDebounceTimer = null;
+    _idlePrewarmTimer?.cancel();
+    _idlePrewarmTimer = null;
+    _idlePrewarmFireAt = null;
     _isPrewarming = false;
     _isPrewarmLoadInFlight = false;
     _poolSsoRecoveryAttempts = 0;
@@ -1340,11 +1471,26 @@ class OdooWebViewScreen extends ConsumerStatefulWidget {
     bool isDark = false,
     bool force = false,
     bool immediate = false,
+    String targetUrl = '/web',
   }) {
     return _OdooWarmWebViewPool.instance.prewarm(
       isDark: isDark,
       force: force,
       immediate: immediate,
+      targetUrl: targetUrl,
+    );
+  }
+
+  /// Lên lịch prewarm dùng chung cho mọi màn Native (Chat, Home, Timesheet, Ticket, Hồ sơ).
+  static void scheduleIdlePrewarm({
+    required bool isDark,
+    required Duration delay,
+    FutureOr<String> Function()? resolveTargetUrl,
+  }) {
+    _OdooWarmWebViewPool.instance.scheduleIdlePrewarm(
+      isDark: isDark,
+      delay: delay,
+      resolveTargetUrl: resolveTargetUrl,
     );
   }
 

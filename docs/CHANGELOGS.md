@@ -4,6 +4,14 @@ Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend*
 
 ## [v2.9.43+212] — 2026-12-29 (App → Trình Duyệt Ngoài Tự Đăng Nhập Bằng One-Time Handoff Code & Tối Ưu WebView An Toàn)
 
+- **[FIX/WEBVIEW] Hiện Lại Thanh Menu Con Của Mọi Module Odoo Trong WebView (`odoo_webview_screen.dart`, `webview_safe_optimizations_test.dart`)**:
+  * Trước đây CSS ẩn cả `header.o_navbar`, `.o_main_navbar` và `.o_menu_toggle`, làm mất toàn bộ menu con (`Overview | Operations | Products | Reporting | Configuration`) của **Tồn kho, Bán hàng, Mua hàng, CRM, Kế toán, Dự án...** trên cả tablet/máy ảo lẫn điện thoại.
+  * Sửa lại giữ `header.o_navbar` / `.o_main_navbar` thành thanh menu con mảnh `38px` đúng theme Sáng/Tối (cuộn ngang `.o_menu_sections` không thanh cuộn + giữ nút ☰ `.o_menu_toggle` trên màn hẹp), chỉ ẩn đúng thành phần trùng App Native (`.o_menu_brand`, `.o_navbar_apps_menu`, `.o_menu_systray`, `.o_mobile_navbar`). Đổi `.o_action_manager` sang `flex: 1 1 auto; min-height: 0`.
+  * Bổ sung unit test `17` kiểm chứng CSS giữ hiển thị `.o_menu_sections` & `.o_menu_toggle`.
+- **[PERF/WEBVIEW] Prewarm Nhẹ Từ Mọi Màn Native (Giữ `Chat` Làm Màn Mở Đầu) (`app_scaffold.dart`, `menu_controller.dart`, `home_screen.dart`, `app_drawer_bottom_sheet.dart`, `odoo_webview_screen.dart`, `webview_safe_optimizations_test.dart`)**:
+  * Gom bộ lên lịch `scheduleIdlePrewarm` dùng chung trong `AppScaffold` (`500ms` ở `Home`, `1.800ms` ở `Chat`/`Timesheet`/`Ticket`/`Hồ sơ`, chỉ chạy trên Wi-Fi cho tài khoản nội bộ, tự chờ `loadMenu()` đang bay tối đa `1.500ms`). Xóa code trùng ở `HomeScreen`.
+  * Bổ sung `resolveLightweightPrewarmUrl` ưu tiên `project_todo` (`Việc cần làm`) / app đã ghim thay vì `/web` (Discuss), tránh tải hộp thư mail thừa: đo thực tế trên MuMuPlayer cắt `POST /mail/data` từ `1.327 ms` (`127 queries`) xuống `66 ms` (`58 queries`), bỏ hẳn `POST /mail/inbox/messages`, `onPageFinished` prewarm từ `4.735 ms` xuống `1.166 ms`.
+  * Bổ sung 4 unit tests (`13..16`).
 - **[PERF/WEBVIEW] Tăng Tốc Mở WebView Lần Đầu & Chống Lặp `clearCache()` (`home_screen.dart`, `app_drawer_bottom_sheet.dart`, `odoo_webview_screen.dart`, `webview_safe_optimizations_test.dart`)**:
   * Hạ delay idle prewarm ở `HomeScreen` từ `1.800ms` xuống `500ms` và bật `immediate: true` tại `HomeScreen` & `AppDrawerBottomSheet` (giữ nguyên `Smart Prewarm Guard` cho 3G/4G và `prewarmDebounceDuration = 350ms`), khởi động WebView ngầm sớm hơn `~1,65s`.
   * Bổ sung `extractUrlOriginKey` & `_serverCssErrorOrigins` để xác minh sau `clearCache()` + `reload()`; nếu lỗi CSS vẫn còn (do server thiếu module) thì ghi nhận theo origin và bỏ qua `clearCache()` lặp ở các lần sau, tự gỡ cờ khi trang sạch.
