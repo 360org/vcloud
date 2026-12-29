@@ -83,8 +83,8 @@ class _AppDrawerBottomSheetState extends ConsumerState<AppDrawerBottomSheet> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        // Làm ấm trước WebView Engine ngầm ngay khi người dùng mở ngăn kéo "Ứng dụng"
-        unawaited(OdooWebViewScreen.prewarm(isDark: isDark));
+        // Làm ấm trước WebView Engine ngầm ngay khi người dùng mở ngăn kéo "Ứng dụng" (bỏ debounce trên Wi-Fi)
+        unawaited(OdooWebViewScreen.prewarm(isDark: isDark, immediate: true));
 
         final state = ref.read(menuControllerProvider);
         if (state.searchQuery.isNotEmpty) {

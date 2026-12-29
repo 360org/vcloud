@@ -198,5 +198,36 @@ void main() {
       expect(minLight.length, lessThan(rawLight.length * 0.75));
       expect(minDark.length, lessThan(rawDark.length * 0.85));
     });
+
+    test('11_extractUrlOriginKey normalizes scheme, host, and default ports', () {
+      expect(
+        extractUrlOriginKey('https://VuaHeThong.net/odoo/discuss'),
+        equals('https://vuahethong.net:443'),
+      );
+      expect(
+        extractUrlOriginKey('http://192.168.1.100:1910/web/login'),
+        equals('http://192.168.1.100:1910'),
+      );
+      expect(
+        extractUrlOriginKey('http://example.com:80/web'),
+        equals('http://example.com:80'),
+      );
+      expect(extractUrlOriginKey('about:blank'), isNull);
+      expect(extractUrlOriginKey('javascript:void(0)'), isNull);
+    });
+
+    test('12_serverCssErrorOrigins tracks persistent server CSS failures per origin', () {
+      OdooWebViewScreen.resetServerCssErrorOrigins();
+      const lanOrigin = 'http://192.168.1.100:1910';
+      const prodOrigin = 'https://vuahethong.net:443';
+
+      expect(OdooWebViewScreen.isServerCssErrorOrigin(lanOrigin), isFalse);
+      OdooWebViewScreen.markServerCssErrorOrigin(lanOrigin);
+      expect(OdooWebViewScreen.isServerCssErrorOrigin(lanOrigin), isTrue);
+      expect(OdooWebViewScreen.isServerCssErrorOrigin(prodOrigin), isFalse);
+
+      OdooWebViewScreen.clearServerCssErrorOrigin(lanOrigin);
+      expect(OdooWebViewScreen.isServerCssErrorOrigin(lanOrigin), isFalse);
+    });
   });
 }

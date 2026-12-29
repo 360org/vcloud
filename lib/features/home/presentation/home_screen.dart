@@ -48,7 +48,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  static const Duration _kWebViewIdlePrewarmDelay = Duration(milliseconds: 1800);
+  static const Duration _kWebViewIdlePrewarmDelay = Duration(milliseconds: 500);
 
   bool _statusBusy = false;
   final GlobalKey _fireworksChildKey = GlobalKey();
@@ -77,7 +77,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final user = ref.read(authControllerProvider).valueOrNull;
       if (user == null || user.isPortal) return;
       final isDark = Theme.of(context).brightness == Brightness.dark;
-      unawaited(OdooWebViewScreen.prewarm(isDark: isDark));
+      unawaited(OdooWebViewScreen.prewarm(isDark: isDark, immediate: true));
     });
   }
 

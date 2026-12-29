@@ -611,6 +611,7 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
   bool _isOwlReady = false;
   bool _hasInjectedEagerCss = false;
   bool _hasAutoClearedCacheOnCssError = false;
+  bool _verifyingCssAfterClear = false;
   bool _lastIsDark = false;
   bool _memoryObserverRegistered = false;
   _OdooWebViewScreenState? _activeOwner;
@@ -645,6 +646,7 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
     _isOwlReady = false;
     _hasInjectedEagerCss = false;
     _hasAutoClearedCacheOnCssError = false;
+    _verifyingCssAfterClear = false;
     debugPrint('[VCLOUD_WEBVIEW] 🧹 OS memory pressure -> giải phóng Warm WebView rảnh để tiết kiệm RAM');
     return true;
   }
@@ -931,6 +933,7 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
     _isOwlReady = false;
     _hasInjectedEagerCss = false;
     _hasAutoClearedCacheOnCssError = false;
+    _verifyingCssAfterClear = false;
     _activeOwner = null;
     if (isPlatformSupported) {
       try {
@@ -1078,11 +1081,19 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
           unawaited(owner._consumePendingPrewarmTarget(controller));
         }
 
-        // Tự phục hồi bộ nhớ đệm nếu phát hiện lỗi biên dịch CSS bundle của Odoo
+        // Tự phục hồi bộ nhớ đệm nếu phát hiện lỗi biên dịch CSS bundle của Odoo.
+        // Nếu sau 1 lần clearCache()+reload() lỗi vẫn còn (origin đã ghi nhận lỗi phía server)
+        // thì không xóa cache 10MB lặp lại nữa.
+        final pageOrigin = extractUrlOriginKey(url);
+        final verifyingAfterClear = bindToPoolCallbacks
+            ? _verifyingCssAfterClear
+            : (standaloneOwner?._standaloneVerifyingCssAfterClear ?? false);
         final checkedCss = bindToPoolCallbacks
             ? _hasAutoClearedCacheOnCssError
             : (standaloneOwner?._standaloneCheckedCssError ?? false);
-        if (!checkedCss) {
+        final serverAlreadyBroken = pageOrigin != null &&
+            OdooWebViewScreen.isServerCssErrorOrigin(pageOrigin);
+        if ((!checkedCss && !serverAlreadyBroken) || verifyingAfterClear) {
           try {
             final dynamic hasError = await controller.runJavaScriptReturningResult('''
               (function() {
@@ -1094,12 +1105,29 @@ class _OdooWarmWebViewPool with WidgetsBindingObserver {
             ''');
             final errorDetected =
                 hasError == true || hasError.toString().contains('true');
-            if (errorDetected) {
+            if (verifyingAfterClear) {
+              if (bindToPoolCallbacks) {
+                _verifyingCssAfterClear = false;
+              } else {
+                standaloneOwner?._standaloneVerifyingCssAfterClear = false;
+              }
+              if (errorDetected && pageOrigin != null) {
+                OdooWebViewScreen.markServerCssErrorOrigin(pageOrigin);
+                debugPrint(
+                  '[VCLOUD_WEBVIEW] Lỗi CSS vẫn còn sau khi xóa cache ($pageOrigin) '
+                  '-> ghi nhận lỗi phía server, bỏ qua clearCache() lần sau',
+                );
+              } else if (!errorDetected && pageOrigin != null) {
+                OdooWebViewScreen.clearServerCssErrorOrigin(pageOrigin);
+              }
+            } else if (errorDetected) {
               debugPrint('[VCLOUD_WEBVIEW] Phát hiện Odoo CSS Error -> Tự động xoá cache và tải lại sạch');
               if (bindToPoolCallbacks) {
                 _hasAutoClearedCacheOnCssError = true;
+                _verifyingCssAfterClear = true;
               } else {
                 standaloneOwner?._standaloneCheckedCssError = true;
+                standaloneOwner?._standaloneVerifyingCssAfterClear = true;
               }
               await controller.clearCache();
               await controller.reload();
@@ -1184,6 +1212,26 @@ class OdooWebViewScreen extends ConsumerStatefulWidget {
   /// Gắn theo khóa `baseUrl|db|uid` để đổi tài khoản/server không dùng nhầm cookie cũ.
   static bool _hasSsoAuthenticated = false;
   static String? _ssoSessionKey;
+  static final Set<String> _serverCssErrorOrigins = <String>{};
+
+  @visibleForTesting
+  static bool isServerCssErrorOrigin(String origin) =>
+      _serverCssErrorOrigins.contains(origin);
+
+  @visibleForTesting
+  static void markServerCssErrorOrigin(String origin) {
+    if (origin.isNotEmpty) _serverCssErrorOrigins.add(origin);
+  }
+
+  @visibleForTesting
+  static void clearServerCssErrorOrigin(String origin) {
+    _serverCssErrorOrigins.remove(origin);
+  }
+
+  @visibleForTesting
+  static void resetServerCssErrorOrigins() {
+    _serverCssErrorOrigins.clear();
+  }
 
   static bool get hasSsoAuthenticated => _hasSsoAuthenticated;
   static set hasSsoAuthenticated(bool value) {
@@ -1360,6 +1408,7 @@ class _OdooWebViewScreenState extends ConsumerState<OdooWebViewScreen> {
   int _ssoRecoveryAttempts = 0;
   bool _standaloneEagerCss = false;
   bool _standaloneCheckedCssError = false;
+  bool _standaloneVerifyingCssAfterClear = false;
   Timer? _slowNetworkWarningTimer;
   Timer? _hardTimeoutTimer;
   Timer? _coldHintTimer;
@@ -3014,6 +3063,16 @@ bool shouldClearCookiesOnControllerInit({
 }) {
   if (!bindToPoolCallbacks) return false;
   return isOdooAuthBridgeUrl(targetUri.path) || !isSsoAuthenticated;
+}
+
+/// Trích xuất khóa origin chuẩn hóa (`scheme://host:port`) từ URL để cache cờ lỗi CSS theo server.
+@visibleForTesting
+String? extractUrlOriginKey(String url) {
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null || !uri.hasScheme || uri.host.isEmpty) return null;
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https') return null;
+  return '$scheme://${uri.host.toLowerCase()}:${_effectiveUriPort(uri)}';
 }
 
 /// Kiểm tra chặt chẽ cùng Origin (scheme, host, port chuẩn hóa 80/443) giữa URL đích và Odoo server baseUrl

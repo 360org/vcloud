@@ -4,6 +4,11 @@ Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend*
 
 ## [v2.9.43+212] — 2026-12-29 (App → Trình Duyệt Ngoài Tự Đăng Nhập Bằng One-Time Handoff Code & Tối Ưu WebView An Toàn)
 
+- **[PERF/WEBVIEW] Tăng Tốc Mở WebView Lần Đầu & Chống Lặp `clearCache()` (`home_screen.dart`, `app_drawer_bottom_sheet.dart`, `odoo_webview_screen.dart`, `webview_safe_optimizations_test.dart`)**:
+  * Hạ delay idle prewarm ở `HomeScreen` từ `1.800ms` xuống `500ms` và bật `immediate: true` tại `HomeScreen` & `AppDrawerBottomSheet` (giữ nguyên `Smart Prewarm Guard` cho 3G/4G và `prewarmDebounceDuration = 350ms`), khởi động WebView ngầm sớm hơn `~1,65s`.
+  * Bổ sung `extractUrlOriginKey` & `_serverCssErrorOrigins` để xác minh sau `clearCache()` + `reload()`; nếu lỗi CSS vẫn còn (do server thiếu module) thì ghi nhận theo origin và bỏ qua `clearCache()` lặp ở các lần sau, tự gỡ cờ khi trang sạch.
+  * Xử lý môi trường test LAN `192.168.1.100:1910` (`vuahethong_1212`, độc lập hoàn toàn với production `vuahethong.net`): tắt tạm `ir_asset` `234..237` (`theme_360_ui_luxury` bị thiếu), xóa bản compiled frontend cũ và restart → `web.assets_frontend.min.css`, `web.assets_web.min.css` & `web.assets_web_print.min.css` đều `has_css_error=False`.
+  * Kiểm thử: `flutter analyze --no-fatal-infos` (0 errors/0 warnings), `flutter test -j 1` **126/126 PASS** (8 file WebView, thêm 2 unit tests `11..12`).
 - **[PERF/WEBVIEW] Tối Ưu An Toàn WebView Đợt 1 (`odoo_webview_screen.dart`, `webview_safe_optimizations_test.dart`)**:
   * Ngăn controller standalone tạm xóa nhầm cookie `session_id` dùng chung của Warm Controller (`shouldClearCookiesOnControllerInit`).
   * Bổ sung `isOdooAuthBridgeUrl` nhận diện đồng thời `/api/v1/mobile/web/auth` & alias `/vmobile/web/auth`, và gom `isStrictSameOdooOrigin` dùng chung `_isSameOrigin` (chuẩn hóa cổng `80`/`443`).
