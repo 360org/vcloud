@@ -297,7 +297,7 @@ class ChatV2AttachmentViewer {
       }
       final filePath = '$dirPath/$prefix$finalName';
       final file = File(filePath);
-      file.writeAsBytesSync(bytes, flush: true);
+      await file.writeAsBytes(bytes, flush: true);
 
       // 6. Mở trực tiếp tài liệu ngay trong ứng dụng với open_filex
       final OpenResult result;

@@ -46,7 +46,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Đã cập nhật ảnh đại diện thành công!'),
+            content: Text('Đã cập nhật ảnh đại diện thành công.'),
             backgroundColor: AppColors.success,
           ),
         );

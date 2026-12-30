@@ -55,16 +55,16 @@ class LocalAttachmentCache {
         final dirPath = await _getMobileDirPath();
         if (dirPath == null) return;
         final dir = Directory(dirPath);
-        if (!dir.existsSync()) return;
+        if (!await dir.exists()) return;
         final now = DateTime.now();
         final files = <({File file, int size, DateTime modified})>[];
         int totalBytes = 0;
-        for (final entity in dir.listSync()) {
+        for (final entity in await dir.list().toList()) {
           if (entity is File && entity.path.endsWith('.bin')) {
             try {
-              final stat = entity.statSync();
+              final stat = await entity.stat();
               if (now.difference(stat.modified) > _diskMaxAge) {
-                entity.deleteSync();
+                await entity.delete();
               } else {
                 files.add((file: entity, size: stat.size, modified: stat.modified));
                 totalBytes += stat.size;
@@ -77,7 +77,7 @@ class LocalAttachmentCache {
           for (final entry in files) {
             if (totalBytes <= _maxDiskBytes) break;
             try {
-              entry.file.deleteSync();
+              await entry.file.delete();
               totalBytes -= entry.size;
             } catch (_) {}
           }
@@ -134,8 +134,8 @@ class LocalAttachmentCache {
     try {
       final dir = await getApplicationDocumentsDirectory();
       final attDir = Directory('${dir.path}/attachments');
-      if (!attDir.existsSync()) {
-        attDir.createSync(recursive: true);
+      if (!await attDir.exists()) {
+        await attDir.create(recursive: true);
       }
       _mobileDirPath = attDir.path;
       return _mobileDirPath;
@@ -286,8 +286,8 @@ class LocalAttachmentCache {
         final dirPath = await _getMobileDirPath();
         if (dirPath != null) {
           final dir = Directory(dirPath);
-          if (dir.existsSync()) {
-            final files = dir.listSync();
+          if (await dir.exists()) {
+            final files = await dir.list().toList();
             for (final entity in files) {
               if (entity is File) {
                 totalBytes += await entity.length();
@@ -320,8 +320,8 @@ class LocalAttachmentCache {
         final dirPath = await _getMobileDirPath();
         if (dirPath != null) {
           final dir = Directory(dirPath);
-          if (dir.existsSync()) {
-            final files = dir.listSync();
+          if (await dir.exists()) {
+            final files = await dir.list().toList();
             for (final entity in files) {
               if (entity is File) {
                 await entity.delete();

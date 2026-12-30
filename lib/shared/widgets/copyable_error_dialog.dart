@@ -70,7 +70,7 @@ Future<void> showCopyableErrorDialog(
             Clipboard.setData(ClipboardData(text: fullText));
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('📋 Đã sao chép toàn bộ thông tin lỗi vào Bộ nhớ tạm!'),
+                content: Text('Đã sao chép toàn bộ thông tin lỗi vào Bộ nhớ tạm.'),
                 behavior: SnackBarBehavior.floating,
               ),
             );

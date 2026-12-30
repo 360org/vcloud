@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/api/odoo_api_client.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/image_cache_sizing.dart';
 import '../../../../core/utils/local_attachment_cache.dart';
 import '../../../../core/utils/vietnamese_text.dart';
 import '../../../../shared/models/profile.dart';
@@ -1653,6 +1654,7 @@ class _ChatV2InfoSheetState extends ConsumerState<ChatV2InfoSheet> {
                                       resolvedAvatarUrl,
                                       width: 84,
                                       height: 84,
+                                      cacheWidth: decodePx(context, 84),
                                       fit: BoxFit.cover,
                                       gaplessPlayback: true,
                                       headers: odooApiClient.headersForUrl(resolvedAvatarUrl),
@@ -1933,12 +1935,14 @@ class _ChatV2InfoSheetState extends ConsumerState<ChatV2InfoSheet> {
                                       child: memBytes != null && memBytes.isNotEmpty
                                           ? Image.memory(
                                               memBytes,
+                                              cacheWidth: decodePx(context, 64),
                                               fit: BoxFit.cover,
                                               gaplessPlayback: true,
                                             )
                                           : (fullUrl.isNotEmpty
                                               ? Image.network(
                                                   fullUrl,
+                                                  cacheWidth: decodePx(context, 64),
                                                   fit: BoxFit.cover,
                                                   headers: odooApiClient.headersForUrl(fullUrl),
                                                   errorBuilder: (c, e, s) => _buildImageThumbnailFallback(isDark),
@@ -2097,6 +2101,7 @@ class _ChatV2InfoSheetState extends ConsumerState<ChatV2InfoSheet> {
                                               memberAvatarUrl,
                                               width: 40,
                                               height: 40,
+                                              cacheWidth: decodePx(context, 40),
                                               fit: BoxFit.cover,
                                               headers: odooApiClient
                                                   .headersForUrl(memberAvatarUrl),
@@ -2975,12 +2980,14 @@ class _ChatV2MediaHubScreenState extends ConsumerState<ChatV2MediaHubScreen>
                                       child: memBytes != null && memBytes.isNotEmpty
                                           ? Image.memory(
                                               memBytes,
+                                              cacheWidth: decodePx(context, MediaQuery.sizeOf(context).width / 3, maxPx: 540),
                                               fit: BoxFit.cover,
                                               gaplessPlayback: true,
                                             )
                                           : (fullUrl.isNotEmpty
                                               ? Image.network(
                                                   fullUrl,
+                                                  cacheWidth: decodePx(context, MediaQuery.sizeOf(context).width / 3, maxPx: 540),
                                                   fit: BoxFit.cover,
                                                   headers: odooApiClient.headersForUrl(fullUrl),
                                                   errorBuilder: (c, e, s) => _buildEmptyMediaBox(isDark, LucideIcons.image),

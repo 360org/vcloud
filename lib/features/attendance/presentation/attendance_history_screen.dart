@@ -353,21 +353,20 @@ class _SummaryBannerCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF064E3B), const Color(0xFF047857)]
-              : [const Color(0xFF00C83A), const Color(0xFF009D2E)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: isDark ? const Color(0xFF065F46) : const Color(0xFF009D2E),
         borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x3300C83A),
-            blurRadius: 20,
-            offset: Offset(0, 8),
-          ),
-        ],
+        border: isDark
+            ? Border.all(color: Colors.white.withValues(alpha: 0.14))
+            : null,
+        boxShadow: isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0A0F172A),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1272,7 +1271,13 @@ class _AttendanceCalendarView extends ConsumerWidget {
                   ),
                   child: Row(
                     children: [
-                      const Text('🎉', style: TextStyle(fontSize: 18)),
+                      Icon(
+                        LucideIcons.partyPopper,
+                        size: 18,
+                        color: isDark
+                            ? const Color(0xFFFCA5A5)
+                            : const Color(0xFFDC2626),
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -1777,8 +1782,8 @@ class _HrEventDetailsBottomSheet extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(
                     type == 'late'
-                        ? 'Tuyệt vời! Không có ngày nào đi muộn 🎉'
-                        : (type == 'early' ? 'Tuyệt vời! Không có ngày nào về sớm 🎉' : 'Không có ghi nhận làm thêm giờ'),
+                        ? 'Không có ngày nào đi muộn.'
+                        : (type == 'early' ? 'Không có ngày nào về sớm.' : 'Không có ghi nhận làm thêm giờ.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,
@@ -2450,7 +2455,7 @@ class _ExportAttendanceSummaryDialog extends StatelessWidget {
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: exportText));
                       Navigator.pop(context);
-                      AppToast.success(context, title: 'Đã sao chép bảng công vào bộ nhớ tạm!');
+                      AppToast.success(context, title: 'Đã sao chép bảng công vào bộ nhớ tạm.');
                     },
                     icon: const Icon(LucideIcons.copy, size: 16),
                     label: const Text(

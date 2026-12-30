@@ -14,6 +14,7 @@ import '../../../core/utils/date_format.dart';
 import '../../../core/utils/file_download.dart';
 import '../../../core/utils/gallery_saver.dart';
 import '../../../core/utils/html_text.dart';
+import '../../../core/utils/image_cache_sizing.dart';
 import '../../chat_v2/presentation/screens/chat_v2_image_viewer_screen.dart';
 import '../../chat_v2/presentation/widgets/chat_v2_attachment_viewer.dart';
 import '../../chat_v2/presentation/widgets/chat_v2_message_item.dart';
@@ -2284,12 +2285,14 @@ class _AttachmentTile extends StatelessWidget {
           child: memBytes != null && memBytes.isNotEmpty
               ? Image.memory(
                   memBytes,
+                  cacheWidth: decodePx(context, 40),
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
                 )
               : (fullUrl.isNotEmpty
                   ? Image.network(
                       fullUrl,
+                      cacheWidth: decodePx(context, 40),
                       fit: BoxFit.cover,
                       headers: odooApiClient.authHeaders,
                       errorBuilder: (context, error, stackTrace) => _buildFallbackIcon(isDark, icon),

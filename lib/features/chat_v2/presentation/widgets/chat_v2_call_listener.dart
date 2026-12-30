@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../../../core/api/odoo_api_client.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/utils/image_cache_sizing.dart';
 import '../../application/chat_v2_call_controller.dart';
 import '../../application/chat_v2_callkit_service.dart';
 import '../../domain/models/chat_v2_call_session.dart';
@@ -112,6 +113,7 @@ class _ChatV2CallListenerState extends ConsumerState<ChatV2CallListener> {
       borderRadius: BorderRadius.circular(24),
       child: Image.network(
         resolvedUrl,
+        cacheWidth: decodePx(context, 48),
         headers: headers,
         width: 48,
         height: 48,

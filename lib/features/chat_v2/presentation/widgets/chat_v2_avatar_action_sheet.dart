@@ -6,6 +6,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../core/api/odoo_api_client.dart';
+import '../../../../core/utils/image_cache_sizing.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../application/chat_v2_call_controller.dart';
 import '../../application/chat_v2_channels_controller.dart';
@@ -490,6 +491,7 @@ class _ChatV2AvatarActionSheetState
                                       widget.avatarUrl!,
                                       width: 76,
                                       height: 76,
+                                      cacheWidth: decodePx(context, 76),
                                       fit: BoxFit.cover,
                                       headers: odooApiClient.authHeaders,
                                       gaplessPlayback: true,

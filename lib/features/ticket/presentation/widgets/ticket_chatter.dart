@@ -4,6 +4,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import '../../../../core/api/odoo_api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/date_format.dart';
+import '../../../../core/utils/image_cache_sizing.dart';
 import '../../../chat_v2/presentation/screens/chat_v2_image_viewer_screen.dart';
 import '../../../chat_v2/presentation/widgets/chat_v2_attachment_viewer.dart';
 import '../../../chat_v2/presentation/widgets/chat_v2_message_item.dart';
@@ -224,10 +225,15 @@ class TicketCommentCard extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: memBytes != null && memBytes.isNotEmpty
-                                      ? Image.memory(memBytes, fit: BoxFit.cover)
+                                      ? Image.memory(
+                                          memBytes,
+                                          cacheWidth: decodePx(context, 280),
+                                          fit: BoxFit.cover,
+                                        )
                                       : (fullUrl.isNotEmpty
                                           ? Image.network(
                                               fullUrl,
+                                              cacheWidth: decodePx(context, 280),
                                               headers: odooApiClient.authHeaders,
                                               fit: BoxFit.cover,
                                               errorBuilder: (context, error, stackTrace) => Container(
@@ -275,10 +281,15 @@ class TicketCommentCard extends StatelessWidget {
                                         height: 84,
                                         color: isDark ? Colors.white10 : Colors.black12,
                                         child: memBytes != null && memBytes.isNotEmpty
-                                            ? Image.memory(memBytes, fit: BoxFit.cover)
+                                            ? Image.memory(
+                                                memBytes,
+                                                cacheWidth: decodePx(context, 84),
+                                                fit: BoxFit.cover,
+                                              )
                                             : (fullUrl.isNotEmpty
                                                 ? Image.network(
                                                     fullUrl,
+                                                    cacheWidth: decodePx(context, 84),
                                                     headers: odooApiClient.authHeaders,
                                                     fit: BoxFit.cover,
                                                     errorBuilder: (context, error, stackTrace) => const Center(

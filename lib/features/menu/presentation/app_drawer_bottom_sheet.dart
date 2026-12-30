@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 
 import '../../../core/api/odoo_api_client.dart';
+import '../../../core/utils/image_cache_sizing.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../application/menu_controller.dart';
 import '../data/menu_item_model.dart';
@@ -819,6 +820,7 @@ class _AppCardItemState extends State<_AppCardItem> {
         bytes,
         width: widget.iconBoxSize < 56 ? 28 : 32,
         height: widget.iconBoxSize < 56 ? 28 : 32,
+        cacheWidth: decodePx(context, widget.iconBoxSize < 56 ? 28 : 32),
         fit: BoxFit.contain,
         gaplessPlayback: true,
         filterQuality: FilterQuality.medium,

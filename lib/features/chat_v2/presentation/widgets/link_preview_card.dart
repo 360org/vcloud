@@ -5,6 +5,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/image_cache_sizing.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../data/models/link_metadata.dart';
 import '../../data/services/link_metadata_service.dart';
@@ -118,6 +119,7 @@ class LinkPreviewCard extends ConsumerWidget {
                           children: [
                             Image.network(
                               metadata.imageUrl!,
+                              cacheWidth: decodePx(context, MediaQuery.sizeOf(context).width * 0.85, maxPx: 960),
                               fit: BoxFit.cover,
                               errorBuilder: (ctx, err, stack) {
                                 return _buildImagePlaceholder(isDark);

@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,32 +34,29 @@ class ComposerCircleButton extends StatelessWidget {
       child: PressableScale(
         onTap: onTap,
         child: ClipOval(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-            child: Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
+          child: Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.darkSurfaceElevated.withValues(alpha: 0.95)
+                  : Colors.white.withValues(alpha: 0.94),
+              shape: BoxShape.circle,
+              border: Border.all(
                 color: isDark
-                    ? AppColors.darkSurfaceElevated.withValues(alpha: 0.8)
-                    : Colors.white.withValues(alpha: 0.62),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isDark
-                      ? context.borderColor
-                      : Colors.white.withValues(alpha: 0.72),
-                ),
+                    ? context.borderColor
+                    : Colors.white.withValues(alpha: 0.85),
               ),
-              child: loading
-                  ? const Padding(
-                      padding: EdgeInsets.all(15),
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: AppColors.primary,
-                      ),
-                    )
-                  : Icon(icon, color: context.textColor, size: 27),
             ),
+            child: loading
+                ? const Padding(
+                    padding: EdgeInsets.all(15),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: AppColors.primary,
+                    ),
+                  )
+                : Icon(icon, color: context.textColor, size: 27),
           ),
         ),
       ),
