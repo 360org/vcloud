@@ -44,6 +44,12 @@ final ticketsProvider = StreamProvider<List<Ticket>>((ref) {
   return ref.read(ticketRepositoryProvider).watchAssigned(filter: filter);
 });
 
+/// Server-side ticket counts matching the current filter (never changes on loadMore).
+final ticketSummaryProvider = FutureProvider<TicketSummary?>((ref) {
+  final filter = ref.watch(ticketFilterProvider);
+  return ref.read(ticketRepositoryProvider).fetchSummary(filter: filter);
+});
+
 final ticketTeamsProvider = FutureProvider<List<TicketTeamOption>>(
   (ref) => ref.read(ticketRepositoryProvider).teams(),
 );
@@ -107,6 +113,7 @@ class TicketActions {
     _ref.read(ticketOverrideProvider.notifier).set(null);
     _ref.read(ticketHasMoreProvider.notifier).state = true;
     _ref.invalidate(ticketsProvider);
+    _ref.invalidate(ticketSummaryProvider);
     return t;
   }
 
@@ -165,6 +172,7 @@ class TicketActions {
     }
     _ref.read(ticketOverrideProvider.notifier).set(null);
     _ref.invalidate(ticketsProvider);
+    _ref.invalidate(ticketSummaryProvider);
   }
 
   Future<void> delete(String id) async {
@@ -176,11 +184,13 @@ class TicketActions {
       );
     }
     _ref.invalidate(ticketsProvider);
+    _ref.invalidate(ticketSummaryProvider);
   }
 
   Future<void> updatePriority(String id, TicketPriority priority) async {
     await _repo.updatePriority(id, priority);
     _ref.invalidate(ticketsProvider);
+    _ref.invalidate(ticketSummaryProvider);
   }
 
   Future<void> updateCategory(String id, String? category) async {
@@ -205,6 +215,7 @@ class TicketActions {
       assigneeId: assigneeId,
     );
     _ref.invalidate(ticketsProvider);
+    _ref.invalidate(ticketSummaryProvider);
     return t;
   }
 

@@ -126,9 +126,7 @@ class _TicketListScreenState extends ConsumerState<TicketListScreen>
         .where(_matchesQuery)
         .toList();
 
-    final urgentCount = doing
-        .where((t) => t.priority == TicketPriority.p1 || t.isOverdue)
-        .length;
+    final summary = ref.watch(ticketSummaryProvider).valueOrNull;
 
     return AppScaffold(
       title: 'Ticket hỗ trợ',
@@ -145,16 +143,17 @@ class _TicketListScreenState extends ConsumerState<TicketListScreen>
                 ref.read(ticketOverrideProvider.notifier).set(null);
                 ref.read(ticketHasMoreProvider.notifier).state = true;
                 ref.invalidate(ticketsProvider);
+                ref.invalidate(ticketSummaryProvider);
               },
             ),
             data: (_) => Column(
               children: [
                 _TicketHeader(
-                  doingCount: doing.length,
-                  urgentCount: urgentCount,
+                  doingCount: summary?.openCount,
+                  urgentCount: summary?.urgentCount,
                   onCreateTicket: () => context.push('/tickets/new'),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 _TicketSearchBar(
                   controller: _searchController,
                   query: _query,
@@ -170,14 +169,14 @@ class _TicketListScreenState extends ConsumerState<TicketListScreen>
                     );
                   },
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
                 _TicketTabs(
                   selected: _tab,
-                  doingCount: doing.length,
-                  doneCount: done.length,
+                  doingCount: summary?.openCount,
+                  doneCount: summary?.doneCount,
                   onChanged: (value) => setState(() => _tab = value),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: 450.ms,
@@ -222,33 +221,34 @@ class _TicketHeader extends StatelessWidget {
     required this.onCreateTicket,
   });
 
-  final int doingCount;
-  final int urgentCount;
+  final int? doingCount;
+  final int? urgentCount;
   final VoidCallback onCreateTicket;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? const Color(0xFF34D399) : const Color(0xFF009D2E);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 34,
+            height: 34,
             decoration: BoxDecoration(
-              color: const Color(0xFFF97316).withValues(alpha: isDark ? 0.18 : 0.12),
+              color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(
+            child: Icon(
               LucideIcons.ticket,
-              color: Color(0xFFF97316),
-              size: 18,
+              color: accent,
+              size: 17,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -262,38 +262,43 @@ class _TicketHeader extends StatelessWidget {
                     height: 1.2,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Text(
-                      '$doingCount đang xử lý',
-                      style: TextStyle(
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        fontFeatures: AppTextStyles.tabularFigures,
-                      ),
-                    ),
-                    if (urgentCount > 0) ...[
+                if (doingCount != null) ...[
+                  const SizedBox(height: 2),
+                  Wrap(
+                    spacing: 0,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                       Text(
-                        '  ·  ',
+                        '$doingCount đang xử lý',
                         style: TextStyle(
-                          color: isDark ? AppColors.darkTextMuted : AppColors.textMuted,
+                          color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
                           fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        '$urgentCount khẩn cấp',
-                        style: const TextStyle(
-                          color: AppColors.danger,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           fontFeatures: AppTextStyles.tabularFigures,
                         ),
                       ),
+                      if (urgentCount != null && urgentCount! > 0) ...[
+                        Text(
+                          '  ·  ',
+                          style: TextStyle(
+                            color: isDark ? AppColors.darkTextMuted : AppColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                        Text(
+                          '$urgentCount khẩn cấp',
+                          style: const TextStyle(
+                            color: AppColors.danger,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppTextStyles.tabularFigures,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -301,9 +306,9 @@ class _TicketHeader extends StatelessWidget {
           PressableScale(
             onTap: onCreateTicket,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xFFF97316),
+                color: const Color(0xFF009D2E),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Row(
@@ -315,7 +320,7 @@ class _TicketHeader extends StatelessWidget {
                     'Tạo ticket',
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 13,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -351,15 +356,15 @@ class _TicketSearchBar extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
       child: Row(
         children: [
           Expanded(
             child: Container(
-              height: 50,
+              height: 42,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF0F3F8),
-                borderRadius: BorderRadius.circular(16),
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(12),
                 border: isDark
                     ? Border.all(color: Colors.white.withValues(alpha: 0.08))
                     : null,
@@ -367,21 +372,27 @@ class _TicketSearchBar extends StatelessWidget {
               child: TextField(
                 controller: controller,
                 onChanged: onChanged,
+                textAlignVertical: TextAlignVertical.center,
                 style: TextStyle(
                   color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  fontSize: 15,
+                  fontSize: 14,
                 ),
                 decoration: InputDecoration(
+                  isDense: true,
                   hintText: 'Tìm kiếm ticket',
                   hintStyle: TextStyle(
                     color: isDark ? Colors.white38 : AppColors.textMuted,
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: FontWeight.w500,
                   ),
                   prefixIcon: Icon(
                     LucideIcons.search,
                     color: isDark ? Colors.white60 : AppColors.textMuted,
-                    size: 20,
+                    size: 18,
+                  ),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 38,
+                    minHeight: 42,
                   ),
                   suffixIcon: query.isEmpty
                       ? null
@@ -390,26 +401,26 @@ class _TicketSearchBar extends StatelessWidget {
                           icon: Icon(
                             LucideIcons.x,
                             color: isDark ? Colors.white70 : AppColors.textMuted,
-                            size: 19,
+                            size: 17,
                           ),
                         ),
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           PressableScale(
             onTap: onOpenFilter,
             child: Container(
-              width: 50,
-              height: 50,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
                 color: isFilterActive
-                    ? const Color(0xFFF97316)
-                    : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF0F3F8)),
-                borderRadius: BorderRadius.circular(16),
+                    ? const Color(0xFF009D2E)
+                    : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                borderRadius: BorderRadius.circular(12),
                 border: isDark && !isFilterActive
                     ? Border.all(color: Colors.white.withValues(alpha: 0.08))
                     : null,
@@ -417,7 +428,7 @@ class _TicketSearchBar extends StatelessWidget {
               child: Icon(
                 LucideIcons.slidersHorizontal,
                 color: isFilterActive ? Colors.white : (isDark ? Colors.white70 : AppColors.textMuted),
-                size: 20,
+                size: 18,
               ),
             ),
           ),
@@ -436,8 +447,8 @@ class _TicketTabs extends StatelessWidget {
   });
 
   final int selected;
-  final int doingCount;
-  final int doneCount;
+  final int? doingCount;
+  final int? doneCount;
   final ValueChanged<int> onChanged;
 
   @override
@@ -462,16 +473,16 @@ class _TicketTabs extends StatelessWidget {
               label: 'Đang xử lý',
               count: doingCount,
               selected: selected == 0,
-              activeColor: const Color(0xFFF97316),
-              activeColorDeep: const Color(0xFFEA580C),
+              activeColor: isDark ? const Color(0xFF34D399) : const Color(0xFF009D2E),
+              activeColorDeep: const Color(0xFF047857),
               onTap: () => onChanged(0),
             ),
             _TicketTabButton(
               label: 'Hoàn thành',
               count: doneCount,
               selected: selected == 1,
-              activeColor: const Color(0xFF10B981),
-              activeColorDeep: const Color(0xFF059669),
+              activeColor: isDark ? const Color(0xFF34D399) : const Color(0xFF009D2E),
+              activeColorDeep: const Color(0xFF047857),
               onTap: () => onChanged(1),
             ),
           ],
@@ -492,7 +503,7 @@ class _TicketTabButton extends StatelessWidget {
   });
 
   final String label;
-  final int count;
+  final int? count;
   final bool selected;
   final Color activeColor;
   final Color activeColorDeep;
@@ -507,13 +518,13 @@ class _TicketTabButton extends StatelessWidget {
         scale: 0.99,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          height: 40,
+          height: 38,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
                 color: selected ? activeColor : Colors.transparent,
-                width: 2.5,
+                width: 2.0,
               ),
             ),
           ),
@@ -521,41 +532,45 @@ class _TicketTabButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: selected
-                      ? (isDark ? Colors.white : AppColors.textPrimary)
-                      : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
-                  fontSize: 13.5,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? activeColor.withValues(alpha: isDark ? 0.2 : 0.14)
-                      : (isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : AppColors.border.withValues(alpha: 0.7)),
-                  borderRadius: BorderRadius.circular(6),
-                ),
+              Flexible(
                 child: Text(
-                  '$count',
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: selected
-                        ? activeColor
-                        : (isDark ? AppColors.darkTextMuted : AppColors.textMuted),
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: AppTextStyles.tabularFigures,
+                        ? (isDark ? Colors.white : AppColors.textPrimary)
+                        : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+                    fontSize: 13.5,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
               ),
+              if (count != null) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? activeColor.withValues(alpha: isDark ? 0.2 : 0.14)
+                        : (isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : AppColors.border.withValues(alpha: 0.7)),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      color: selected
+                          ? activeColor
+                          : (isDark ? AppColors.darkTextMuted : AppColors.textMuted),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppTextStyles.tabularFigures,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -586,6 +601,7 @@ class _TicketList extends ConsumerWidget {
           ref.read(ticketOverrideProvider.notifier).set(null);
           ref.read(ticketHasMoreProvider.notifier).state = true;
           ref.invalidate(ticketsProvider);
+          ref.invalidate(ticketSummaryProvider);
           try {
             await ref.read(ticketsProvider.future);
           } catch (_) {}
@@ -619,6 +635,7 @@ class _TicketList extends ConsumerWidget {
         ref.read(ticketOverrideProvider.notifier).set(null);
         ref.read(ticketHasMoreProvider.notifier).state = true;
         ref.invalidate(ticketsProvider);
+        ref.invalidate(ticketSummaryProvider);
         try {
           await ref.read(ticketsProvider.future);
         } catch (_) {}
@@ -626,9 +643,9 @@ class _TicketList extends ConsumerWidget {
       child: ListView.separated(
         controller: scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
         itemCount: tickets.length + (isLoadingMore ? 1 : 0),
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
           if (index >= tickets.length) {
             return const Padding(
@@ -639,7 +656,7 @@ class _TicketList extends ConsumerWidget {
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFF97316)),
+                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF009D2E)),
                   ),
                 ),
               ),
@@ -673,7 +690,7 @@ class _OpenTicketCard extends ConsumerWidget {
         padding: const EdgeInsets.only(left: 24),
         decoration: BoxDecoration(
           gradient: AppColors.successGrad,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: const Icon(LucideIcons.check, color: Colors.white, size: 26),
       ),
@@ -697,8 +714,10 @@ class _TicketCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cleanTitle = sanitizeTicketDisplayText(ticket.title);
     final rawDesc = cleanHtmlText(ticket.description);
-    final desc = rawDesc.isNotEmpty ? rawDesc : null;
+    final cleanDesc = sanitizeTicketDisplayText(rawDesc);
+    final desc = cleanDesc.isNotEmpty ? cleanDesc : null;
     final isOverdue = ticket.isOverdue;
     final accentColor = done
         ? AppColors.success
@@ -709,6 +728,7 @@ class _TicketCard extends StatelessWidget {
     final hasAssignee =
         ticket.assignedUserName != null &&
         ticket.assignedUserName!.trim().isNotEmpty;
+    final metaColor = isDark ? AppColors.darkTextMuted : const Color(0xFF64748B);
 
     final isHighUrgency =
         !done &&
@@ -723,44 +743,35 @@ class _TicketCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isDark
-                ? Colors.white.withValues(alpha: 0.1)
-                : AppColors.border.withValues(alpha: 0.8),
+                ? Colors.white.withValues(alpha: 0.08)
+                : const Color(0xFFE5E7EB),
             width: 1,
           ),
-          boxShadow: isDark
-              ? null
-              : const [
-                  BoxShadow(
-                    color: Color(0x080F172A),
-                    blurRadius: 10,
-                    offset: Offset(0, 3),
-                  ),
-                ],
         ),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Inset rounded indicator bar only for high-urgency / overdue tickets
+              // Thin inset indicator bar only for high-urgency / overdue tickets
               if (isHighUrgency)
                 Container(
-                  width: 3.5,
-                  margin: const EdgeInsets.only(left: 8, top: 14, bottom: 14),
+                  width: 3,
+                  margin: const EdgeInsets.only(left: 6, top: 12, bottom: 12),
                   decoration: BoxDecoration(
                     color: accentColor,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
-                    isHighUrgency ? 10 : 14,
+                    isHighUrgency ? 10 : 12,
+                    10,
                     12,
-                    14,
-                    12,
+                    10,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -768,48 +779,58 @@ class _TicketCard extends StatelessWidget {
                       // Row 1: Priority badge (left) + Date/SLA (flush right)
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _priorityColor(ticket.priority)
-                                  .withValues(alpha: isDark ? 0.2 : 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              '${ticket.priority.label} · ${ticket.priority.displayName}',
-                              style: TextStyle(
-                                color: _priorityColor(ticket.priority),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _priorityColor(ticket.priority)
+                                          .withValues(alpha: isDark ? 0.2 : 0.12),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      '${ticket.priority.label} · ${ticket.priority.displayName}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: _priorityColor(ticket.priority),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (showStatusPill) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: _statusColor(ticket.status),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _statusText(ticket.status),
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? AppColors.darkTextSecondary
+                                          : AppColors.textSecondary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          if (showStatusPill) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: _statusColor(ticket.status),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              _statusText(ticket.status),
-                              style: TextStyle(
-                                color: isDark
-                                    ? AppColors.darkTextSecondary
-                                    : AppColors.textSecondary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                          const Spacer(),
+                          const SizedBox(width: 8),
                           if (isOverdue)
                             Row(
                               mainAxisSize: MainAxisSize.min,
@@ -835,9 +856,7 @@ class _TicketCard extends StatelessWidget {
                             Text(
                               Dates.dateVi(displayDate),
                               style: TextStyle(
-                                color: isDark
-                                    ? AppColors.darkTextMuted
-                                    : AppColors.textMuted,
+                                color: metaColor,
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w500,
                                 fontFeatures: AppTextStyles.tabularFigures,
@@ -845,48 +864,38 @@ class _TicketCard extends StatelessWidget {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       // Row 2: Title
                       Text(
-                        ticket.title,
+                        cleanTitle,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: done
-                              ? (isDark
-                                  ? AppColors.darkTextMuted
-                                  : AppColors.textSecondary)
-                              : Theme.of(context).colorScheme.onSurface,
-                          fontSize: 15,
-                          height: 1.3,
+                              ? metaColor
+                              : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                          fontSize: 14.5,
+                          height: 1.28,
+                          letterSpacing: -0.1,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       // Row 3: Description (only if present)
                       if (desc != null) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(
                           desc,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: isDark
-                                ? AppColors.darkTextMuted
-                                : AppColors.textSecondary,
-                            fontSize: 13,
+                            color: metaColor,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w400,
                           ),
                         ),
                       ],
-                      // Row 4: Clean balanced footer (Partner left · Assignee flush right)
+                      // Row 4: Clean flat metadata footer (Partner left · Assignee right, no nested box)
                       if (hasPartner || hasAssignee) ...[
-                        const SizedBox(height: 10),
-                        Divider(
-                          height: 1,
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.06)
-                              : AppColors.border.withValues(alpha: 0.6),
-                        ),
                         const SizedBox(height: 8),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -899,9 +908,7 @@ class _TicketCard extends StatelessWidget {
                                     Icon(
                                       LucideIcons.building2,
                                       size: 12,
-                                      color: isDark
-                                          ? AppColors.darkTextMuted
-                                          : AppColors.textMuted,
+                                      color: metaColor,
                                     ),
                                     const SizedBox(width: 4),
                                     Flexible(
@@ -910,10 +917,8 @@ class _TicketCard extends StatelessWidget {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          color: isDark
-                                              ? AppColors.darkTextSecondary
-                                              : AppColors.textSecondary,
-                                          fontSize: 12,
+                                          color: metaColor,
+                                          fontSize: 11.5,
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
@@ -926,46 +931,31 @@ class _TicketCard extends StatelessWidget {
                             if (hasAssignee) ...[
                               const SizedBox(width: 10),
                               ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 164),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF97316)
-                                        .withValues(alpha: isDark ? 0.2 : 0.1),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: const Color(0xFFF97316)
-                                          .withValues(alpha: isDark ? 0.35 : 0.22),
+                                constraints: const BoxConstraints(maxWidth: 148),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.user,
+                                      size: 12,
+                                      color: metaColor,
                                     ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        LucideIcons.userCheck,
-                                        size: 12,
-                                        color: Color(0xFFEA580C),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Flexible(
-                                        child: Text(
-                                          ticket.assignedUserName!.trim(),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: isDark
-                                                ? const Color(0xFFFDBA74)
-                                                : const Color(0xFFC2410C),
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                          ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        ticket.assignedUserName!.trim(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? AppColors.darkTextSecondary
+                                              : const Color(0xFF475569),
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w500,
                                         ),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -1096,6 +1086,15 @@ Future<bool?> _confirmComplete(BuildContext context, Ticket ticket) {
       ],
     ),
   );
+}
+
+/// Strips simple inline markdown emphasis markers (`*`, `` ` ``) for clean list display.
+String sanitizeTicketDisplayText(String raw) {
+  return raw
+      .replaceAll(RegExp(r'\*+'), '')
+      .replaceAll(RegExp(r'`+'), '')
+      .replaceAll(RegExp(r'\s{2,}'), ' ')
+      .trim();
 }
 
 Color _priorityColor(TicketPriority priority) => switch (priority) {
@@ -1336,7 +1335,7 @@ class _FilterChoiceChip extends StatelessWidget {
       ),
       selected: selected,
       onSelected: onSelected,
-      selectedColor: const Color(0xFF2563EB),
+      selectedColor: const Color(0xFF009D2E),
       backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
       showCheckmark: false,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1344,7 +1343,7 @@ class _FilterChoiceChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
           color: selected
-              ? const Color(0xFF2563EB)
+              ? const Color(0xFF009D2E)
               : (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
         ),
       ),
