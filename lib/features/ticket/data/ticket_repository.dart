@@ -10,6 +10,31 @@ import '../../../shared/models/ticket.dart';
 
 import '../../../shared/models/ticket_activity.dart';
 
+/// Server-side ticket totals returned by `GET /api/v1/mobile/ticket/summary`.
+class TicketSummary {
+  const TicketSummary({
+    required this.openCount,
+    required this.doneCount,
+    required this.urgentCount,
+    required this.totalCount,
+  });
+
+  final int openCount;
+  final int doneCount;
+  final int urgentCount;
+  final int totalCount;
+
+  factory TicketSummary.fromMap(Map<String, dynamic> map) {
+    int parseInt(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
+    return TicketSummary(
+      openCount: parseInt(map['open_count']),
+      doneCount: parseInt(map['done_count']),
+      urgentCount: parseInt(map['urgent_count']),
+      totalCount: parseInt(map['total_count']),
+    );
+  }
+}
+
 class TicketRepository {
   TicketRepository({
     OdooApiClient? client,
@@ -105,6 +130,37 @@ class TicketRepository {
         .map(_ticketFromOdoo)
         .map(Ticket.fromMap)
         .toList();
+  }
+
+  /// Fetch exact server-side totals matching [filter] (without pagination).
+  /// Returns `null` silently on older backends lacking `/ticket/summary` or errors.
+  Future<TicketSummary?> fetchSummary({TicketFilter? filter}) async {
+    final queryParams = <String, String>{};
+    if (filter != null) {
+      if (filter.priority != null) {
+        queryParams['priority'] = _priorityToOdoo(filter.priority!);
+      }
+      if (filter.teamId != null) {
+        queryParams['team_id'] = filter.teamId.toString();
+      }
+      if (filter.search != null && filter.search!.trim().isNotEmpty) {
+        final s = filter.search!.trim();
+        queryParams['search'] = s.length > 120 ? s.substring(0, 120) : s;
+      }
+    }
+    final queryString = queryParams.isNotEmpty
+        ? '?${Uri(queryParameters: queryParams).query}'
+        : '';
+    try {
+      final res = await _client.get('$_ticketBasePath/summary$queryString');
+      if (res is Map) {
+        return TicketSummary.fromMap(Map<String, dynamic>.from(res));
+      }
+      return null;
+    } catch (e) {
+      debugPrint('TicketRepository fetchSummary skipped: $e');
+      return null;
+    }
   }
 
   Stream<List<Ticket>> watchAssigned({TicketFilter? filter}) {

@@ -126,9 +126,7 @@ class _TicketListScreenState extends ConsumerState<TicketListScreen>
         .where(_matchesQuery)
         .toList();
 
-    final urgentCount = doing
-        .where((t) => t.priority == TicketPriority.p1 || t.isOverdue)
-        .length;
+    final summary = ref.watch(ticketSummaryProvider).valueOrNull;
 
     return AppScaffold(
       title: 'Ticket hỗ trợ',
@@ -145,13 +143,14 @@ class _TicketListScreenState extends ConsumerState<TicketListScreen>
                 ref.read(ticketOverrideProvider.notifier).set(null);
                 ref.read(ticketHasMoreProvider.notifier).state = true;
                 ref.invalidate(ticketsProvider);
+                ref.invalidate(ticketSummaryProvider);
               },
             ),
             data: (_) => Column(
               children: [
                 _TicketHeader(
-                  doingCount: doing.length,
-                  urgentCount: urgentCount,
+                  doingCount: summary?.openCount,
+                  urgentCount: summary?.urgentCount,
                   onCreateTicket: () => context.push('/tickets/new'),
                 ),
                 const SizedBox(height: 6),
@@ -173,8 +172,8 @@ class _TicketListScreenState extends ConsumerState<TicketListScreen>
                 const SizedBox(height: 6),
                 _TicketTabs(
                   selected: _tab,
-                  doingCount: doing.length,
-                  doneCount: done.length,
+                  doingCount: summary?.openCount,
+                  doneCount: summary?.doneCount,
                   onChanged: (value) => setState(() => _tab = value),
                 ),
                 const SizedBox(height: 4),
@@ -222,8 +221,8 @@ class _TicketHeader extends StatelessWidget {
     required this.onCreateTicket,
   });
 
-  final int doingCount;
-  final int urgentCount;
+  final int? doingCount;
+  final int? urgentCount;
   final VoidCallback onCreateTicket;
 
   @override
@@ -263,41 +262,43 @@ class _TicketHeader extends StatelessWidget {
                     height: 1.2,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Wrap(
-                  spacing: 0,
-                  runSpacing: 2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      '$doingCount đang xử lý',
-                      style: TextStyle(
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        fontFeatures: AppTextStyles.tabularFigures,
-                      ),
-                    ),
-                    if (urgentCount > 0) ...[
+                if (doingCount != null) ...[
+                  const SizedBox(height: 2),
+                  Wrap(
+                    spacing: 0,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                       Text(
-                        '  ·  ',
+                        '$doingCount đang xử lý',
                         style: TextStyle(
-                          color: isDark ? AppColors.darkTextMuted : AppColors.textMuted,
+                          color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
                           fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        '$urgentCount khẩn cấp',
-                        style: const TextStyle(
-                          color: AppColors.danger,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           fontFeatures: AppTextStyles.tabularFigures,
                         ),
                       ),
+                      if (urgentCount != null && urgentCount! > 0) ...[
+                        Text(
+                          '  ·  ',
+                          style: TextStyle(
+                            color: isDark ? AppColors.darkTextMuted : AppColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                        Text(
+                          '$urgentCount khẩn cấp',
+                          style: const TextStyle(
+                            color: AppColors.danger,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppTextStyles.tabularFigures,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -446,8 +447,8 @@ class _TicketTabs extends StatelessWidget {
   });
 
   final int selected;
-  final int doingCount;
-  final int doneCount;
+  final int? doingCount;
+  final int? doneCount;
   final ValueChanged<int> onChanged;
 
   @override
@@ -502,7 +503,7 @@ class _TicketTabButton extends StatelessWidget {
   });
 
   final String label;
-  final int count;
+  final int? count;
   final bool selected;
   final Color activeColor;
   final Color activeColorDeep;
@@ -545,29 +546,31 @@ class _TicketTabButton extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? activeColor.withValues(alpha: isDark ? 0.2 : 0.14)
-                      : (isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : AppColors.border.withValues(alpha: 0.7)),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
+              if (count != null) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
                     color: selected
-                        ? activeColor
-                        : (isDark ? AppColors.darkTextMuted : AppColors.textMuted),
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: AppTextStyles.tabularFigures,
+                        ? activeColor.withValues(alpha: isDark ? 0.2 : 0.14)
+                        : (isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : AppColors.border.withValues(alpha: 0.7)),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      color: selected
+                          ? activeColor
+                          : (isDark ? AppColors.darkTextMuted : AppColors.textMuted),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppTextStyles.tabularFigures,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -598,6 +601,7 @@ class _TicketList extends ConsumerWidget {
           ref.read(ticketOverrideProvider.notifier).set(null);
           ref.read(ticketHasMoreProvider.notifier).state = true;
           ref.invalidate(ticketsProvider);
+          ref.invalidate(ticketSummaryProvider);
           try {
             await ref.read(ticketsProvider.future);
           } catch (_) {}
@@ -631,6 +635,7 @@ class _TicketList extends ConsumerWidget {
         ref.read(ticketOverrideProvider.notifier).set(null);
         ref.read(ticketHasMoreProvider.notifier).state = true;
         ref.invalidate(ticketsProvider);
+        ref.invalidate(ticketSummaryProvider);
         try {
           await ref.read(ticketsProvider.future);
         } catch (_) {}
