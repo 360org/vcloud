@@ -272,6 +272,11 @@ class OdooApiClient {
     'channels': 'discuss.channel',
   };
 
+  int _effectivePort(Uri uri) {
+    if (uri.hasPort && uri.port > 0) return uri.port;
+    return uri.scheme.toLowerCase() == 'https' ? 443 : 80;
+  }
+
   bool _isSameOriginOrRelativeUrl(String url) {
     final trimmed = url.trim();
     if (trimmed.isEmpty) return false;
@@ -287,7 +292,9 @@ class OdooApiClient {
         baseUri.host.isEmpty) {
       return false;
     }
-    return uri.host.toLowerCase() == baseUri.host.toLowerCase();
+    return uri.scheme.toLowerCase() == baseUri.scheme.toLowerCase() &&
+        uri.host.toLowerCase() == baseUri.host.toLowerCase() &&
+        _effectivePort(uri) == _effectivePort(baseUri);
   }
 
   /// Transforms [path] into an absolute URL and attaches `access_token` query

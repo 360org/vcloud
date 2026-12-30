@@ -1708,59 +1708,63 @@ class _BiometricSettingRowState extends ConsumerState<_BiometricSettingRow> {
 
     if (!mounted) return;
     final pwdController = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Xác nhận mật khẩu'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Nhập mật khẩu tài khoản hiện tại để lưu an toàn vào phần cứng máy (Keystore/Keychain) cho các lần mở khóa sau:',
-              style: TextStyle(fontSize: 13.5),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: pwdController,
-              obscureText: true,
-              autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'Nhập mật khẩu của bạn',
-                border: OutlineInputBorder(),
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Xác nhận mật khẩu'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Nhập mật khẩu tài khoản hiện tại để lưu an toàn vào phần cứng máy (Keystore/Keychain) cho các lần mở khóa sau:',
+                style: TextStyle(fontSize: 13.5),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: pwdController,
+                obscureText: true,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Nhập mật khẩu của bạn',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Kích hoạt'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Hủy'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Kích hoạt'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && pwdController.text.isNotEmpty && mounted) {
-      final user = ref.read(authControllerProvider).value;
-      final session = odooApiClient.session;
-      final login = user?.email ?? session?.login ?? '';
-      final db = session?.db ?? '';
-      await bio.enableBiometrics(
-        login: login,
-        password: pwdController.text,
-        db: db,
       );
-      if (mounted) {
-        setState(() => _enabled = true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đã kích hoạt khóa sinh trắc học')),
+
+      if (confirmed == true && pwdController.text.isNotEmpty && mounted) {
+        final user = ref.read(authControllerProvider).value;
+        final session = odooApiClient.session;
+        final login = user?.email ?? session?.login ?? '';
+        final db = session?.db ?? '';
+        await bio.enableBiometrics(
+          login: login,
+          password: pwdController.text,
+          db: db,
         );
+        if (mounted) {
+          setState(() => _enabled = true);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Đã kích hoạt khóa sinh trắc học')),
+          );
+        }
       }
+    } finally {
+      pwdController.dispose();
     }
   }
 

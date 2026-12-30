@@ -135,6 +135,7 @@ class GlobalStateResetService {
           chatV2InboxControllerProvider,
           menuControllerProvider,
           ticketsProvider,
+          ticketSummaryProvider,
           todayTasksProvider,
           attendanceTodayProvider,
           attendanceStreamProvider,

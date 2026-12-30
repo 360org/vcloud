@@ -222,6 +222,7 @@ class TicketActions {
   Future<Ticket> assignUser(String id, int userId) async {
     final t = await _repo.assignUser(id, userId);
     _ref.invalidate(ticketsProvider);
+    _ref.invalidate(ticketSummaryProvider);
     return t;
   }
 
@@ -343,6 +344,7 @@ void resetTicketState({Ref? ref, ProviderContainer? container}) {
     ref.read(ticketIsLoadingMoreProvider.notifier).state = false;
     ref.invalidate(ticketsProvider);
     ref.invalidate(effectiveTicketsProvider);
+    ref.invalidate(ticketSummaryProvider);
   } else if (container != null) {
     container.read(ticketFilterProvider.notifier).clear();
     container.read(ticketOverrideProvider.notifier).set(null);
@@ -350,5 +352,6 @@ void resetTicketState({Ref? ref, ProviderContainer? container}) {
     container.read(ticketIsLoadingMoreProvider.notifier).state = false;
     container.invalidate(ticketsProvider);
     container.invalidate(effectiveTicketsProvider);
+    container.invalidate(ticketSummaryProvider);
   }
 }

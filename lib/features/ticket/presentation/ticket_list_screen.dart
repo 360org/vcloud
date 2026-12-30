@@ -43,6 +43,9 @@ class _TicketListScreenState extends ConsumerState<TicketListScreen>
   @override
   void initState() {
     super.initState();
+    final initialSearch = ref.read(ticketFilterProvider).search ?? '';
+    _query = initialSearch;
+    _searchController.text = initialSearch;
     _doingScrollController = ScrollController()..addListener(() => _checkScroll(_doingScrollController));
     _doneScrollController = ScrollController()..addListener(() => _checkScroll(_doneScrollController));
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,6 +74,7 @@ class _TicketListScreenState extends ConsumerState<TicketListScreen>
     setState(() => _query = value);
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 380), () {
+      if (!mounted) return;
       final currentFilter = ref.read(ticketFilterProvider);
       final trimmed = value.trim();
       final newSearch = trimmed.isEmpty ? null : trimmed;
@@ -695,10 +699,18 @@ class _OpenTicketCard extends ConsumerWidget {
         child: const Icon(LucideIcons.check, color: Colors.white, size: 26),
       ),
       confirmDismiss: (_) => _confirmComplete(context, ticket),
-      onDismissed: (_) {
-        ref
-            .read(ticketActionsProvider)
-            .updateStatus(ticket.id, TicketStatus.done);
+      onDismissed: (_) async {
+        try {
+          await ref
+              .read(ticketActionsProvider)
+              .updateStatus(ticket.id, TicketStatus.done);
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Không thể hoàn thành ticket: $e')),
+            );
+          }
+        }
       },
       child: _TicketCard(ticket: ticket, done: false),
     );
@@ -1282,10 +1294,12 @@ class _TicketFilterSheetState extends ConsumerState<_TicketFilterSheet> {
               Expanded(
                 child: FilledButton(
                   onPressed: () {
+                    final current = ref.read(ticketFilterProvider);
                     ref.read(ticketFilterProvider.notifier).update(
                           TicketFilter(
                             priority: _selectedPriority,
                             teamId: _selectedTeamId,
+                            search: current.search,
                           ),
                         );
                     Navigator.pop(context);

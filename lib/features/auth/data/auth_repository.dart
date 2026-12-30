@@ -570,8 +570,21 @@ class AuthRepository {
         !avatar.startsWith('data:image') &&
         !avatar.contains('access_token=') &&
         !avatar.contains('token=')) {
-      final sep = avatar.contains('?') ? '&' : '?';
-      avatar = '$avatar${sep}access_token=${session.accessToken}';
+      final avatarUri = Uri.tryParse(avatar);
+      final baseUri = Uri.tryParse(session.baseUrl);
+      final isRelative = avatarUri != null && !avatarUri.hasScheme && avatarUri.host.isEmpty;
+      final isSameOrigin = avatarUri != null &&
+          baseUri != null &&
+          avatarUri.hasScheme &&
+          baseUri.hasScheme &&
+          avatarUri.scheme.toLowerCase() == baseUri.scheme.toLowerCase() &&
+          avatarUri.host.toLowerCase() == baseUri.host.toLowerCase() &&
+          (avatarUri.hasPort ? avatarUri.port : (avatarUri.scheme.toLowerCase() == 'https' ? 443 : 80)) ==
+              (baseUri.hasPort ? baseUri.port : (baseUri.scheme.toLowerCase() == 'https' ? 443 : 80));
+      if (isRelative || isSameOrigin) {
+        final sep = avatar.contains('?') ? '&' : '?';
+        avatar = '$avatar${sep}access_token=${session.accessToken}';
+      }
     }
 
     metadata['avatar_url'] = avatar;
