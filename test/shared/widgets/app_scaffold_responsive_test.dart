@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
+import 'package:vcloud/features/chat_v2/application/chat_v2_channels_controller.dart';
 import 'package:vcloud/shared/widgets/app_scaffold.dart';
 
 void main() {
@@ -124,5 +125,64 @@ void main() {
       expect(content.contains('font-size: 12px !important;'), isTrue);
       expect(content.contains('-webkit-font-smoothing: antialiased !important;'), isTrue);
     });
+  });
+
+  group('Balanced 5-Tab Bottom Navigation Tests', () {
+    for (final width in [320.0, 360.0, 768.0]) {
+      testWidgets('Renders 5 balanced tabs with gliding top indicator and badge at ${width.toInt()}dp', (tester) async {
+        tester.view.physicalSize = Size(width, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final router = GoRouter(
+          initialLocation: width == 320.0 ? '/chat' : '/tickets',
+          routes: [
+            GoRoute(
+              path: '/home',
+              builder: (_, _) => const AppScaffold(title: 'Home', body: SizedBox.shrink()),
+            ),
+            GoRoute(
+              path: '/chat',
+              builder: (_, _) => const AppScaffold(title: 'Chat', body: SizedBox.shrink()),
+            ),
+            GoRoute(
+              path: '/timesheet',
+              builder: (_, _) => const AppScaffold(title: 'Timesheet', body: SizedBox.shrink()),
+            ),
+            GoRoute(
+              path: '/tickets',
+              builder: (_, _) => const AppScaffold(title: 'Ticket', body: SizedBox.shrink()),
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              chatV2TotalUnreadProvider.overrideWith((ref) => 94),
+            ],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+        expect(scaffold.extendBody, isFalse);
+        expect(find.byKey(const ValueKey('bottom_nav_top_indicator')), findsOneWidget);
+        expect(find.text('94'), findsOneWidget);
+        expect(find.text('Home'), findsWidgets);
+        expect(find.text('Chat'), findsWidgets);
+        expect(find.text('Timesheet'), findsWidgets);
+        expect(find.text('Ticket'), findsWidgets);
+        expect(find.byKey(const ValueKey('tab_item_home')), findsOneWidget);
+        expect(find.byKey(const ValueKey('tab_item_chat')), findsOneWidget);
+        expect(find.byKey(const ValueKey('tab_item_timesheet')), findsOneWidget);
+        expect(find.byKey(const ValueKey('tab_item_tickets')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

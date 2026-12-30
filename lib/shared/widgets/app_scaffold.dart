@@ -222,7 +222,7 @@ class AppScaffold extends ConsumerWidget {
             )
           : null,
       body: wrapSafeArea ? SafeArea(child: body) : body,
-      extendBody: bottom != null,
+      extendBody: false,
       bottomNavigationBar: bottom,
       floatingActionButton: floatingActionButton,
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
@@ -249,124 +249,114 @@ class _FloatingTabBar extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final chatUnread = ref.watch(chatV2TotalUnreadProvider);
     final isAppsSelected = activeIndex == tabs.length;
+    final barBg = isDark ? const Color(0xFF141619) : Colors.white;
+    final topBorder = isDark ? const Color(0xFF262A30) : const Color(0xFFE5E7EB);
+    final activeColor = isDark ? const Color(0xFF34D399) : const Color(0xFF009D2E);
+    final totalTabs = tabs.length + (showAppsDrawer ? 1 : 0);
+    final hasValidActive = activeIndex >= 0 && activeIndex < totalTabs;
 
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          decoration: BoxDecoration(
-            color: isDark
-                ? AppColors.darkSurface.withValues(alpha: 0.98)
-                : Colors.white.withValues(alpha: 0.98),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: isDark ? AppColors.darkBorder : AppColors.border,
-            ),
-            boxShadow: isDark
-                ? null
-                : const [
-                    BoxShadow(
-                      color: Color(0x0D0F172A),
-                        blurRadius: 14,
-                        offset: Offset(0, 4),
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: barBg,
+        border: Border(top: BorderSide(color: topBorder, width: 1)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          heightFactor: 1.0,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const sidePad = 4.0;
+                const indicatorWidth = 28.0;
+                final rowWidth = (constraints.maxWidth - sidePad * 2).clamp(
+                  0.0,
+                  double.infinity,
+                );
+                final slotWidth = totalTabs > 0 ? rowWidth / totalTabs : 0.0;
+                return Stack(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: sidePad,
+                        right: sidePad,
+                        top: 10,
+                        bottom: 6,
                       ),
-                    ],
-            ),
-            child: Row(
-              children: [
-                for (var i = 0; i < tabs.length; i++)
-                  Expanded(
-                    child: _NavItem(
-                      key: ValueKey('tab_item_${tabs[i].path.replaceAll('/', '')}'),
-                      tab: tabs[i],
-                      selected: i == activeIndex,
-                      badgeCount: _getBadgeCount(tabs[i].path, chatUnread),
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        context.go(tabs[i].path);
-                      },
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < tabs.length; i++)
+                            Expanded(
+                              child: _BalancedNavItem(
+                                key: ValueKey(
+                                  'tab_item_${tabs[i].path.replaceAll('/', '')}',
+                                ),
+                                icon: tabs[i].icon,
+                                label: tabs[i].label,
+                                selected: i == activeIndex,
+                                badgeCount: _getBadgeCount(
+                                  tabs[i].path,
+                                  chatUnread,
+                                ),
+                                barBg: barBg,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  context.go(tabs[i].path);
+                                },
+                              ),
+                            ),
+                          if (showAppsDrawer)
+                            Expanded(
+                              child: _BalancedNavItem(
+                                key: const ValueKey('tab_item_apps_drawer'),
+                                icon: LucideIcons.layoutGrid,
+                                label: 'Ứng dụng',
+                                selected: isAppsSelected,
+                                badgeCount: 0,
+                                barBg: barBg,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  showModalBottomSheet<void>(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    builder: (ctx) => AppDrawerBottomSheet(
+                                      currentPath: currentPath,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                if (showAppsDrawer)
-                  Expanded(
-                    child: _AppsNavItem(
-                      key: const ValueKey('tab_item_apps_drawer'),
-                      selected: isAppsSelected,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        showModalBottomSheet<void>(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (ctx) => AppDrawerBottomSheet(currentPath: currentPath),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
+                    if (hasValidActive && slotWidth > 0)
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        top: 0,
+                        left: sidePad +
+                            activeIndex * slotWidth +
+                            (slotWidth - indicatorWidth) / 2,
+                        child: Container(
+                          key: const ValueKey('bottom_nav_top_indicator'),
+                          width: indicatorWidth,
+                          height: 3,
+                          decoration: BoxDecoration(
+                            color: activeColor,
+                            borderRadius: const BorderRadius.vertical(
+                              bottom: Radius.circular(3),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
-          ),
-        );
-  }
-}
-
-class _AppsNavItem extends StatelessWidget {
-  const _AppsNavItem({
-    super.key,
-    required this.onTap,
-    this.selected = false,
-  });
-
-  final VoidCallback onTap;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = selected
-        ? AppColors.primary
-        : (isDark ? AppColors.darkTextMuted : AppColors.textPrimary);
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Semantics(
-        label: 'Ứng dụng',
-        button: true,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Icon(
-                  LucideIcons.layoutGrid,
-                  size: 22,
-                  color: color,
-                ),
-              ),
-              const SizedBox(height: 1),
-              SizedBox(
-                width: double.infinity,
-                child: Text(
-                  'Ứng dụng',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: color,
-                    fontWeight: FontWeight.w600,
-                    height: 1.1,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),
@@ -374,72 +364,67 @@ class _AppsNavItem extends StatelessWidget {
   }
 }
 
-/// Animated bottom-nav item: the active icon lifts into a soft gradient pill.
-int _getBadgeCount(String path, int chatUnread) {
-  if (path == '/chat') return chatUnread;
-  return 0;
-}
-
-class _NavItem extends StatelessWidget {
-  const _NavItem({
+class _BalancedNavItem extends StatelessWidget {
+  const _BalancedNavItem({
     super.key,
-    required this.tab,
+    required this.icon,
+    required this.label,
     required this.selected,
+    required this.badgeCount,
+    required this.barBg,
     required this.onTap,
-    this.badgeCount = 0,
   });
-  final _TabSpec tab;
+
+  final IconData icon;
+  final String label;
   final bool selected;
-  final VoidCallback onTap;
   final int badgeCount;
+  final Color barBg;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = selected
-        ? AppColors.primary
-        : (isDark ? AppColors.darkTextMuted : AppColors.textPrimary);
+    final activeColor = isDark ? const Color(0xFF34D399) : const Color(0xFF009D2E);
+    final inactiveColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final itemColor = selected ? activeColor : inactiveColor;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Semantics(
-        label: '${tab.label}${badgeCount > 0 ? ", $badgeCount unread" : ""}',
+        label: '$label${badgeCount > 0 ? ", $badgeCount unread" : ""}',
         button: true,
         selected: selected,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.textMuted.withValues(alpha: 0.12)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(22),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Stack(
                 clipBehavior: Clip.none,
+                alignment: Alignment.center,
                 children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
+                  AnimatedScale(
+                    duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    scale: selected ? 1.08 : 1.0,
                     child: Icon(
-                      tab.icon,
-                      size: selected ? 24 : 22,
-                      color: color,
+                      icon,
+                      size: 21,
+                      color: itemColor,
                     ),
                   ),
                   if (badgeCount > 0)
                     Positioned(
-                      top: -6,
-                      right: badgeCount > 9 ? -14 : -10,
+                      top: -5,
+                      right: badgeCount > 99 ? -13 : (badgeCount > 9 ? -10 : -7),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 4.5, vertical: 1),
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
                         constraints: const BoxConstraints(
                           minWidth: 16,
                           minHeight: 16,
@@ -448,9 +433,7 @@ class _NavItem extends StatelessWidget {
                           color: const Color(0xFFEF4444),
                           borderRadius: BorderRadius.circular(9),
                           border: Border.all(
-                            color: isDark
-                                ? const Color(0xFF1E293B)
-                                : Colors.white,
+                            color: barBg,
                             width: 1.5,
                           ),
                         ),
@@ -459,7 +442,7 @@ class _NavItem extends StatelessWidget {
                           badgeCount > 99 ? '99+' : badgeCount.toString(),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 9.5,
+                            fontSize: 9,
                             fontWeight: FontWeight.w800,
                             height: 1.1,
                           ),
@@ -468,20 +451,18 @@ class _NavItem extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 1),
-              SizedBox(
-                width: double.infinity,
-                child: Text(
-                  tab.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: color,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    height: 1.1,
-                  ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: itemColor,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  height: 1.15,
+                  letterSpacing: 0,
                 ),
               ),
             ],
@@ -490,6 +471,11 @@ class _NavItem extends StatelessWidget {
       ),
     );
   }
+}
+
+int _getBadgeCount(String path, int chatUnread) {
+  if (path == '/chat') return chatUnread;
+  return 0;
 }
 
 class _TabSpec {
