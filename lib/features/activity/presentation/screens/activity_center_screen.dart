@@ -186,7 +186,8 @@ class _ActivityCenterScreenState extends ConsumerState<ActivityCenterScreen> {
     final feedbackController = TextEditingController();
     var isSubmitting = false;
 
-    final confirmed = await showDialog<bool>(
+    try {
+      final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) {
         return StatefulBuilder(
@@ -316,6 +317,9 @@ class _ActivityCenterScreenState extends ConsumerState<ActivityCenterScreen> {
     } catch (e) {
       if (!mounted) return;
       AppToast.error(context, title: 'Không thể hoàn tất: $e');
+    }
+    } finally {
+      feedbackController.dispose();
     }
   }
 

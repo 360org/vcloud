@@ -790,8 +790,8 @@ class _AppCardItemState extends State<_AppCardItem> {
               const SizedBox(height: 6),
 
               // Label
-              SizedBox(
-                width: widget.iconBoxSize > 54 ? 72 : 66,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
                 child: Text(
                   widget.app.name,
                   maxLines: 2,

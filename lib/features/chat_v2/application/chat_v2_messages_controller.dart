@@ -79,6 +79,8 @@ class ChatV2PinnedMessagesNotifier
 
 class ChatV2MessageLocalCache {
   static final Map<String, Map<String, ChatV2Message>> _cache = {};
+  static final Map<String, Map<String, int>> _insertSeq = {};
+  static int _seqCounter = 0;
   static final Map<String, Timer> _persistTimers = {};
   static bool _initialized = false;
   static Directory? _cacheDir;
@@ -225,10 +227,13 @@ class ChatV2MessageLocalCache {
   static List<ChatV2Message>? get(String channelId) {
     final map = _cache[channelId];
     if (map == null || map.isEmpty) return null;
+    final seqMap = _insertSeq[channelId];
     return map.values.where((m) => !isStaleTempMessage(m)).toList()..sort((a, b) {
       final aTime = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
       final bTime = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      return bTime.compareTo(aTime);
+      final cmp = bTime.compareTo(aTime);
+      if (cmp != 0) return cmp;
+      return (seqMap?[b.id] ?? 0).compareTo(seqMap?[a.id] ?? 0);
     });
   }
 
@@ -249,13 +254,19 @@ class ChatV2MessageLocalCache {
     });
   }
 
-  static void _enforceChannelCap(Map<String, ChatV2Message> map) {
+  static void _enforceChannelCap(String channelId, Map<String, ChatV2Message> map) {
     if (map.length <= _maxMessagesPerChannel) return;
+    final seqMap = _insertSeq[channelId];
     final sorted = map.values.toList()
-      ..sort((a, b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
-          .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+      ..sort((a, b) {
+        final cmp = (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+            .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0));
+        if (cmp != 0) return cmp;
+        return (seqMap?[b.id] ?? 0).compareTo(seqMap?[a.id] ?? 0);
+      });
     final keepIds = sorted.take(_maxMessagesPerChannel).map((m) => m.id).toSet();
     map.removeWhere((id, _) => !keepIds.contains(id));
+    seqMap?.removeWhere((id, _) => !keepIds.contains(id));
   }
 
   static const int _maxMessagesPerChannel = 200;
@@ -282,11 +293,13 @@ class ChatV2MessageLocalCache {
 
   static void prepend(String channelId, ChatV2Message msg, {bool persist = true}) {
     final map = _cache[channelId];
+    final seqMap = _insertSeq.putIfAbsent(channelId, () => <String, int>{});
+    seqMap[msg.id] = ++_seqCounter;
     if (map == null) {
       _cache[channelId] = {msg.id: msg};
     } else {
       final next = {msg.id: msg, ...map};
-      _enforceChannelCap(next);
+      _enforceChannelCap(channelId, next);
       _cache[channelId] = next;
     }
     if (persist) _persist(channelId);
@@ -294,8 +307,10 @@ class ChatV2MessageLocalCache {
 
   static void append(String channelId, ChatV2Message msg, {bool persist = true}) {
     final map = _cache.putIfAbsent(channelId, () => <String, ChatV2Message>{});
+    final seqMap = _insertSeq.putIfAbsent(channelId, () => <String, int>{});
+    seqMap[msg.id] = ++_seqCounter;
     map[msg.id] = msg;
-    _enforceChannelCap(map);
+    _enforceChannelCap(channelId, map);
     if (persist) _persist(channelId);
   }
 
@@ -303,6 +318,7 @@ class ChatV2MessageLocalCache {
     final map = _cache[channelId];
     if (map != null && map.containsKey(messageId)) {
       map.remove(messageId);
+      _insertSeq[channelId]?.remove(messageId);
       if (persist) _persist(channelId);
     }
   }
@@ -310,6 +326,7 @@ class ChatV2MessageLocalCache {
   static void remove(String channelId) {
     _persistTimers.remove(channelId)?.cancel();
     _cache.remove(channelId);
+    _insertSeq.remove(channelId);
     final dir = _cacheDir;
     if (_initialized && dir != null && !kIsWeb) {
       unawaited(() async {
@@ -327,6 +344,7 @@ class ChatV2MessageLocalCache {
     }
     _persistTimers.clear();
     _cache.clear();
+    _insertSeq.clear();
     _initialized = false;
     _activeScope = '';
     final oldDir = _cacheDir;

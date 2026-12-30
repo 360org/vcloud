@@ -1093,10 +1093,16 @@ class _QuickNavGrid extends ConsumerWidget {
     final channelsAsync = ref.watch(chatV2ChannelsProvider);
     final channelCount = channelsAsync.valueOrNull?.length ?? 0;
     final effectiveTickets = ref.watch(effectiveTicketsProvider);
+    final ticketFilter = ref.watch(ticketFilterProvider);
+    final hasActiveTicketFilter =
+        (ticketFilter.search != null && ticketFilter.search!.trim().isNotEmpty) ||
+        ticketFilter.priority != null ||
+        ticketFilter.teamId != null;
     final localDoingTicketsCount = effectiveTickets.where((t) => t.status != TicketStatus.done).length;
-    final liveTicketCount = localDoingTicketsCount > 0
-        ? localDoingTicketsCount
-        : (ticketCount > 0 ? ticketCount : 0);
+    // Ưu tiên số tổng từ server trên màn Home; không để bộ lọc tạm thời ở tab Ticket làm sai số Home.
+    final liveTicketCount = ticketCount > 0
+        ? ticketCount
+        : (hasActiveTicketFilter ? 0 : localDoingTicketsCount);
 
     // Nguồn chân lý đếm tổng: Khi danh sách kênh đã nạp xong, dùng localUnreadCount để đảm bảo đồng bộ 100% với màn hình Chat.
     // Khi đang nạp ban đầu, dùng serverUnread làm placeholder.
