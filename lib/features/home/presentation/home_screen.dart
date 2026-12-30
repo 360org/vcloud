@@ -947,25 +947,14 @@ class _PortalSupportActionCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isDark
-                  ? const [Color(0xFF1E3A8A), Color(0xFF1E293B)]
-                  : const [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: isDark ? AppColors.darkSurface : AppColors.surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: const Color(0xFF0077CD).withValues(alpha: isDark ? 0.45 : 0.25),
-              width: 1.5,
+              color: isDark
+                  ? AppColors.darkBorder
+                  : const Color(0xFF0077CD).withValues(alpha: 0.22),
+              width: 1,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0077CD).withValues(alpha: isDark ? 0.25 : 0.08),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
           ),
           child: Row(
             children: [
@@ -973,19 +962,8 @@ class _PortalSupportActionCard extends StatelessWidget {
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0077CD), Color(0xFF00A3FF)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  color: const Color(0xFF0077CD),
                   borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0077CD).withValues(alpha: 0.35),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
                 child: const Icon(
                   LucideIcons.headphones,

@@ -1,8 +1,8 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:vcloud/core/api/odoo_api_client.dart';
 import 'package:vcloud/core/theme/app_theme.dart';
+import 'package:vcloud/core/utils/image_cache_sizing.dart';
 import 'package:vcloud/shared/models/conversation.dart';
 import 'package:vcloud/shared/models/message.dart';
 import 'package:vcloud/shared/models/profile.dart';
@@ -182,18 +182,15 @@ class RoundIconButton extends StatelessWidget {
       child: PressableScale(
         onTap: onTap,
         child: ClipOval(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.62),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.72)),
-              ),
-              child: Icon(icon, color: AppColors.textPrimary, size: 24),
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.94),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.85)),
             ),
+            child: Icon(icon, color: AppColors.textPrimary, size: 24),
           ),
         ),
       ),
@@ -272,6 +269,7 @@ class PinnedMessageBanner extends StatelessWidget {
               child: media?.isImage == true
                   ? Image.network(
                       odooApiClient.authenticatedUrl(media!.url),
+                      cacheWidth: decodePx(context, 46),
                       fit: BoxFit.cover,
                       headers: odooApiClient.authHeaders,
                       errorBuilder: (_, _, _) => const Icon(

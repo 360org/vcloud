@@ -386,9 +386,15 @@ class ChatV2VideoController extends StateNotifier<ChatV2VideoPlayerState> {
       DeviceOrientation.landscapeRight,
     ]);
 
-    try {
-      _tempFile?.deleteSync();
-    } catch (_) {}
+    final tmp = _tempFile;
+    _tempFile = null;
+    if (tmp != null) {
+      unawaited(() async {
+        try {
+          if (await tmp.exists()) await tmp.delete();
+        } catch (_) {}
+      }());
+    }
 
     super.dispose();
   }

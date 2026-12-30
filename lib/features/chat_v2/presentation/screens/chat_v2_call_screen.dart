@@ -6,6 +6,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../../../core/api/odoo_api_client.dart';
+import '../../../../core/utils/image_cache_sizing.dart';
 import '../../application/chat_v2_call_controller.dart';
 import '../../domain/models/chat_v2_call_session.dart';
 
@@ -311,6 +312,7 @@ class _ChatV2CallScreenState extends ConsumerState<ChatV2CallScreen> {
         final b64 = comma != -1 ? trimmed.substring(comma + 1) : trimmed;
         return Image.memory(
           base64Decode(b64),
+          cacheWidth: decodePx(context, 120),
           fit: BoxFit.cover,
           gaplessPlayback: true,
           errorBuilder: (_, _, _) => _buildInitials(displayName),
@@ -326,6 +328,7 @@ class _ChatV2CallScreenState extends ConsumerState<ChatV2CallScreen> {
 
     return Image.network(
       resolvedUrl,
+      cacheWidth: decodePx(context, 120),
       headers: odooApiClient.headersForUrl(resolvedUrl),
       fit: BoxFit.cover,
       gaplessPlayback: true,

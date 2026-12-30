@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import '../../../../core/api/odoo_api_client.dart';
+import '../../../../core/utils/image_cache_sizing.dart';
 import '../../application/chat_v2_channels_controller.dart';
 import '../../data/models/chat_v2_channel.dart';
 import '../screens/chat_v2_camera_screen.dart';
@@ -2050,6 +2051,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                                  avatarUrl,
                                  width: 34,
                                  height: 34,
+                                 cacheWidth: decodePx(context, 34),
                                  fit: BoxFit.cover,
                                  headers: odooApiClient.headersForUrl(avatarUrl),
                                  errorBuilder: (context, error, stackTrace) => Text(
@@ -2467,6 +2469,7 @@ class _ChatV2InputBarState extends State<ChatV2InputBar> {
                                 _selectedBytes!,
                                 width: 46,
                                 height: 46,
+                                cacheWidth: decodePx(context, 46),
                                 fit: BoxFit.cover,
                               ),
                             )

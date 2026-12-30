@@ -13,6 +13,7 @@ import 'package:vcloud/core/api/odoo_api_client.dart';
 import 'package:vcloud/core/theme/app_theme.dart';
 import 'package:vcloud/core/utils/date_format.dart';
 import 'package:vcloud/core/utils/file_download.dart';
+import 'package:vcloud/core/utils/image_cache_sizing.dart';
 import 'package:vcloud/core/utils/local_attachment_cache.dart';
 import 'package:vcloud/core/utils/magic_bytes_validator.dart';
 import 'package:vcloud/features/chat/application/messages_controller.dart';
@@ -1549,6 +1550,7 @@ class _NetworkPreviewImageState extends ConsumerState<NetworkPreviewImage> {
           tag: heroTag,
           child: Image.memory(
             localBytes,
+            cacheWidth: decodePx(context, MediaQuery.sizeOf(context).width * 0.72, maxPx: 1080),
             fit: widget.fit,
             gaplessPlayback: true,
             errorBuilder: (_, _, _) => widget.fallback,
@@ -1584,6 +1586,7 @@ class _NetworkPreviewImageState extends ConsumerState<NetworkPreviewImage> {
               },
               child: Image.memory(
                 bytes,
+                cacheWidth: decodePx(context, MediaQuery.sizeOf(context).width * 0.72, maxPx: 1080),
                 fit: widget.fit,
                 gaplessPlayback: true,
                 errorBuilder: (_, _, _) => widget.fallback,
@@ -1629,6 +1632,7 @@ class _NetworkPreviewImageState extends ConsumerState<NetworkPreviewImage> {
           htmlWidget ??
           Image.network(
             authUrl,
+            cacheWidth: decodePx(context, MediaQuery.sizeOf(context).width * 0.72, maxPx: 1080),
             fit: widget.fit,
             headers: odooApiClient.authHeaders,
             gaplessPlayback: true,
@@ -1637,6 +1641,7 @@ class _NetworkPreviewImageState extends ConsumerState<NetworkPreviewImage> {
     } else {
       imageWidget = Image.network(
         authUrl,
+        cacheWidth: decodePx(context, MediaQuery.sizeOf(context).width * 0.72, maxPx: 1080),
         fit: widget.fit,
         headers: odooApiClient.authHeaders,
         gaplessPlayback: true,

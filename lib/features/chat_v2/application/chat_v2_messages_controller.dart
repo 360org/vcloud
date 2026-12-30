@@ -128,19 +128,25 @@ class ChatV2MessageLocalCache {
         await _cacheDir!.create(recursive: true);
       }
 
-      final jsonFiles = _cacheDir!
-          .listSync()
+      final entities = await _cacheDir!.list().toList();
+      final jsonFiles = entities
           .whereType<File>()
           .where((f) => f.path.endsWith('.json'))
           .toList();
       // Chỉ nạp sẵn 30 kênh hoạt động gần nhất khi mở app để giảm RAM và tăng tốc khởi động
       if (jsonFiles.length > _maxEagerChannelsOnStartup) {
-        jsonFiles.sort((a, b) {
+        final modifiedByPath = <String, DateTime>{};
+        for (final f in jsonFiles) {
           try {
-            return b.statSync().modified.compareTo(a.statSync().modified);
+            modifiedByPath[f.path] = (await f.stat()).modified;
           } catch (_) {
-            return 0;
+            modifiedByPath[f.path] = DateTime.fromMillisecondsSinceEpoch(0);
           }
+        }
+        jsonFiles.sort((a, b) {
+          final ma = modifiedByPath[a.path] ?? DateTime.fromMillisecondsSinceEpoch(0);
+          final mb = modifiedByPath[b.path] ?? DateTime.fromMillisecondsSinceEpoch(0);
+          return mb.compareTo(ma);
         });
       }
       final eagerFiles = jsonFiles.take(_maxEagerChannelsOnStartup);
@@ -304,11 +310,14 @@ class ChatV2MessageLocalCache {
   static void remove(String channelId) {
     _persistTimers.remove(channelId)?.cancel();
     _cache.remove(channelId);
-    if (_initialized && _cacheDir != null && !kIsWeb) {
-      try {
-        final file = File('${_cacheDir!.path}/$channelId.json');
-        if (file.existsSync()) file.deleteSync();
-      } catch (_) {}
+    final dir = _cacheDir;
+    if (_initialized && dir != null && !kIsWeb) {
+      unawaited(() async {
+        try {
+          final file = File('${dir.path}/$channelId.json');
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }());
     }
   }
 
@@ -320,12 +329,23 @@ class ChatV2MessageLocalCache {
     _cache.clear();
     _initialized = false;
     _activeScope = '';
-    if (_cacheDir != null && !kIsWeb) {
-      try {
-        if (_cacheDir!.existsSync()) {
-          _cacheDir!.deleteSync(recursive: true);
-        }
-      } catch (_) {}
+    final oldDir = _cacheDir;
+    _cacheDir = null;
+    if (oldDir != null && !kIsWeb) {
+      unawaited(() async {
+        try {
+          if (!await oldDir.exists()) return;
+          Directory target = oldDir;
+          try {
+            final trashPath =
+                '${oldDir.path}.trash_${DateTime.now().microsecondsSinceEpoch}';
+            target = await oldDir.rename(trashPath);
+          } catch (_) {}
+          if (await target.exists()) {
+            await target.delete(recursive: true);
+          }
+        } catch (_) {}
+      }());
     }
   }
 }

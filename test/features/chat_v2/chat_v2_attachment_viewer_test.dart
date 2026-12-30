@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -15,6 +16,35 @@ Widget _buildTestApp({required Widget body}) {
     ),
     home: Scaffold(body: body),
   );
+}
+
+Future<OpenResult> _awaitWithRealIo(WidgetTester tester, Future<OpenResult> future) async {
+  OpenResult? result;
+  Object? err;
+  StackTrace? st;
+  var done = false;
+  future.then(
+    (v) {
+      result = v;
+      done = true;
+    },
+    onError: (Object e, StackTrace s) {
+      err = e;
+      st = s;
+      done = true;
+    },
+  );
+  for (var i = 0; i < 200 && !done; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump();
+  }
+  if (!done) {
+    throw TimeoutException('Timed out waiting for async file I/O in test');
+  }
+  if (err != null) {
+    Error.throwWithStackTrace(err!, st!);
+  }
+  return result!;
 }
 
 void main() {
@@ -69,7 +99,7 @@ void main() {
 
       await tester.tap(find.text('Open'));
       await tester.pump();
-      await future;
+      await _awaitWithRealIo(tester, future!);
       await tester.pumpAndSettle();
 
       expect(openedPath, isNotNull);
@@ -110,7 +140,7 @@ void main() {
 
       await tester.tap(find.text('Open'));
       await tester.pump();
-      await future;
+      await _awaitWithRealIo(tester, future!);
       await tester.pumpAndSettle();
 
       expect(fetcherCalled, isFalse);
@@ -151,7 +181,7 @@ void main() {
 
       await tester.tap(find.text('Open'));
       await tester.pump();
-      await future;
+      await _awaitWithRealIo(tester, future!);
       await tester.pumpAndSettle();
 
       expect(openerCalled, isFalse);
@@ -186,7 +216,7 @@ void main() {
 
       await tester.tap(find.text('Open'));
       await tester.pump();
-      await future;
+      await _awaitWithRealIo(tester, future!);
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Không tìm thấy ứng dụng phù hợp để đọc tệp DWG'), findsOneWidget);
@@ -221,7 +251,7 @@ void main() {
 
       await tester.tap(find.text('Open'));
       await tester.pump();
-      await future;
+      await _awaitWithRealIo(tester, future!);
       await tester.pumpAndSettle();
 
       // Chỉ hiển thị hướng dẫn cài đặt app, tuyệt đối không có URL nào được đẩy ra browser ngoài
@@ -256,7 +286,7 @@ void main() {
 
       await tester.tap(find.text('Open'));
       await tester.pump();
-      await future;
+      await _awaitWithRealIo(tester, future!);
       await tester.pumpAndSettle();
 
       expect(find.text('Quyền truy cập tệp tin trên thiết bị bị từ chối.'), findsOneWidget);
@@ -292,7 +322,7 @@ void main() {
 
       await tester.tap(find.text('Open'));
       await tester.pump();
-      await future;
+      await _awaitWithRealIo(tester, future!);
       await tester.pumpAndSettle();
 
       expect(openedPath, isNotNull);
@@ -326,7 +356,7 @@ void main() {
 
       await tester.tap(find.text('Open'));
       await tester.pump();
-      await future;
+      await _awaitWithRealIo(tester, future!);
       await tester.pumpAndSettle();
 
       expect(find.text('Không thể tải dữ liệu tệp tin hoặc tệp tin rỗng trên máy chủ.'), findsOneWidget);
@@ -365,7 +395,7 @@ void main() {
 
       await tester.tap(find.text('Open'));
       await tester.pump();
-      await future;
+      await _awaitWithRealIo(tester, future!);
       await tester.pumpAndSettle();
 
       expect(openedPath, isNotNull);
@@ -377,8 +407,10 @@ void main() {
     // -------------------------------------------------------------
     testWidgets('Case 10: Tap attachment card in ChatV2MessageItem triggers In-App OpenFilex flow', (tester) async {
       String? openedPath;
+      final openerDone = Completer<void>();
       ChatV2AttachmentViewer.customOpener = (path, {type}) async {
         openedPath = path;
+        if (!openerDone.isCompleted) openerDone.complete();
         return OpenResult(type: ResultType.done);
       };
 
@@ -410,7 +442,11 @@ void main() {
 
       expect(find.text('BaoCaoKinhDoanh.pdf'), findsOneWidget);
       await tester.tap(find.text('BaoCaoKinhDoanh.pdf'));
-      await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 200 && !openerDone.isCompleted; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      expect(openerDone.isCompleted, isTrue);
       await tester.pumpAndSettle();
 
       expect(openedPath, isNotNull);

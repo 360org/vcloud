@@ -6,6 +6,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:vcloud/core/api/mobile_attachment_repository.dart';
 import 'package:vcloud/core/theme/app_theme.dart';
 import 'package:vcloud/core/utils/file_download.dart';
+import 'package:vcloud/core/utils/image_cache_sizing.dart';
 import 'package:vcloud/shared/widgets/ui_kit.dart';
 
 import 'chat_helpers.dart';
@@ -248,7 +249,7 @@ class _PollSheetState extends State<PollSheet> {
                       );
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Đã tạo bình chọn thành công!'),
+                          content: Text('Đã tạo bình chọn thành công.'),
                         ),
                       );
                     },
@@ -644,6 +645,7 @@ class _ImageDetailViewerState extends State<ImageDetailViewer> {
     if (widget.imageData is Uint8List) {
       imageWidget = Image.memory(
         widget.imageData as Uint8List,
+        cacheWidth: decodePx(context, MediaQuery.sizeOf(context).width, maxPx: 1440),
         fit: BoxFit.contain,
       );
     } else if (widget.imageData is File) {
@@ -806,6 +808,7 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
                   borderRadius: BorderRadius.circular(18),
                   child: Image.memory(
                     widget.bytes,
+                    cacheWidth: decodePx(context, MediaQuery.sizeOf(context).width - 32, maxPx: 1080),
                     fit: BoxFit.contain,
                   ),
                 ),

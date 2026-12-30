@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -122,8 +123,10 @@ void main() {
 
     testWidgets('ChatV2AttachmentViewer prefixes saved file with att_{id}_ to prevent cache collisions', (tester) async {
       String? recordedPath;
+      final openerDone = Completer<void>();
       ChatV2AttachmentViewer.customOpener = (filePath, {type}) async {
         recordedPath = filePath;
+        if (!openerDone.isCompleted) openerDone.complete();
         return OpenResult(type: ResultType.done);
       };
       ChatV2AttachmentViewer.customFetcher = (target) async {
@@ -157,7 +160,10 @@ void main() {
       );
 
       await tester.tap(find.text('Open'));
-      await tester.pump();
+      for (var i = 0; i < 200 && !openerDone.isCompleted; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(recordedPath, isNotNull);

@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 
 import '../../../../core/api/odoo_api_client.dart';
+import '../../../../core/utils/image_cache_sizing.dart';
 import '../../../../core/utils/vietnamese_text.dart';
 import '../../application/chat_v2_channels_controller.dart';
 import '../../application/chat_v2_inbox_controller.dart';
@@ -2811,6 +2812,7 @@ class _ChatV2DetailScreenState extends ConsumerState<ChatV2DetailScreen> {
                     child: (channel.avatarUrl != null && channel.avatarUrl!.isNotEmpty)
                         ? Image.network(
                             channel.avatarUrl!,
+                            cacheWidth: decodePx(context, 56),
                             fit: BoxFit.cover,
                             headers: odooApiClient.headersForUrl(channel.avatarUrl),
                             errorBuilder: (context, error, stackTrace) => const Icon(

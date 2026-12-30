@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:vcloud/core/theme/app_theme.dart';
@@ -97,27 +96,25 @@ class FrostedSurface extends StatelessWidget {
     final isDark = context.isDarkMode;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          height: height,
-          padding: padding,
-          decoration: BoxDecoration(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        height: height,
+        padding: padding,
+        decoration: BoxDecoration(
+          color: isDark
+              ? (isFocused
+                  ? AppColors.darkSurfaceElevated.withValues(alpha: 0.96)
+                  : AppColors.darkSurface.withValues(alpha: 0.94))
+              : (isFocused
+                  ? Colors.white.withValues(alpha: 0.95)
+                  : Colors.white.withValues(alpha: 0.92)),
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(
             color: isDark
                 ? (isFocused
-                    ? AppColors.darkSurfaceElevated.withValues(alpha: 0.92)
-                    : AppColors.darkSurface.withValues(alpha: 0.78))
-                : (isFocused
-                    ? Colors.white.withValues(alpha: 0.76)
-                    : Colors.white.withValues(alpha: 0.58)),
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: isDark
-                  ? (isFocused
-                      ? AppColors.primary.withValues(alpha: 0.9)
-                      : context.borderColor)
+                    ? AppColors.primary.withValues(alpha: 0.9)
+                    : context.borderColor)
                   : (isFocused
                       ? AppColors.primary.withValues(alpha: 0.85)
                       : Colors.white.withValues(alpha: 0.72)),
@@ -146,7 +143,6 @@ class FrostedSurface extends StatelessWidget {
           ),
           child: child,
         ),
-      ),
     );
   }
 }

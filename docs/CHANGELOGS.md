@@ -2,6 +2,16 @@
 
 Tài liệu ghi chép các thay đổi của **VCloud Mobile App & Odoo Backend** theo chuẩn **AIaC 3.0**.
 
+## [v2.9.45+214] — 2026-12-30 (Tối Ưu Hiệu Năng RAM/GPU/I/O & Polish UI `unslop`)
+
+- **[PERF/IMAGE]** Thêm helper DPR-aware `decodePx` (`lib/core/utils/image_cache_sizing.dart`) và gắn `cacheWidth` (giữ tỉ lệ tự nhiên, tránh ép méo ảnh) cho toàn bộ `28` lời gọi `Image.memory` / `Image.network` ở avatar/thumbnail/bubble/ticket chatter; giữ nguyên full-res ở `5` lời gọi fullscreen zoom viewer (`image_viewer_screen.dart`, `chat_v2_image_viewer_screen.dart`).
+- **[PERF/GPU]** Gỡ `BackdropFilter` (`ImageFilter.blur`) và import `dart:ui` dư ở thanh bottom nav (`app_scaffold.dart`, `alpha: 0.98`) cùng 3 widget Chat V1 (`chat_composer.dart`, `chat_header.dart`, `chat_wallpaper.dart`, nâng alpha nền đục nhẹ `0.92–0.96`) để bỏ các pass GPU `saveLayer` mỗi frame.
+- **[PERF/IO]** Chuyển toàn bộ `18` lời gọi file I/O `*Sync` sang async ở `local_attachment_cache.dart` (`11`), `chat_v2_messages_controller.dart` (`5`, `clear()` đổi tên sang `.trash_<ts>` trước khi xóa async để tránh race condition), `video_player_provider.dart` (`1`), và `chat_v2_attachment_viewer.dart` (`1`).
+- **[UI/UNSLOP]** Làm phẳng Support Card (`home_screen.dart`, bỏ gradient lồng & glow xanh, giữ viền mảnh `1px` + ô icon đặc `#0077CD`), làm phẳng Hero Card lịch sử chấm công (`attendance_history_screen.dart`, bỏ gradient xanh & glow `0x3300C83A`), và dọn emoji thô/`!` trong `Text()` ở `copyable_error_dialog.dart`, `chat_sheets.dart`, `edit_profile_screen.dart`, `attendance_history_screen.dart` (`LucideIcons.partyPopper` + dọn 3 chuỗi dòng `1785`, `1786`, `2458`).
+- **[TEST]** Thêm 3 bộ test mục tiêu (`image_cache_sizing_test.dart`, `local_attachment_cache_async_test.dart`, `unslop_ui_polish_test.dart`) và cập nhật 2 test đính kèm để chờ real async disk I/O (`chat_v2_attachment_viewer_test.dart`, `ticket_attachment_verification_test.dart`): `flutter analyze --no-fatal-infos` exit `0`, `flutter test --exclude-tags=live-server` **`1.529/1.529 PASS`**.
+
+---
+
 ## [v2.9.44+213] — 2026-12-29 (One-Time Web Handoff SSO, Tối Ưu WebView Đa Module & Sửa Bộ Test CI)
 
 - **[RELEASE/SUMMARY]** Tự đăng nhập khi mở trang Odoo ra trình duyệt ngoài bằng mã 1 lần 60s (không lộ token), bổ sung thanh menu con Native, tối ưu responsive/bảng cuộn ngang cho 37 module WebView, sửa lỗi Trang tổng quan trên WebView cũ (`Object.groupBy`/`toSorted`) và tối ưu bộ nhớ cache Chat V2.
